@@ -1,0 +1,12 @@
+.next/
+.next-profiles/
+.pnpm-store/
+node_modules/
+out/
+build/
+coverage/
+next-env.d.ts
+pnpm-lock.yaml
+.env
+.env.*
+README.md
