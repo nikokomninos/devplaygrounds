@@ -1,1 +1,16 @@
-localdocs/
+# Local project notes
+/localdocs/
+
+.env
+.env.*
+!.env.example
+
+.DS_Store
+._*
+Thumbs.db
+.idea/
+*.swp
+*.swo
+*~
+
+*.log
