@@ -107,3 +107,9 @@ body {
 body {
   font-family: var(--font-sans);
 }
+
+@media (width < 48rem) {
+  body:has(#mobile-navigation) {
+    overflow: hidden;
+  }
+}
