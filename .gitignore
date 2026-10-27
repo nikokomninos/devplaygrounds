@@ -1,5 +1,6 @@
 # Local project notes
 /localdocs/
+.harper-dictionary.txt
 
 .env
 .env.*

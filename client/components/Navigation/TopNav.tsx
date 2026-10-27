@@ -49,7 +49,7 @@ export default function TopNav() {
         ))}
         <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
         <ThemeMenu />
-        <ExternalLink icon={LucideCode} href={githubUrl} label="Github link" />
+        {/*<ExternalLink icon={LucideCode} href={githubUrl} label="Github link" />*/}
       </div>
       <button
         type="button"
@@ -116,11 +116,11 @@ export default function TopNav() {
                 ))}
               </MobileNavDropdown>
               <div className="mt-6 flex items-center justify-center gap-5">
-                <ExternalLink
+                {/*<ExternalLink
                   icon={LucideCode}
                   href={githubUrl}
                   label="Github link"
-                />
+                />*/}
               </div>
             </div>
           </motion.div>
