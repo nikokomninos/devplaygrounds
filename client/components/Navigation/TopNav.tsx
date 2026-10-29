@@ -4,10 +4,9 @@ import { useState } from "react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { LucideCode, LucideMenu } from "lucide-react";
+import { LucideMenu } from "lucide-react";
 import Logo from "./Logo";
 import ThemeMenu from "./ThemeMenu";
-import ExternalLink from "./ExternalLink";
 import TopNavDropdown from "./TopNavDropdown";
 import TopNavDropdownElement from "./TopNavDropdownElement";
 import MobileNavDropdown from "./MobileNavDropdown";
@@ -15,7 +14,6 @@ import MobileNavDropdown from "./MobileNavDropdown";
 const navigation = [
   { label: "About", links: [{ label: "FAQ", href: "/faq" }] },
 ];
-const githubUrl = "https://github.com/nikokomninos/devplaygrounds";
 
 /**
  * Displays the top navigation bar. Contains the site logo,
@@ -49,7 +47,6 @@ export default function TopNav() {
         ))}
         <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
         <ThemeMenu />
-        {/*<ExternalLink icon={LucideCode} href={githubUrl} label="Github link" />*/}
       </div>
       <button
         type="button"

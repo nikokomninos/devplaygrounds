@@ -1,4 +1,15 @@
 target
+__pycache__
+*.py[cod]
+.venv
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+.project
+.classpath
+.factorypath
+.settings
 .git
 .env
 .env.*

@@ -1,14 +1,19 @@
-FROM eclipse-temurin:25-jdk AS development
+FROM python:3.14-slim-bookworm AS development
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=ghcr.io/astral-sh/uv:0.9.16 /uv /usr/local/bin/uv
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
 
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-cache --no-install-project
+
 COPY . .
-RUN sh ./mvnw -B -DskipTests compile
 
 EXPOSE 8080
 
-CMD ["sh", "./mvnw", "spring-boot:run"]
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8080"]
