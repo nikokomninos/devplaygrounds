@@ -10,13 +10,9 @@
           "next-devtools-mcp@latest"
         ]
       },
-      "spring-docs": {
-        "type": "local",
-        "command": [
-          "npx",
-          "-y",
-          "@enokdev/springdocs-mcp@latest"
-        ]
+      "django-docs": {
+        "type": "remote",
+        "url": "https://gitmcp.io/django/django"
       }
     }
   }

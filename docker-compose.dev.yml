@@ -30,7 +30,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-devplaygrounds}
       POSTGRES_USER: ${POSTGRES_USER:-devplaygrounds}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devplaygrounds_dev}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-change-me-before-deploying}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in the root .env file}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
     ports:
