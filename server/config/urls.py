@@ -1,15 +1,8 @@
-from django.urls import path
+from django.urls import include, path
 
-from api.views import me, onboarding, public_profile, status
-
+from api.views.status import status
 
 urlpatterns = [
-    path("api/auth/onboarding", onboarding),
-    path("api/auth/onboarding/", onboarding),
-    path("api/users/<str:username>", public_profile),
-    path("api/users/<str:username>/", public_profile),
-    path("api/me", me),
-    path("api/me/", me),
     path("api", status),
-    path("api/", status),
+    path("api/", include("api.urls")),
 ]

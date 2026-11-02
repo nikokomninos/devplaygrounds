@@ -1,67 +1,98 @@
 "use client";
 
-import { Show, UserButton } from "@clerk/nextjs";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { UserButton } from "@clerk/nextjs";
 import { LucideLogIn, LucideUserRound } from "lucide-react";
 import Link from "next/link";
 import MobileNavEntry from "./MobileNavEntry";
-import Spinner from "@/components/Common/Spinner";
+import { useNavigationAuth } from "@/lib/use-navigation-auth";
 
 interface AuthControlsProps {
   mobile?: boolean;
+  initialSignedIn: boolean | null;
 }
 
-export default function AuthControls({ mobile = false }: AuthControlsProps) {
+export default function AuthControls({
+  mobile = false,
+  initialSignedIn,
+}: AuthControlsProps) {
+  const { signedIn, ready } = useNavigationAuth(initialSignedIn);
+  const reduceMotion = useReducedMotion();
+  const loading = signedIn === null || (signedIn && !ready);
+  const state = loading ? "loading" : signedIn ? "signed-in" : "signed-out";
+  const placeholder = (
+    <span
+      role="status"
+      aria-label="Loading account"
+      className={`inline-block animate-pulse rounded-md bg-muted motion-reduce:animate-none ${mobile ? "size-10" : "size-7"}`}
+    />
+  );
   return (
-    <>
-      <Show when="signed-out">
-        {mobile ? (
-          <MobileNavEntry href="/sign-in">Sign In</MobileNavEntry>
-        ) : (
-          <Link
-            href="/sign-in"
-            aria-label="Sign in"
-            title="Sign in"
-            className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
-          >
-            <LucideLogIn size={16} aria-hidden="true" />
-          </Link>
-        )}
-      </Show>
-      <Show when="signed-in">
-        <div className={mobile ? "mt-6 flex justify-center" : undefined}>
-          <UserButton
-            fallback={<Spinner size={6} label="Loading account" />}
-            appearance={{
-              options: { shimmer: false },
-              elements: {
-                userButtonAvatarBox: mobile
-                  ? "size-10! rounded-md!"
-                  : "size-7! rounded-md!",
-                userButtonAvatarImage: "rounded-md!",
-                userButtonTrigger:
-                  "rounded-md! bg-transparent! p-1! text-foreground! shadow-none! transition-opacity! duration-75! hover:bg-transparent! hover:opacity-85! focus-visible:opacity-85! focus-visible:underline aria-expanded:bg-transparent! aria-expanded:opacity-85! aria-expanded:hover:bg-transparent! aria-expanded:hover:opacity-85! motion-reduce:transition-none!",
-                // The mobile avatar is centered; override Clerk's inline horizontal position.
-                userButtonPopoverCard: mobile
-                  ? "max-md:left-1/2! max-md:-translate-x-1/2"
-                  : undefined,
-              },
-            }}
-          >
-            <UserButton.MenuItems>
-              <UserButton.Link
-                label="My profile"
-                href="/profile"
-                labelIcon={<LucideUserRound size={16} aria-hidden="true" />}
-              />
-              <UserButton.Link
-                label="Edit profile"
-                href="/settings/profile"
-                labelIcon={<LucideUserRound size={16} aria-hidden="true" />}
-              />
-            </UserButton.MenuItems>
-          </UserButton>
-        </div>
-      </Show>
-    </>
+    <div
+      className={
+        mobile
+          ? "flex h-20 w-full items-center justify-center"
+          : "flex size-9 shrink-0 items-center justify-center"
+      }
+    >
+      <AnimatePresence initial={false} mode="wait">
+        <motion.div
+          key={state}
+          className="flex size-full items-center justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.1 }}
+        >
+          {loading && placeholder}
+          {signedIn === false &&
+            (mobile ? (
+              <MobileNavEntry href="/sign-in">Sign In</MobileNavEntry>
+            ) : (
+              <Link
+                href="/sign-in"
+                aria-label="Sign in"
+                title="Sign in"
+                className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+              >
+                <LucideLogIn size={16} aria-hidden="true" />
+              </Link>
+            ))}
+          {signedIn === true && ready && (
+            <UserButton
+              fallback={placeholder}
+              appearance={{
+                options: { shimmer: false },
+                elements: {
+                  userButtonAvatarBox: mobile
+                    ? "size-10! rounded-md!"
+                    : "size-7! rounded-md!",
+                  userButtonAvatarImage: "rounded-md!",
+                  userButtonTrigger:
+                    "rounded-md! bg-transparent! p-1! text-foreground! shadow-none! transition-opacity! duration-75! hover:bg-transparent! hover:opacity-85! focus-visible:opacity-85! focus-visible:underline aria-expanded:bg-transparent! aria-expanded:opacity-85! aria-expanded:hover:bg-transparent! aria-expanded:hover:opacity-85! motion-reduce:transition-none!",
+                  // The mobile avatar is centered; override Clerk's inline horizontal position.
+                  userButtonPopoverCard: mobile
+                    ? "max-md:left-1/2! max-md:-translate-x-1/2"
+                    : undefined,
+                },
+              }}
+            >
+              <UserButton.MenuItems>
+                <UserButton.Link
+                  label="My profile"
+                  href="/profile"
+                  labelIcon={<LucideUserRound size={16} aria-hidden="true" />}
+                />
+                <UserButton.Link
+                  label="Edit profile"
+                  href="/settings/profile"
+                  labelIcon={<LucideUserRound size={16} aria-hidden="true" />}
+                />
+              </UserButton.MenuItems>
+            </UserButton>
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
   );
 }

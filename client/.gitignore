@@ -44,3 +44,8 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Playwright artifacts and saved authenticated sessions
+/test-results/
+/playwright-report/
+/tests/.auth/
