@@ -1,26 +1,9 @@
-import { auth } from "@clerk/nextjs/server";
+import { forwardToDjango } from "@/lib/server/django";
 
 export async function GET() {
-  const { getToken } = await auth();
-  const token = await getToken();
-  if (!token) {
-    return Response.json({ detail: "Sign in required." }, { status: 401 });
-  }
+  return forwardToDjango("/api/me", "GET");
+}
 
-  try {
-    const response = await fetch(`${process.env.API_URL}/api/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    });
-    return new Response(response.body, {
-      status: response.status,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store",
-      },
-    });
-  } catch {
-    return Response.json({ detail: "API unavailable." }, { status: 502 });
-  }
+export async function PATCH(request: Request) {
+  return forwardToDjango("/api/me", "PATCH", request);
 }

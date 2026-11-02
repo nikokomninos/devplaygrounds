@@ -1,0 +1,43 @@
+::view-transition {
+  pointer-events: none;
+}
+
+/* The shared navigation remains stationary outside the page snapshot. */
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(.page-fade) {
+  animation: none;
+}
+
+::view-transition-old(.page-fade) {
+  animation: page-fade-out 180ms ease-out both;
+}
+
+::view-transition-new(.page-fade) {
+  animation: page-fade-in 180ms ease-out both;
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes page-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.page-fade),
+  ::view-transition-new(.page-fade) {
+    animation: none;
+  }
+}

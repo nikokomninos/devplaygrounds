@@ -11,6 +11,8 @@ import TopNavDropdown from "./TopNavDropdown";
 import TopNavDropdownElement from "./TopNavDropdownElement";
 import MobileNavDropdown from "./MobileNavDropdown";
 import AuthControls from "./AuthControls";
+import Spinner from "@/components/Common/Spinner";
+import DashboardLink from "./DashboardLink";
 
 const navigation = [
   { label: "About", links: [{ label: "FAQ", href: "/faq" }] },
@@ -37,6 +39,9 @@ export default function TopNav() {
     >
       <Logo />
       <div className="hidden items-center gap-3 md:flex">
+        <Suspense fallback={<Spinner size={6} label="Loading navigation" />}>
+          <DashboardLink />
+        </Suspense>
         {navigation.map(({ label, links }) => (
           <TopNavDropdown key={label} label={label}>
             {links.map((link) => (
@@ -48,7 +53,7 @@ export default function TopNav() {
         ))}
         <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
         <ThemeMenu />
-        <Suspense fallback={null}>
+        <Suspense fallback={<Spinner size={6} label="Loading navigation" />}>
           <AuthControls />
         </Suspense>
       </div>
@@ -87,6 +92,11 @@ export default function TopNav() {
             }
           >
             <div className="mx-auto max-w-sm">
+              <Suspense
+                fallback={<Spinner size={6} label="Loading navigation" />}
+              >
+                <DashboardLink mobile />
+              </Suspense>
               {navigation.map(({ label, links }) => (
                 <MobileNavDropdown key={label} label={label}>
                   {links.map((link) => (
@@ -116,7 +126,9 @@ export default function TopNav() {
                   </button>
                 ))}
               </MobileNavDropdown>
-              <Suspense fallback={null}>
+              <Suspense
+                fallback={<Spinner size={6} label="Loading navigation" />}
+              >
                 <AuthControls mobile />
               </Suspense>
             </div>

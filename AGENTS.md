@@ -5,12 +5,17 @@
 - Keep everything short and concise always. If/when possible, use a skill to do so.
 - Ask me questions about a given task if there are parts of it that I may have missed in my prompt
 - Every time major changes are made, summarize the changes you made including the files you did them in
+- When a user asks for implementation steps, expand on each step as much as possible, breaking each step
+down into sub-steps and providing code snippets.
 
 ## Frontend code style
 
 - Define every component's props in a corresponding named interface (`ComponentNameProps`), rather than an inline object type or type alias. However, if there is only one prop being passed, you may ignore creating an interface.
 
 ## Frontend styling guidelines
+
+- Apply transitions per component or shared UI component, rather than global link/button selectors.
+- Use subtle opacity fades for hover/focus changes on links and buttons and for content entering/leaving. Match existing short durations and honor `prefers-reduced-motion`; use Motion for mounted/unmounted content.
 
 Use the semantic theme colors in `client/app/globals.css` through Tailwind utilities (e.g. `bg-popover`, `text-popover-foreground`). These adapt to light/dark mode; use them instead of hardcoded colors.
 

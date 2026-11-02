@@ -7,7 +7,7 @@ export default function Logo() {
   return (
     <Link
       href="/"
-      className="text-lg font-bold duration-75 ease-linear select-none hover:opacity-85"
+      className="text-lg font-bold transition-opacity duration-75 ease-linear select-none hover:opacity-85 focus-visible:opacity-85 motion-reduce:transition-none"
     >
       devplaygrounds
     </Link>
