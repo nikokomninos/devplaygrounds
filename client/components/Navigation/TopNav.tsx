@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import ThemeMenu from "./ThemeMenu";
 import TopNavDropdown from "./TopNavDropdown";
 import TopNavDropdownElement from "./TopNavDropdownElement";
 import MobileNavDropdown from "./MobileNavDropdown";
+import AuthControls from "./AuthControls";
 
 const navigation = [
   { label: "About", links: [{ label: "FAQ", href: "/faq" }] },
@@ -47,6 +48,9 @@ export default function TopNav() {
         ))}
         <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
         <ThemeMenu />
+        <Suspense fallback={null}>
+          <AuthControls />
+        </Suspense>
       </div>
       <button
         type="button"
@@ -112,13 +116,9 @@ export default function TopNav() {
                   </button>
                 ))}
               </MobileNavDropdown>
-              <div className="mt-6 flex items-center justify-center gap-5">
-                {/*<ExternalLink
-                  icon={LucideCode}
-                  href={githubUrl}
-                  label="Github link"
-                />*/}
-              </div>
+              <Suspense fallback={null}>
+                <AuthControls mobile />
+              </Suspense>
             </div>
           </motion.div>
         )}

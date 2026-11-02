@@ -4,6 +4,7 @@
 - Never write to any README.md files unless explicitly told to do so.
 - Keep everything short and concise always. If/when possible, use a skill to do so.
 - Ask me questions about a given task if there are parts of it that I may have missed in my prompt
+- Every time major changes are made, summarize the changes you made including the files you did them in
 
 ## Frontend code style
 

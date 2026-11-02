@@ -11,8 +11,16 @@ ALLOWED_HOSTS = [
 
 INSTALLED_APPS = ["rest_framework", "api"]
 
+CLERK_SECRET_KEY = os.environ.get("CLERK_SECRET_KEY", "")
+CLERK_JWT_KEY = os.environ.get("CLERK_JWT_KEY", "")
+CLERK_AUTHORIZED_PARTIES = [
+    origin.strip()
+    for origin in os.environ.get("CLERK_AUTHORIZED_PARTIES", "").split(",")
+    if origin.strip()
+]
+
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["api.authentication.ClerkAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
