@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { LucideMenu } from "lucide-react";
+import { Icon } from "@iconify/react/offline";
+import menu2Icon from "@iconify-icons/tabler/menu-2";
 import Logo from "./Logo";
 import ThemeMenu from "./ThemeMenu";
 import TopNavDropdown from "./TopNavDropdown";
@@ -65,8 +66,10 @@ export default function TopNavClient({
         className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none md:hidden"
         onClick={() => setIsMobileOpen((open) => !open)}
       >
-        <LucideMenu
-          size={24}
+        <Icon
+          icon={menu2Icon}
+          width={24}
+          height={24}
           aria-hidden="true"
           className={`transition-transform duration-150 motion-reduce:transition-none ${isMobileOpen ? "rotate-90" : ""}`}
         />

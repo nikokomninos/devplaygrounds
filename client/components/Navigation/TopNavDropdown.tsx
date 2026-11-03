@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { ChevronDown } from "lucide-react";
+import { Icon } from "@iconify/react/offline";
+import chevronDownIcon from "@iconify-icons/tabler/chevron-down";
 import DropdownMenu from "../Common/DropdownMenu";
 
 interface TopNavDropdownProps {
@@ -25,12 +26,12 @@ export default function TopNavDropdown({
       onMouseEnter={() => setIsOpen(true)}
       onMouseLeave={() => setIsOpen(false)}
     >
-      <div
-        className="flex h-9 w-fit cursor-pointer items-center gap-1 px-2 text-sm transition-opacity duration-75 hover:opacity-85 motion-reduce:transition-none"
-      >
+      <div className="flex h-9 w-fit cursor-pointer items-center gap-1 px-2 text-sm transition-opacity duration-75 hover:opacity-85 motion-reduce:transition-none">
         {label}
-        <ChevronDown
-          size={11}
+        <Icon
+          icon={chevronDownIcon}
+          width={11}
+          height={11}
           aria-hidden="true"
           className={`transition-transform duration-150 motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
         />

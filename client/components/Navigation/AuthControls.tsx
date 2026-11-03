@@ -2,7 +2,9 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { UserButton } from "@clerk/nextjs";
-import { LucideLogIn, LucideUserRound } from "lucide-react";
+import { Icon } from "@iconify/react/offline";
+import loginIcon from "@iconify-icons/tabler/login";
+import userIcon from "@iconify-icons/tabler/user";
 import Link from "next/link";
 import MobileNavEntry from "./MobileNavEntry";
 import { useNavigationAuth } from "@/lib/use-navigation-auth";
@@ -55,7 +57,12 @@ export default function AuthControls({
                 title="Sign in"
                 className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
               >
-                <LucideLogIn size={16} aria-hidden="true" />
+                <Icon
+                  icon={loginIcon}
+                  width={16}
+                  height={16}
+                  aria-hidden="true"
+                />
               </Link>
             ))}
           {signedIn === true && ready && (
@@ -81,12 +88,26 @@ export default function AuthControls({
                 <UserButton.Link
                   label="My profile"
                   href="/profile"
-                  labelIcon={<LucideUserRound size={16} aria-hidden="true" />}
+                  labelIcon={
+                    <Icon
+                      icon={userIcon}
+                      width={16}
+                      height={16}
+                      aria-hidden="true"
+                    />
+                  }
                 />
                 <UserButton.Link
                   label="Edit profile"
                   href="/settings/profile"
-                  labelIcon={<LucideUserRound size={16} aria-hidden="true" />}
+                  labelIcon={
+                    <Icon
+                      icon={userIcon}
+                      width={16}
+                      height={16}
+                      aria-hidden="true"
+                    />
+                  }
                 />
               </UserButton.MenuItems>
             </UserButton>

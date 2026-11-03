@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import Image from "next/image";
-import { LucideUserRound } from "lucide-react";
+import { Icon } from "@iconify/react/offline";
+import userIcon from "@iconify-icons/tabler/user";
 import Spinner from "@/components/Common/Spinner";
 
 interface ProfileAvatarProps {
@@ -32,7 +33,7 @@ export default function ProfileAvatar({
       {source && failedImage !== source && loadedImage !== source ? (
         <Spinner size={5} label="Loading avatar" />
       ) : (
-        <LucideUserRound size={48} aria-hidden="true" />
+        <Icon icon={userIcon} width={48} height={48} aria-hidden="true" />
       )}
       {source && failedImage !== source && (
         <Image

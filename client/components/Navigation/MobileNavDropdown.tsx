@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ChevronDown } from "lucide-react";
+import { Icon } from "@iconify/react/offline";
+import chevronDownIcon from "@iconify-icons/tabler/chevron-down";
 
 interface MobileNavDropdownProps {
   label: string;
@@ -29,8 +30,10 @@ export default function MobileNavDropdown({
         className="flex w-full cursor-pointer items-center justify-between py-5 text-left text-base transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
       >
         {label}
-        <ChevronDown
-          size={16}
+        <Icon
+          icon={chevronDownIcon}
+          width={16}
+          height={16}
           aria-hidden="true"
           className={`transition-transform duration-150 motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
         />

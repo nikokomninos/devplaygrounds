@@ -5,7 +5,8 @@ import Link from "next/link";
 import Button from "@/components/Common/Button";
 import Spinner from "@/components/Common/Spinner";
 import Input from "@/components/Common/Input";
-import { LucideUserRound } from "lucide-react";
+import { Icon } from "@iconify/react/offline";
+import userIcon from "@iconify-icons/tabler/user";
 import { useRouter } from "next/navigation";
 import { saveProfile, type ProfileFormErrors } from "@/lib/profile-form";
 
@@ -50,8 +51,10 @@ export default function OnboardingForm() {
               Username
             </label>
             <div className="relative">
-              <LucideUserRound
-                size={16}
+              <Icon
+                icon={userIcon}
+                width={16}
+                height={16}
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-foreground"
               />

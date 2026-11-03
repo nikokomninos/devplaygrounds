@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useTheme } from "next-themes";
 import { AnimatePresence } from "motion/react";
 
-import { LucidePalette } from "lucide-react";
+import { Icon } from "@iconify/react/offline";
+import paletteIcon from "@iconify-icons/tabler/palette";
 import DropdownMenu from "../Common/DropdownMenu";
 import DropdownMenuElement from "../Common/DropdownMenuElement";
 
@@ -26,7 +27,7 @@ export default function ThemeMenu() {
         className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-md transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${isClicked ? "bg-accent text-accent-foreground" : "text-muted-foreground"}`}
         onClick={() => setIsClicked((prev) => !prev)}
       >
-        <LucidePalette size={16} aria-hidden="true" />
+        <Icon icon={paletteIcon} width={16} height={16} aria-hidden="true" />
       </button>
 
       <AnimatePresence>
