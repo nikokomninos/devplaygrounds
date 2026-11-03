@@ -3,10 +3,23 @@ from django.urls import path
 from api.views.onboarding import onboarding
 from api.views.profiles import me, public_profile
 from api.views.status import status
+from api.views.playgrounds import (
+    LanguageView, PlaygroundCreateView, PlaygroundDetailView, PlaygroundListView, PlaygroundMutationView,
+)
 
 app_name = "api"
 
 urlpatterns = [
+    path("languages", LanguageView.as_view(), name="languages"),
+    path("languages/", LanguageView.as_view()),
+    path("playgrounds", PlaygroundCreateView.as_view(), name="playground-create"),
+    path("playgrounds/", PlaygroundCreateView.as_view()),
+    path("me/playgrounds", PlaygroundListView.as_view(), name="playground-list"),
+    path("me/playgrounds/", PlaygroundListView.as_view()),
+    path("me/playgrounds/<str:playground_id>", PlaygroundDetailView.as_view(), name="playground-detail"),
+    path("me/playgrounds/<str:playground_id>/", PlaygroundDetailView.as_view()),
+    path("playgrounds/<str:playground_id>", PlaygroundMutationView.as_view(), name="playground-mutate"),
+    path("playgrounds/<str:playground_id>/", PlaygroundMutationView.as_view()),
     path("auth/onboarding", onboarding, name="onboarding"),
     path("auth/onboarding/", onboarding),
     path("users/<str:username>", public_profile, name="public-profile"),

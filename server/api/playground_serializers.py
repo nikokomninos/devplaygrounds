@@ -1,0 +1,106 @@
+import re
+from collections.abc import Mapping
+
+from rest_framework import serializers
+
+from api.models import Playground
+
+
+class TextField(serializers.CharField):
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class UTF8TextField(TextField):
+    def __init__(self, *, max_bytes, **kwargs):
+        self.max_bytes = max_bytes
+        super().__init__(**kwargs)
+
+    def run_validators(self, value):
+        super().run_validators(value)
+        if len(value.encode("utf-8")) > self.max_bytes:
+            raise serializers.ValidationError(
+                f"Use at most {self.max_bytes} UTF-8 bytes."
+            )
+
+
+class PlaygroundContentSerializer(serializers.Serializer):
+    title = TextField(max_length=120, allow_blank=True)
+    description = TextField(max_length=500, allow_blank=True)
+    language = serializers.ChoiceField(choices=Playground.Language.choices)
+    markdown = TextField(
+        max_length=50_000, allow_blank=True, trim_whitespace=False
+    )
+    source = UTF8TextField(max_bytes=65_536, allow_blank=True, trim_whitespace=False)
+    stdin = UTF8TextField(max_bytes=16_384, allow_blank=True, trim_whitespace=False)
+    tags = serializers.ListField(child=TextField())
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            unknown = data.keys() - self.fields.keys()
+            if unknown:
+                raise serializers.ValidationError({
+                    key: "This field cannot be set." for key in sorted(unknown)
+                })
+        return super().to_internal_value(data)
+
+    def validate_tags(self, values):
+        tags = sorted({re.sub(r"\s+", "_", value.strip().lower()) for value in values})
+        if any(not re.fullmatch(r"[a-z0-9_-]{2,30}", tag) for tag in tags):
+            raise serializers.ValidationError(
+                "Use 2–30 letters, digits, underscores, or hyphens per tag."
+            )
+        if len(tags) > 5:
+            raise serializers.ValidationError("Use at most five distinct tags.")
+        return tags
+
+
+class PlaygroundCreateSerializer(PlaygroundContentSerializer):
+    request_id = serializers.UUIDField()
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for name, field in fields.items():
+            if name != "request_id":
+                field.required = False
+        return fields
+
+
+class PlaygroundSerializer(serializers.ModelSerializer):
+    tags = serializers.SerializerMethodField()
+
+    def get_tags(self, playground):
+        return sorted(tag.name for tag in playground.tags.all())
+
+    class Meta:
+        model = Playground
+        fields = (
+            "id", "title", "description", "language", "markdown", "source", "stdin",
+            "tags", "status", "version", "created_at", "updated_at", "published_at",
+        )
+        read_only_fields = fields
+
+
+class PlaygroundUpdateSerializer(PlaygroundContentSerializer):
+    version = serializers.IntegerField(min_value=1)
+
+
+class PlaygroundDeleteSerializer(serializers.Serializer):
+    version = serializers.IntegerField(min_value=1)
+
+
+class PlaygroundListQuerySerializer(serializers.Serializer):
+    page = serializers.IntegerField(min_value=0, max_value=2_147_483_647, default=0)
+    size = serializers.ChoiceField(choices=[10, 25, 50], default=10)
+    status = serializers.ChoiceField(choices=Playground.Status.choices, required=False)
+
+
+class PlaygroundSummarySerializer(PlaygroundSerializer):
+    class Meta:
+        model = Playground
+        fields = (
+            "id", "title", "description", "language", "tags", "status", "updated_at", "version",
+        )
+        read_only_fields = fields
