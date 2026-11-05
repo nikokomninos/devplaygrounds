@@ -132,6 +132,7 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
         <div className="flex flex-wrap items-center gap-4">
           <Button
             type="submit"
+            variant="constructive"
             className="min-w-32"
             aria-label={pending ? "Saving profile" : undefined}
           >
