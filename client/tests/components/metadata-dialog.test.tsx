@@ -91,3 +91,45 @@ test("normalized duplicates preserve the tag limit and Apply includes pending va
     tags: ["aa", "bb", "cc", "dd", "ff"],
   });
 });
+
+test("formatted metadata previews inline code while keeping other markup literal", async () => {
+  render(
+    <MetadataDialog
+      initial={{
+        title: "Learn `int` <b>plain</b>",
+        description: "Use `float`",
+        tags: [],
+      }}
+      onApply={() => {}}
+      onClose={() => {}}
+      onDirtyChange={() => {}}
+    />,
+  );
+  expect(
+    screen.queryByText("int", { selector: "code" }),
+  ).not.toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Title", { exact: true }), "!");
+  await userEvent.click(screen.getByRole("button", { name: "Preview title" }));
+  await waitFor(() =>
+    expect(screen.getByText("int", { selector: "code" })).toBeVisible(),
+  );
+  expect(screen.getByText("float", { selector: "code" })).toBeVisible();
+  expect(
+    screen.queryByRole("textbox", { name: "Title" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("textbox", { name: "Description" }),
+  ).not.toBeInTheDocument();
+  expect(document.querySelector("b")).toBeNull();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Edit description" }),
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText("Title", { exact: true })).toHaveValue(
+      "Learn `int` <b>plain</b>!",
+    ),
+  );
+  expect(screen.getByLabelText("Description", { exact: true })).toHaveValue(
+    "Use `float`",
+  );
+});

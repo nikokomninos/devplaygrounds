@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { GeistSans } from "geist/font/sans";
 
 import { ThemeProvider } from "next-themes";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -11,7 +12,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html suppressHydrationWarning lang="en" className="h-full antialiased">
+    <html
+      suppressHydrationWarning
+      lang="en"
+      className={`${GeistSans.variable} h-full antialiased`}
+    >
       <body className="flex min-h-full flex-col tracking-tight">
         <ClerkProvider
           appearance={{

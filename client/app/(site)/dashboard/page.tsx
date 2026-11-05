@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import Spinner from "@/components/Common/Spinner";
 import LinkButton from "@/components/Common/LinkButton";
 import PlaygroundDashboard from "@/components/Playgrounds/PlaygroundDashboard";
 import { requireOnboardedProfile } from "@/lib/server/profiles";
@@ -28,13 +27,36 @@ async function Dashboard({ searchParams }: DashboardPageProps) {
         ? params.status
         : undefined,
   };
+  const empty = {
+    items: [],
+    page: query.page ?? 0,
+    size: query.size ?? 10,
+    totalElements: 0,
+  };
+  return (
+    <Suspense
+      fallback={
+        <PlaygroundDashboard data={empty} status={query.status} loading />
+      }
+    >
+      <DashboardResults query={query} />
+    </Suspense>
+  );
+}
+async function DashboardResults({ query }: { query: PlaygroundQuery }) {
   const result = await listPlaygrounds(query);
   if (!result.ok)
     return (
-      <div role="alert">
-        <p className="mb-4">{result.problem.detail}</p>
-        <LinkButton href="/dashboard">Try again</LinkButton>
-      </div>
+      <PlaygroundDashboard
+        data={{
+          items: [],
+          page: query.page ?? 0,
+          size: query.size ?? 10,
+          totalElements: 0,
+        }}
+        status={query.status}
+        error={result.problem.detail}
+      />
     );
   const lastPage = Math.max(
     0,
@@ -56,7 +78,7 @@ export default function DashboardPage(props: DashboardPageProps) {
           New playground
         </LinkButton>
       </div>
-      <Suspense fallback={<Spinner page label="Loading playgrounds" />}>
+      <Suspense fallback={null}>
         <Dashboard {...props} />
       </Suspense>
     </div>

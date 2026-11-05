@@ -1,4 +1,5 @@
 "use client";
+import MetadataText from "./MetadataText";
 import { useConfirmation } from "@/components/Common/use-confirmation";
 
 import { useLayoutEffect, useRef, useState } from "react";
@@ -90,7 +91,7 @@ export default function PlaygroundCard({
     setOpen(false);
     if (
       !(await confirm(
-        `Delete “${playground.title || "Untitled playground"}” permanently?${playground.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
+        `Delete “$<MetadataText value={playground.title || "Untitled playground"}/>” permanently?${playground.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
       ))
     )
       return;
@@ -155,18 +156,18 @@ export default function PlaygroundCard({
           href={`/playgrounds/${playground.id}/edit`}
           className="transition-opacity duration-150 hover:opacity-85 focus-visible:underline motion-reduce:transition-none"
         >
-          {playground.title || "Untitled playground"}
+          <MetadataText value={playground.title || "Untitled playground"} />
         </Link>
       </h2>
       <p className="mt-2 line-clamp-2 text-sm leading-relaxed">
-        {playground.description}
+        <MetadataText value={playground.description} />
       </p>
       {playground.tags.length > 0 && (
         <ul aria-label="Tags" className="mt-4 flex flex-wrap gap-2">
           {playground.tags.map((tag) => (
             <li
               key={tag}
-              className="max-w-full rounded-sm bg-secondary px-2 py-1 text-xs break-all text-secondary-foreground"
+              className="max-w-full rounded-full bg-secondary px-2 py-1 text-xs break-all text-secondary-foreground"
             >
               {tag}
             </li>
@@ -178,7 +179,9 @@ export default function PlaygroundCard({
           aria-label="Code preview"
           className="h-30 overflow-hidden pr-7 font-mono text-xs leading-5"
         >
-          <SourcePreview source={playground.source_preview} />
+          <SourcePreview
+            source={playground.source_preview || "// Empty source"}
+          />
         </pre>
         <TooltipProvider>
           <Tooltip>
@@ -214,7 +217,7 @@ export default function PlaygroundCard({
                   tabIndex={0}
                   className="max-h-[60dvh] overflow-auto rounded-sm border border-border bg-card p-4 font-mono text-sm text-card-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  <SourcePreview source={source.source} />
+                  <SourcePreview source={source.source || "// Empty source"} />
                 </pre>
               </>
             ) : sourceProblem ? (

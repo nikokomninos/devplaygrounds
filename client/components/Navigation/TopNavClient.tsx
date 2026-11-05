@@ -35,7 +35,7 @@ export default function TopNavClient({
 
   return (
     <nav
-      className="relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-background px-6 md:h-12 md:px-20"
+      className="relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-6 text-card-foreground md:h-12 md:px-20"
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest("a")) {
           setIsMobileOpen(false);

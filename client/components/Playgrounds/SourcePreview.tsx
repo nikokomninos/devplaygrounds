@@ -11,8 +11,7 @@ export default function SourcePreview({ source }: SourcePreviewProps) {
     <code
       className={styles.source}
       dangerouslySetInnerHTML={{
-        __html: hljs.highlight(source || "// Empty source", { language: "cpp" })
-          .value,
+        __html: hljs.highlight(source, { language: "cpp" }).value,
       }}
     />
   );

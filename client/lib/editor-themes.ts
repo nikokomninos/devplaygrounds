@@ -1,0 +1,18 @@
+export const editorThemes = {
+  "follow-app": "Follow app",
+  vs: "Light",
+  "vs-dark": "Dark",
+  "hc-light": "High-contrast light",
+  "hc-black": "High-contrast dark",
+  "catppuccin-latte": "Catppuccin Latte",
+  "catppuccin-mocha": "Catppuccin Mocha",
+  dracula: "Dracula",
+  "gruvbox-dark-medium": "Gruvbox Dark",
+  "gruvbox-light-medium": "Gruvbox Light",
+  nord: "Nord",
+  "rose-pine": "Rosé Pine",
+  "rose-pine-dawn": "Rosé Pine Dawn",
+  "rose-pine-moon": "Rosé Pine Moon",
+  "tokyo-night": "Tokyo Night",
+  vague: "Vague",
+} as const;

@@ -1,11 +1,16 @@
 "use client";
 import { useConfirmation } from "@/components/Common/use-confirmation";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Dialog from "@/components/Common/Dialog";
 import Button from "@/components/Common/Button";
 import Input from "@/components/Common/Input";
 import Textarea from "@/components/Common/Textarea";
+import MetadataText from "./MetadataText";
+import { Icon } from "@iconify/react/offline";
+import eyeIcon from "@iconify-icons/tabler/eye";
+import editIcon from "@iconify-icons/tabler/pencil";
 import type { PlaygroundContent } from "@/lib/playgrounds";
 
 export type PlaygroundMetadata = Pick<
@@ -27,9 +32,12 @@ export default function MetadataDialog({
   onClose,
   onDirtyChange,
 }: MetadataDialogProps) {
+  const reducedMotion = useReducedMotion();
   const { confirm, confirmation } = useConfirmation();
   const [original] = useState(initial);
   const [draft, setDraft] = useState(initial);
+  const [preview, setPreview] = useState(false);
+  const fieldId = useId();
   const [tag, setTag] = useState("");
   const [error, setError] = useState("");
   const dirty =
@@ -93,33 +101,74 @@ export default function MetadataDialog({
             apply();
           }}
         >
-          <label className="flex flex-col gap-1 text-sm">
-            Title
-            <Input
-              data-initial-focus
-              value={draft.title}
-              onChange={(event) =>
-                setDraft({ ...draft, title: event.target.value })
-              }
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Description
-            <Textarea
-              rows={3}
-              value={draft.description}
-              onChange={(event) =>
-                setDraft({ ...draft, description: event.target.value })
-              }
-            />
-          </label>
+          {(["title", "description"] as const).map((field) => (
+            <div key={field} className="flex flex-col gap-1 text-sm">
+              <div className="flex items-center gap-1">
+                <label htmlFor={`${fieldId}-${field}`}>
+                  {field === "title" ? "Title" : "Description"}
+                </label>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${preview ? "Edit" : "Preview"} ${field}`}
+                  aria-pressed={preview}
+                  title={preview ? "Edit text" : "Preview formatting"}
+                  onClick={() => setPreview(!preview)}
+                >
+                  <Icon
+                    icon={preview ? editIcon : eyeIcon}
+                    width={15}
+                    height={15}
+                  />
+                </Button>
+              </div>
+              <AnimatePresence initial={false} mode="wait">
+                <motion.div
+                  key={preview ? "preview" : "edit"}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.09 }}
+                >
+                  {preview ? (
+                    <div
+                      id={`${fieldId}-${field}`}
+                      role="region"
+                      aria-label={`${field} preview`}
+                      className={`overflow-auto border border-transparent bg-transparent text-xs whitespace-pre-wrap text-foreground [&_code]:text-[length:inherit] ${field === "title" ? "h-8 px-2 py-1 pointer-coarse:h-11" : "min-h-[66px] px-3 py-2"}`}
+                    >
+                      <MetadataText value={draft[field]} />
+                    </div>
+                  ) : field === "title" ? (
+                    <Input
+                      id={`${fieldId}-${field}`}
+                      data-initial-focus
+                      value={draft.title}
+                      onChange={(event) =>
+                        setDraft({ ...draft, title: event.target.value })
+                      }
+                    />
+                  ) : (
+                    <Textarea
+                      id={`${fieldId}-${field}`}
+                      rows={3}
+                      value={draft.description}
+                      onChange={(event) =>
+                        setDraft({ ...draft, description: event.target.value })
+                      }
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          ))}
           <div>
             <p className="mb-2 text-sm">Tags</p>
             <ul aria-label="Tags" className="mb-2 flex flex-wrap gap-2">
               {draft.tags.map((value) => (
                 <li
                   key={value}
-                  className="flex items-center gap-2 rounded-sm bg-secondary px-2 text-sm text-secondary-foreground"
+                  className="flex items-center gap-2 rounded-full bg-secondary px-2 text-sm text-secondary-foreground"
                 >
                   {value}
                   <button

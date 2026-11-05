@@ -1,4 +1,5 @@
 "use client";
+import { editorThemes } from "./editor-themes";
 
 import { useSyncExternalStore } from "react";
 
@@ -6,11 +7,21 @@ export interface EditorPreferences {
   fontSize: number;
   wordWrap: boolean;
   vim: boolean;
+  theme: string;
+  lineNumbers: boolean;
+  relativeLineNumbers: boolean;
+  minimap: boolean;
+  tabSize: 2 | 4 | 8;
 }
 export const defaultPreferences: EditorPreferences = {
   fontSize: 13,
   wordWrap: false,
   vim: false,
+  theme: "follow-app",
+  lineNumbers: true,
+  relativeLineNumbers: false,
+  minimap: false,
+  tabSize: 4,
 };
 const key = "devplaygrounds.editor-preferences";
 let fallback: string | undefined;
@@ -58,6 +69,29 @@ export function useEditorPreferences() {
         fontSize: parsed.fontSize,
         wordWrap: parsed.wordWrap,
         vim: parsed.vim,
+        theme:
+          "theme" in parsed &&
+          typeof parsed.theme === "string" &&
+          parsed.theme in editorThemes
+            ? parsed.theme
+            : "follow-app",
+        lineNumbers:
+          "lineNumbers" in parsed && typeof parsed.lineNumbers === "boolean"
+            ? parsed.lineNumbers
+            : true,
+        relativeLineNumbers:
+          "relativeLineNumbers" in parsed &&
+          typeof parsed.relativeLineNumbers === "boolean"
+            ? parsed.relativeLineNumbers
+            : false,
+        minimap:
+          "minimap" in parsed && typeof parsed.minimap === "boolean"
+            ? parsed.minimap
+            : false,
+        tabSize:
+          "tabSize" in parsed && (parsed.tabSize === 2 || parsed.tabSize === 8)
+            ? parsed.tabSize
+            : 4,
       };
   } catch {
     /* Empty or invalid storage uses defaults. */

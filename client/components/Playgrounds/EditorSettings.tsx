@@ -1,5 +1,6 @@
 "use client";
 
+import { editorThemes } from "@/lib/editor-themes";
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { Switch } from "@/components/ui/switch";
@@ -43,6 +44,71 @@ export default function EditorSettings() {
         {open && (
           <Dialog title="Editor settings" onDismiss={() => setOpen(false)}>
             <div className="flex flex-col gap-4 text-xs">
+              <label className="flex items-center justify-between gap-4">
+                Theme
+                <Select
+                  aria-label="Editor theme"
+                  value={preferences.theme}
+                  onChange={(event) =>
+                    update({ ...preferences, theme: event.target.value })
+                  }
+                >
+                  {Object.entries(editorThemes).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="flex items-center justify-between gap-4">
+                Indent width
+                <Select
+                  aria-label="Indent width"
+                  value={preferences.tabSize}
+                  onChange={(event) =>
+                    update({
+                      ...preferences,
+                      tabSize: Number(event.target.value) as 2 | 4 | 8,
+                    })
+                  }
+                >
+                  {[2, 4, 8].map((size) => (
+                    <option key={size} value={size}>
+                      {size} spaces
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="flex min-h-11 items-center gap-2">
+                <Switch
+                  checked={preferences.lineNumbers}
+                  onCheckedChange={(checked) =>
+                    update({ ...preferences, lineNumbers: checked })
+                  }
+                />
+                Line numbers
+              </label>
+              {preferences.lineNumbers && (
+                <label className="flex min-h-11 items-center gap-2 pl-4">
+                  <Switch
+                    checked={preferences.relativeLineNumbers}
+                    onCheckedChange={(checked) =>
+                      update({ ...preferences, relativeLineNumbers: checked })
+                    }
+                  />
+                  Relative line numbers
+                </label>
+              )}
+              <label className="flex min-h-11 items-center gap-2">
+                <Switch
+                  checked={preferences.minimap}
+                  onCheckedChange={(checked) =>
+                    update({ ...preferences, minimap: checked })
+                  }
+                />
+                Minimap
+              </label>
+
               <label className="flex items-center justify-between gap-4">
                 Font size
                 <Select

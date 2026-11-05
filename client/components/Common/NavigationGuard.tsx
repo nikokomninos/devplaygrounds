@@ -28,7 +28,6 @@ export default function NavigationGuard({
   children: React.ReactNode;
 }) {
   const { confirm, confirmation } = useConfirmation();
-  const approvedLink = useRef<HTMLAnchorElement | null>(null);
   const [dirty, setDirty] = useState(false);
   const bypass = useRef(false);
   const allowNavigation = useCallback(() => {
@@ -47,60 +46,78 @@ export default function NavigationGuard({
       event.preventDefault();
       event.returnValue = "";
     }
+    function pageShow() {
+      bypass.current = false;
+    }
     window.addEventListener("beforeunload", beforeUnload);
-    return () => window.removeEventListener("beforeunload", beforeUnload);
+    window.addEventListener("pageshow", pageShow);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      window.removeEventListener("pageshow", pageShow);
+    };
   }, [dirty]);
+
+  useEffect(() => {
+    const isEditor = (path: string) =>
+      /^\/playgrounds\/(?:new|[^/]+\/edit)\/?$/.test(path);
+    function navigate(event: MouseEvent) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link =
+        event.target instanceof Element
+          ? event.target.closest("a[href]")
+          : null;
+      if (
+        !(link instanceof HTMLAnchorElement) ||
+        (link.target && link.target !== "_self") ||
+        link.hasAttribute("download")
+      )
+        return;
+      const destination = new URL(link.href);
+      if (
+        destination.origin !== location.origin ||
+        destination.href === location.href
+      )
+        return;
+      if (
+        destination.pathname === location.pathname &&
+        destination.search === location.search
+      )
+        return;
+      // A separate editor document lets Back/Forward use the native unload warning.
+      const documentBoundary =
+        isEditor(location.pathname) || isEditor(destination.pathname);
+      if (!dirty && !documentBoundary) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!dirty) {
+        location.assign(destination.href);
+        return;
+      }
+      void confirm("You have unsaved changes. Leave without saving?").then(
+        (accepted) => {
+          if (!accepted) return;
+          bypass.current = true;
+          location.assign(destination.href);
+        },
+      );
+    }
+    // Includes links mounted by external menus outside this React tree.
+    document.addEventListener("click", navigate, true);
+    return () => document.removeEventListener("click", navigate, true);
+  }, [dirty, confirm]);
 
   return (
     <GuardContext.Provider value={context}>
-      <div
-        className="contents"
-        onClickCapture={(event) => {
-          if (
-            !dirty ||
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey
-          )
-            return;
-          const link =
-            event.target instanceof Element
-              ? event.target.closest("a[href]")
-              : null;
-          if (
-            !(link instanceof HTMLAnchorElement) ||
-            link.target === "_blank" ||
-            link.hasAttribute("download")
-          )
-            return;
-          const destination = new URL(link.href);
-          if (
-            destination.origin !== window.location.origin ||
-            destination.href === window.location.href
-          )
-            return;
-          if (approvedLink.current === link) {
-            approvedLink.current = null;
-            return;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          void confirm("You have unsaved changes. Leave without saving?").then(
-            (accepted) => {
-              if (accepted && link.isConnected) {
-                approvedLink.current = link;
-                link.click();
-              }
-            },
-          );
-        }}
-      >
-        {children}
-        {confirmation}
-      </div>
+      {children}
+      {confirmation}
     </GuardContext.Provider>
   );
 }

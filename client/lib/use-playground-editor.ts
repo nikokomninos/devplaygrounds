@@ -1,4 +1,5 @@
 "use client";
+import { metadataMarkdown } from "./metadata-format";
 import { useConfirmation } from "@/components/Common/use-confirmation";
 
 import { useLayoutEffect, useRef, useState } from "react";
@@ -94,7 +95,7 @@ export function usePlaygroundEditor(
     let markdown = current.markdown;
     if (generationEligible.current && !markdown) {
       // CommonMark backslash escapes cover ASCII punctuation, including HTML/entities.
-      const literal = (text: string) => text.replace(/[!-/:-@[-`{-~]/g, "\\$&");
+      const literal = metadataMarkdown;
       markdown = [
         metadata.title
           ? `# ${literal(metadata.title.replace(/[\r\n]+/g, " "))}`

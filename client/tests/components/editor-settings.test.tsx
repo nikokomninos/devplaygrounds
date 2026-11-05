@@ -10,7 +10,10 @@ import { beforeEach, expect, test, vi } from "vitest";
 import EditorSettings from "@/components/Playgrounds/EditorSettings";
 
 const storageKey = "devplaygrounds.editor-preferences";
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  window.dispatchEvent(new StorageEvent("storage", { key: null }));
+});
 async function open() {
   await userEvent.click(
     screen.getByRole("button", { name: "Editor settings" }),
@@ -25,7 +28,7 @@ test("preferences persist across editors and reset without sending playground re
   await userEvent.selectOptions(screen.getByLabelText("Font size"), "20");
   await userEvent.click(screen.getByLabelText("Word wrap"));
   await userEvent.click(screen.getByLabelText("Vim mode"));
-  expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual({
+  expect(JSON.parse(localStorage.getItem(storageKey)!)).toMatchObject({
     fontSize: 20,
     wordWrap: true,
     vim: true,
@@ -96,4 +99,52 @@ test("blocked writes still apply preferences immediately", async () => {
   await waitFor(() =>
     expect(screen.getByLabelText("Font size")).toHaveValue("24"),
   );
+});
+
+test("old preferences gain new defaults without losing existing choices", async () => {
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify({ fontSize: 17, wordWrap: true, vim: false }),
+  );
+  render(<EditorSettings />);
+  act(() =>
+    window.dispatchEvent(new StorageEvent("storage", { key: storageKey })),
+  );
+  await open();
+  expect(screen.getByLabelText("Font size")).toHaveValue("17");
+  expect(screen.getByLabelText("Word wrap")).toBeChecked();
+  expect(screen.getByLabelText("Line numbers")).toBeChecked();
+  expect(screen.getByLabelText("Minimap")).not.toBeChecked();
+  expect(screen.getByLabelText("Indent width")).toHaveValue("4");
+  expect(screen.getByLabelText("Editor theme")).toHaveValue("follow-app");
+  await userEvent.selectOptions(screen.getByLabelText("Indent width"), "8");
+  expect(JSON.parse(localStorage.getItem(storageKey)!)).toMatchObject({
+    fontSize: 17,
+    wordWrap: true,
+    tabSize: 8,
+  });
+});
+
+test("relative line numbers are available only with line numbers enabled and persist", async () => {
+  const view = render(<EditorSettings />);
+  act(() =>
+    window.dispatchEvent(new StorageEvent("storage", { key: storageKey })),
+  );
+  await open();
+  expect(screen.getByLabelText("Relative line numbers")).not.toBeChecked();
+  await userEvent.click(screen.getByLabelText("Relative line numbers"));
+  await userEvent.click(screen.getByLabelText("Line numbers", { exact: true }));
+  expect(
+    screen.queryByLabelText("Relative line numbers"),
+  ).not.toBeInTheDocument();
+  await userEvent.click(screen.getByLabelText("Line numbers", { exact: true }));
+  expect(screen.getByLabelText("Relative line numbers")).toBeChecked();
+  view.unmount();
+  render(<EditorSettings />);
+  await open();
+  expect(screen.getByLabelText("Relative line numbers")).toBeChecked();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Restore defaults" }),
+  );
+  expect(screen.getByLabelText("Relative line numbers")).not.toBeChecked();
 });

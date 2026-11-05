@@ -39,7 +39,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), "DM Sans", system-ui, sans-serif;
 }
 
 :root {

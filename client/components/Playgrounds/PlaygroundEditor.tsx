@@ -1,4 +1,5 @@
 "use client";
+import MetadataText from "./MetadataText";
 import { useConfirmation } from "@/components/Common/use-confirmation";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -123,8 +124,12 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="text-lg font-medium">
-            {editor.values.title ||
-              (editor.saved ? "Edit playground" : "New playground")}
+            <MetadataText
+              value={
+                editor.values.title ||
+                (editor.saved ? "Edit playground" : "New playground")
+              }
+            />
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -141,6 +146,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           </span>
           <Button onClick={() => setMetadataOpen(true)}>Settings</Button>
           <Button
+            variant="constructive"
             onClick={() => void editor.save()}
             disabled={
               editor.busy ||
@@ -262,7 +268,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             </div>
             <TabsContent
               value={preview ? "preview" : "write"}
-              className="flex min-h-[24rem] flex-1 flex-col md:min-h-0"
+              className="mt-0 flex min-h-[24rem] flex-1 flex-col bg-background text-foreground md:min-h-0"
             >
               <AnimatePresence initial={false} mode="wait">
                 <motion.div

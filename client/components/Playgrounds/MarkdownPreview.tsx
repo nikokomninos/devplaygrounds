@@ -2,6 +2,7 @@
 
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import SourcePreview from "./SourcePreview";
 import styles from "./MarkdownPreview.module.css";
 
 export default function MarkdownPreview({ value }: { value: string }) {
@@ -25,6 +26,12 @@ export default function MarkdownPreview({ value }: { value: string }) {
           }
         }}
         components={{
+          code: ({ className, children }) =>
+            /(?:^|\s)language-(?:cpp|c\+\+)(?:$|\s)/.test(className ?? "") ? (
+              <SourcePreview source={String(children ?? "")} />
+            ) : (
+              <code className={className}>{children}</code>
+            ),
           a: ({ href, children }) =>
             href ? (
               <a href={href} target="_blank" rel="noopener noreferrer">

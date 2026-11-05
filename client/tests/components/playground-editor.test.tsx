@@ -657,3 +657,29 @@ test("Settings deletion warns about unapplied edits and shows conflicts without 
   expect(screen.getByLabelText("Title")).toHaveValue("Binary search unapplied");
   expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
 });
+
+test("generated documentation preserves whitespace-only inline code", async () => {
+  mount(null);
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "`  `" },
+  });
+  await applyMetadata();
+  expect(screen.getByLabelText("Markdown documentation")).toHaveValue("# `  `");
+});
+
+test("dirty work guards links outside the React navigation tree", async () => {
+  mount();
+  await changeTitle("Unsaved external menu edit");
+  const link = document.createElement("a");
+  link.href = "/dashboard";
+  link.textContent = "External menu destination";
+  document.body.append(link);
+  try {
+    await userEvent.click(link);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "unsaved changes",
+    );
+  } finally {
+    link.remove();
+  }
+});

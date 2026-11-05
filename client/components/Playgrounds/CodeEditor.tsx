@@ -32,6 +32,9 @@ export default function CodeEditor({
   const [instance, setInstance] =
     useState<monaco.editor.IStandaloneCodeEditor | null>(null);
   const status = useRef<HTMLDivElement>(null);
+  const [activeTheme, setActiveTheme] = useState("playground");
+  const [themeError, setThemeError] = useState("");
+  const [themeRetry, setThemeRetry] = useState(0);
   const [vimError, setVimError] = useState("");
   const { preferences } = useEditorPreferences();
   const save = useRef(onSave);
@@ -96,6 +99,45 @@ export default function CodeEditor({
     };
   }, [instance, preferences.vim]);
   useEffect(() => {
+    instance?.getModel()?.updateOptions({
+      tabSize: preferences.tabSize,
+      indentSize: preferences.tabSize,
+      insertSpaces: true,
+    });
+  }, [instance, preferences.tabSize]);
+  useEffect(() => {
+    if (preferences.theme === "follow-app") return;
+    let cancelled = false;
+    const builtins = ["vs", "vs-dark", "hc-light", "hc-black"];
+    if (builtins.includes(preferences.theme)) {
+      const frame = requestAnimationFrame(() => {
+        monaco.editor.setTheme(preferences.theme);
+        setActiveTheme(preferences.theme);
+        setThemeError("");
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    void import("@/lib/load-editor-theme")
+      .then((module) => module.loadEditorTheme(preferences.theme, monaco))
+      .then((theme) => {
+        if (!cancelled) {
+          monaco.editor.setTheme(theme);
+          setActiveTheme(theme);
+          setThemeError("");
+        }
+      })
+      .catch(() => {
+        if (!cancelled)
+          setThemeError(
+            "Theme could not load. Your current theme is retained.",
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [preferences.theme, themeRetry]);
+  useEffect(() => {
+    if (preferences.theme !== "follow-app") return;
     // next-themes applies the HTML attribute in an effect; read its colors afterward.
     const frame = requestAnimationFrame(() => {
       const colors = getComputedStyle(document.documentElement);
@@ -121,9 +163,11 @@ export default function CodeEditor({
         },
       });
       monaco.editor.setTheme("playground");
+      setActiveTheme("playground");
+      setThemeError("");
     });
     return () => cancelAnimationFrame(frame);
-  }, [resolvedTheme]);
+  }, [resolvedTheme, preferences.theme]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1">
@@ -132,7 +176,7 @@ export default function CodeEditor({
           onChange={(next) => onChange(next ?? "")}
           language="cpp"
           height="100%"
-          theme="playground"
+          theme={activeTheme}
           onMount={(editor) => {
             editor.addAction({
               id: "playground.save",
@@ -147,11 +191,17 @@ export default function CodeEditor({
             ariaLabel: "C++ source code",
             editContext: false,
             automaticLayout: true,
-            minimap: { enabled: false },
+            minimap: { enabled: preferences.minimap },
             scrollBeyondLastLine: false,
             fontSize: preferences.fontSize,
             wordWrap: preferences.wordWrap ? "on" : "off",
-            tabSize: 4,
+            tabSize: preferences.tabSize,
+            detectIndentation: false,
+            lineNumbers: preferences.lineNumbers
+              ? preferences.relativeLineNumbers
+                ? "relative"
+                : "on"
+              : "off",
           }}
         />
       </div>
@@ -160,6 +210,18 @@ export default function CodeEditor({
         aria-label="Vim status"
         className="border-t border-border px-3 text-sm [&_input]:bg-background [&_input]:text-foreground [&_input]:outline-ring [&_span]:text-foreground!"
       />
+      {themeError && (
+        <div role="alert" className="px-3 text-xs">
+          {themeError}
+          <button
+            type="button"
+            className="ml-2 cursor-pointer underline transition-opacity duration-150 hover:opacity-85 motion-reduce:transition-none"
+            onClick={() => setThemeRetry((value) => value + 1)}
+          >
+            Retry theme
+          </button>
+        </div>
+      )}
       {vimError && (
         <p role="alert" className="px-3 text-sm">
           {vimError}

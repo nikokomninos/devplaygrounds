@@ -145,3 +145,22 @@ test("card action menus close when navigation hides the dashboard", async () => 
     screen.getByRole("button", { name: "Playground actions" }),
   ).toHaveAttribute("aria-expanded", "false");
 });
+
+test("loading and error results retain dashboard controls", () => {
+  const view = render(
+    <PlaygroundDashboard
+      data={{ items: [], page: 0, size: 10, totalElements: 0 }}
+      loading
+    />,
+  );
+  expect(screen.getByLabelText("Playgrounds per page")).toBeVisible();
+  expect(screen.getByRole("navigation", { name: "Pagination" })).toBeVisible();
+  view.rerender(
+    <PlaygroundDashboard
+      data={{ items: [], page: 0, size: 10, totalElements: 0 }}
+      error="Offline"
+    />,
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent("Offline");
+  expect(screen.getByRole("link", { name: "Drafts" })).toBeVisible();
+});
