@@ -32,7 +32,8 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
   expect(
     screen.queryByRole("button", { name: "Copy link" }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Delete" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+  await user.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   expect(fetch).toHaveBeenCalledWith(
     `/api/playgrounds/${playground.id}?version=1`,
@@ -59,9 +60,88 @@ test("a stale deletion refreshes the card and requires another confirmation", as
   await userEvent.click(
     screen.getByRole("button", { name: "Playground actions" }),
   );
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "confirm deletion again",
   );
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test("expansion reads current full source on demand, refreshes newer cards, and retries failures", async () => {
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(
+      Response.json({ ...playground, source: "latest source", version: 2 }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <PlaygroundDashboard
+      data={{ items: [playground], page: 0, size: 10, totalElements: 1 }}
+    />,
+  );
+  expect(screen.getByLabelText("Code preview")).toHaveTextContent("int main()");
+  expect(fetch).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Expand code" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("connection");
+  await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByLabelText("Full source code")).toHaveTextContent(
+    "latest source",
+  );
+  expect(router.refresh).toHaveBeenCalled();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+test("closing a pending code viewer ignores its late response", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    ),
+  );
+  render(
+    <PlaygroundDashboard
+      data={{ items: [playground], page: 0, size: 10, totalElements: 1 }}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Expand code" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Close Saved source" }),
+  );
+  finish(Response.json({ ...playground, source: "late source", version: 2 }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(screen.queryByText("late source")).not.toBeInTheDocument();
+});
+
+test("card action menus close when navigation hides the dashboard", async () => {
+  const { Activity } = await import("react");
+  const scene = (mode: "visible" | "hidden") => (
+    <Activity mode={mode}>
+      <PlaygroundDashboard
+        data={{ items: [playground], page: 0, size: 10, totalElements: 1 }}
+      />
+    </Activity>
+  );
+  const view = render(scene("visible"));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Playground actions" }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("menuitem", { name: "Edit" })).toBeVisible(),
+  );
+  view.rerender(scene("hidden"));
+  view.rerender(scene("visible"));
+  await waitFor(() =>
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.getByRole("button", { name: "Playground actions" }),
+  ).toHaveAttribute("aria-expanded", "false");
 });

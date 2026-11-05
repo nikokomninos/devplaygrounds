@@ -1,0 +1,20 @@
+.source {
+  color: var(--foreground);
+}
+.source :global(.hljs-keyword),
+.source :global(.hljs-type),
+.source :global(.hljs-meta) {
+  color: var(--syntax-keyword);
+}
+.source :global(.hljs-string),
+.source :global(.hljs-number),
+.source :global(.hljs-literal) {
+  color: var(--syntax-value);
+}
+.source :global(.hljs-comment) {
+  color: var(--muted-foreground);
+}
+.source :global(.hljs-title),
+.source :global(.hljs-built_in) {
+  color: var(--syntax-name);
+}

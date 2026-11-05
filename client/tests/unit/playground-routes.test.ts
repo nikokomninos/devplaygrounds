@@ -263,3 +263,13 @@ test("backend outages expose a generic Problem Details error without leaking tra
     detail: "API unavailable.",
   });
 });
+
+test("Django catch-all runs only after authenticated dynamic routes", async () => {
+  const config = (await import("@/next.config")).default;
+  const rewrites = await config.rewrites!();
+  expect(rewrites).toEqual({
+    fallback: [
+      { source: "/api/:path*", destination: "http://backend/api/:path*" },
+    ],
+  });
+});

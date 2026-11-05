@@ -1,5 +1,7 @@
 "use client";
 
+import Select from "@/components/Common/Select";
+
 import { useRouter } from "next/navigation";
 import LinkButton from "@/components/Common/LinkButton";
 import type { PlaygroundPage } from "@/lib/playgrounds";
@@ -38,7 +40,7 @@ export default function PlaygroundDashboard({
         </nav>
         <label className="flex items-center gap-2 text-sm">
           Per page
-          <select
+          <Select
             aria-label="Playgrounds per page"
             value={data.size}
             onChange={(event) =>
@@ -46,14 +48,13 @@ export default function PlaygroundDashboard({
                 href(0, Number(event.target.value) as PlaygroundPage["size"]),
               )
             }
-            className="min-h-9 rounded-md border border-input bg-background px-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             {[10, 25, 50].map((size) => (
               <option key={size} value={size}>
                 {size}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       {data.items.length ? (
@@ -73,7 +74,9 @@ export default function PlaygroundDashboard({
               ? "No published playgrounds yet."
               : "No playgrounds here yet. Create one to get started."}
           </p>
-          <LinkButton href="/playgrounds/new">New playground</LinkButton>
+          <LinkButton href="/playgrounds/new" variant="constructive">
+            New playground
+          </LinkButton>
         </div>
       )}
       <nav

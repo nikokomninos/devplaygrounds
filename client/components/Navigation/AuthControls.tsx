@@ -34,7 +34,7 @@ export default function AuthControls({
       className={
         mobile
           ? "flex h-20 w-full items-center justify-center"
-          : "flex size-9 shrink-0 items-center justify-center"
+          : "flex size-7 shrink-0 items-center justify-center pointer-coarse:size-11"
       }
     >
       <AnimatePresence initial={false} mode="wait">
@@ -55,7 +55,7 @@ export default function AuthControls({
                 href="/sign-in"
                 aria-label="Sign in"
                 title="Sign in"
-                className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+                className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:size-11"
               >
                 <Icon
                   icon={loginIcon}
@@ -76,7 +76,7 @@ export default function AuthControls({
                     : "size-7! rounded-md!",
                   userButtonAvatarImage: "rounded-md!",
                   userButtonTrigger:
-                    "rounded-md! bg-transparent! p-1! text-foreground! shadow-none! transition-opacity! duration-75! hover:bg-transparent! hover:opacity-85! focus-visible:opacity-85! focus-visible:underline aria-expanded:bg-transparent! aria-expanded:opacity-85! aria-expanded:hover:bg-transparent! aria-expanded:hover:opacity-85! motion-reduce:transition-none!",
+                    "cursor-pointer! min-h-7! min-w-7! rounded-md! bg-transparent! p-0! pointer-coarse:min-h-11! pointer-coarse:min-w-11! text-foreground! shadow-none! transition-opacity! duration-75! hover:bg-transparent! hover:opacity-85! focus-visible:opacity-85! focus-visible:underline aria-expanded:bg-transparent! aria-expanded:opacity-85! aria-expanded:hover:bg-transparent! aria-expanded:hover:opacity-85! motion-reduce:transition-none!",
                   // The mobile avatar is centered; override Clerk's inline horizontal position.
                   userButtonPopoverCard: mobile
                     ? "max-md:left-1/2! max-md:-translate-x-1/2"

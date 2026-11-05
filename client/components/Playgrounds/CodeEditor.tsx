@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import Editor, { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import Spinner from "@/components/Common/Spinner";
+import { useEditorPreferences } from "@/lib/use-editor-preferences";
 
 loader.config({ monaco });
 self.MonacoEnvironment = {
@@ -28,11 +29,72 @@ export default function CodeEditor({
   onSave,
 }: CodeEditorProps) {
   const { resolvedTheme } = useTheme();
-  const [tabFocus, setTabFocus] = useState(false);
+  const [instance, setInstance] =
+    useState<monaco.editor.IStandaloneCodeEditor | null>(null);
+  const status = useRef<HTMLDivElement>(null);
+  const [vimError, setVimError] = useState("");
+  const { preferences } = useEditorPreferences();
   const save = useRef(onSave);
   useEffect(() => {
     save.current = onSave;
   }, [onSave]);
+
+  useEffect(() => {
+    if (!instance || !instance.getModel() || !preferences.vim) return;
+    let cancelled = false;
+    let dispose: (() => void) | undefined;
+    void import("monaco-vim")
+      .then(({ initVimMode }) => {
+        if (cancelled) return;
+        // Capture before Monaco/Vim so these shortcuts cannot be consumed twice.
+        const node = instance.getDomNode();
+        function shortcut(event: KeyboardEvent) {
+          const key = event.key.toLowerCase();
+          if (event.ctrlKey && key === "m") {
+            event.preventDefault();
+            event.stopPropagation();
+            instance!.updateOptions({
+              tabFocusMode: !instance!.getOption(
+                monaco.editor.EditorOption.tabFocusMode,
+              ),
+            });
+          } else if ((event.ctrlKey || event.metaKey) && key === "s") {
+            event.preventDefault();
+            event.stopPropagation();
+            save.current();
+          }
+        }
+        const vim = initVimMode(instance, status.current, undefined, (node) => {
+          if (node instanceof Element || node instanceof DocumentFragment) {
+            const inputs =
+              node instanceof HTMLInputElement
+                ? [node]
+                : node.querySelectorAll("input");
+            for (const input of inputs)
+              input.setAttribute("aria-label", "Vim command or search");
+          }
+          return node;
+        });
+        node?.addEventListener("keydown", shortcut, true);
+        // The adapter's built-in :write command calls the instance save fallback.
+        Object.assign(vim, { save: () => save.current() });
+        setVimError("");
+        dispose = () => {
+          vim.dispose();
+          node?.removeEventListener("keydown", shortcut, true);
+        };
+      })
+      .catch(() => {
+        if (!cancelled)
+          setVimError(
+            "Vim mode could not load. Toggle it off and on to retry.",
+          );
+      });
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, [instance, preferences.vim]);
   useEffect(() => {
     // next-themes applies the HTML attribute in an effect; read its colors afterward.
     const frame = requestAnimationFrame(() => {
@@ -78,12 +140,7 @@ export default function CodeEditor({
               keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
               run: () => save.current(),
             });
-            editor.onDidChangeConfiguration((event) => {
-              if (event.hasChanged(monaco.editor.EditorOption.tabFocusMode))
-                setTabFocus(
-                  editor.getOption(monaco.editor.EditorOption.tabFocusMode),
-                );
-            });
+            setInstance(editor);
           }}
           loading={<Spinner label="Loading code editor" />}
           options={{
@@ -92,20 +149,22 @@ export default function CodeEditor({
             automaticLayout: true,
             minimap: { enabled: false },
             scrollBeyondLastLine: false,
-            fontSize: 14,
+            fontSize: preferences.fontSize,
+            wordWrap: preferences.wordWrap ? "on" : "off",
             tabSize: 4,
-            tabFocusMode: tabFocus,
           }}
         />
       </div>
-      <label className="flex min-h-9 items-center gap-2 border-t border-border px-3 text-xs">
-        <input
-          type="checkbox"
-          checked={tabFocus}
-          onChange={(event) => setTabFocus(event.target.checked)}
-        />
-        Tab moves focus (Ctrl+M; on macOS, Ctrl+Shift+M)
-      </label>
+      <div
+        ref={status}
+        aria-label="Vim status"
+        className="border-t border-border px-3 text-sm [&_input]:bg-background [&_input]:text-foreground [&_input]:outline-ring [&_span]:text-foreground!"
+      />
+      {vimError && (
+        <p role="alert" className="px-3 text-sm">
+          {vimError}
+        </p>
+      )}
     </div>
   );
 }

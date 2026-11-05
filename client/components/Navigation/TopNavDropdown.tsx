@@ -1,48 +1,58 @@
 "use client";
-
-import { useState, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { useRef, useState, useEffect, type ReactNode } from "react";
 import { Icon } from "@iconify/react/offline";
 import chevronDownIcon from "@iconify-icons/tabler/chevron-down";
-import DropdownMenu from "../Common/DropdownMenu";
-
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+} from "@/components/ui/dropdown-menu";
 interface TopNavDropdownProps {
   label: string;
   children: ReactNode;
 }
-
-/**
- * Displays a navigation dropdown that opens when hovered over.
- */
 export default function TopNavDropdown({
   label,
   children,
 }: TopNavDropdownProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  function enter() {
+    clearTimeout(timer.current);
+    setOpen(true);
+  }
+  function leave() {
+    timer.current = setTimeout(() => setOpen(false), 120);
+  }
   return (
-    <div
-      className="relative"
-      onMouseEnter={() => setIsOpen(true)}
-      onMouseLeave={() => setIsOpen(false)}
-    >
-      <div className="flex h-9 w-fit cursor-pointer items-center gap-1 px-2 text-sm transition-opacity duration-75 hover:opacity-85 motion-reduce:transition-none">
-        {label}
-        <Icon
-          icon={chevronDownIcon}
-          width={11}
-          height={11}
-          aria-hidden="true"
-          className={`transition-transform duration-150 motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
-        />
-      </div>
-      <AnimatePresence>
-        {isOpen && (
-          <div className="absolute top-full right-0 z-50 pt-2">
-            <DropdownMenu>{children}</DropdownMenu>
-          </div>
-        )}
-      </AnimatePresence>
-    </div>
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          className="group"
+          onPointerEnter={(event) => {
+            if (event.pointerType !== "touch") enter();
+          }}
+          onPointerLeave={leave}
+        >
+          {label}
+          <Icon
+            icon={chevronDownIcon}
+            width={11}
+            height={11}
+            className="size-2.5! transition-transform duration-150 group-data-[state=open]:rotate-180 motion-reduce:transition-none"
+          />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        onPointerEnter={enter}
+        onPointerLeave={leave}
+      >
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

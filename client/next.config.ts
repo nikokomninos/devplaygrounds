@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
+    // monaco-vim still imports the path used before Monaco 0.57's package exports.
+    resolveAlias: {
+      "monaco-editor/esm/vs/editor/editor.api":
+        "monaco-editor/editor/editor.api.js",
+    },
     rules: {
       "globals.css": {
         loaders: ["@tailwindcss/turbopack"],
@@ -16,12 +21,14 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${process.env.API_URL}/api/:path*`,
-      },
-    ];
+    return {
+      fallback: [
+        {
+          source: "/api/:path*",
+          destination: `${process.env.API_URL}/api/:path*`,
+        },
+      ],
+    };
   },
 };
 

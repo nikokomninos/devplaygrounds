@@ -9,7 +9,7 @@ import menu2Icon from "@iconify-icons/tabler/menu-2";
 import Logo from "./Logo";
 import ThemeMenu from "./ThemeMenu";
 import TopNavDropdown from "./TopNavDropdown";
-import TopNavDropdownElement from "./TopNavDropdownElement";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import MobileNavDropdown from "./MobileNavDropdown";
 
 const navigation = [
@@ -35,7 +35,7 @@ export default function TopNavClient({
 
   return (
     <nav
-      className="relative z-50 flex h-16 w-full items-center justify-between border-b border-border bg-background px-6 md:h-20 md:border-b-0 md:px-20"
+      className="relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-background px-6 md:h-12 md:px-20"
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest("a")) {
           setIsMobileOpen(false);
@@ -44,16 +44,18 @@ export default function TopNavClient({
     >
       <Logo />
       <div className="hidden items-center gap-3 md:flex">
-        {dashboard}
-        {navigation.map(({ label, links }) => (
-          <TopNavDropdown key={label} label={label}>
-            {links.map((link) => (
-              <TopNavDropdownElement key={link.href} href={link.href}>
-                {link.label}
-              </TopNavDropdownElement>
-            ))}
-          </TopNavDropdown>
-        ))}
+        <div className="flex items-center gap-1">
+          {dashboard}
+          {navigation.map(({ label, links }) => (
+            <TopNavDropdown key={label} label={label}>
+              {links.map((link) => (
+                <DropdownMenuItem key={link.href} asChild>
+                  <Link href={link.href}>{link.label}</Link>
+                </DropdownMenuItem>
+              ))}
+            </TopNavDropdown>
+          ))}
+        </div>
         <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
         <ThemeMenu />
         {account}
@@ -78,7 +80,7 @@ export default function TopNavClient({
         {isMobileOpen && (
           <motion.div
             id="mobile-navigation"
-            className="fixed inset-x-0 top-16 bottom-0 overflow-y-auto overscroll-contain bg-background px-8 py-6 md:hidden"
+            className="fixed inset-x-0 top-10.5 bottom-0 overflow-y-auto overscroll-contain bg-background px-8 py-6 md:hidden"
             initial={reduceMotion ? false : { opacity: 0, y: -2 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: reduceMotion ? 0 : -2 }}

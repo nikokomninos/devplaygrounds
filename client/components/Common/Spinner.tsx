@@ -19,7 +19,7 @@ export default function Spinner({
       aria-label={label}
       className={
         page
-          ? "fixed inset-x-0 top-16 bottom-0 z-10 grid place-items-center bg-background text-foreground md:top-20"
+          ? "fixed inset-x-0 top-10.5 bottom-0 z-10 grid place-items-center bg-background text-foreground md:top-12"
           : "inline-flex min-h-5 items-center justify-center align-middle"
       }
     >

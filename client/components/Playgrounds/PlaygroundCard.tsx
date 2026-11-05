@@ -1,16 +1,36 @@
 "use client";
+import { useConfirmation } from "@/components/Common/use-confirmation";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import SourcePreview from "./SourcePreview";
 import { Icon } from "@iconify/react/offline";
 import cppIcon from "@iconify-icons/tabler/brand-cpp";
 import dotsIcon from "@iconify-icons/tabler/dots";
 import { AnimatePresence } from "motion/react";
-import DropdownMenu from "@/components/Common/DropdownMenu";
-import DropdownMenuElement from "@/components/Common/DropdownMenuElement";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipProvider,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
+import maximizeIcon from "@iconify-icons/tabler/arrows-maximize";
+import Button from "@/components/Common/Button";
+import Dialog from "@/components/Common/Dialog";
 import Spinner from "@/components/Common/Spinner";
-import { deletePlayground } from "@/lib/playground-api";
-import type { PlaygroundSummary } from "@/lib/playgrounds";
+import { deletePlayground, getPlayground } from "@/lib/playground-api";
+import type {
+  PlaygroundSummary,
+  Playground,
+  ApiProblem,
+} from "@/lib/playgrounds";
 
 interface PlaygroundCardProps {
   playground: PlaygroundSummary;
@@ -34,29 +54,44 @@ export default function PlaygroundCard({
   playground,
   onChange,
 }: PlaygroundCardProps) {
+  const { confirm, confirmation } = useConfirmation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>("[data-actions] a")?.focus();
-    function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !root.current?.contains(event.target))
-        setOpen(false);
-    }
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
-
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [source, setSource] = useState<Playground | null>(null);
+  const [sourceProblem, setSourceProblem] = useState<ApiProblem | null>(null);
+  const request = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      request.current += 1;
+      setOpen(false);
+      setViewerOpen(false);
+    },
+    [],
+  );
+  function closeViewer() {
+    request.current += 1;
+    setViewerOpen(false);
+  }
+  async function expand() {
+    const current = ++request.current;
+    setViewerOpen(true);
+    setSource(null);
+    setSourceProblem(null);
+    const result = await getPlayground(playground.id);
+    if (current !== request.current) return;
+    if (result.ok) {
+      setSource(result.data);
+      if (result.data.version > playground.version) onChange();
+    } else setSourceProblem(result.problem);
+  }
   async function remove() {
     setOpen(false);
     if (
-      !window.confirm(
+      !(await confirm(
         `Delete “${playground.title || "Untitled playground"}” permanently?${playground.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
-      )
+      ))
     )
       return;
     setBusy(true);
@@ -73,6 +108,7 @@ export default function PlaygroundCard({
 
   return (
     <article className="flex min-w-0 flex-col rounded-md border border-border bg-card p-5 text-card-foreground">
+      {confirmation}
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-sm">
           <Icon icon={cppIcon} width={24} height={24} aria-hidden="true" />
@@ -82,59 +118,36 @@ export default function PlaygroundCard({
           <span className="rounded-sm border border-border px-2 py-1 text-xs">
             {playground.status === "DRAFT" ? "Draft" : "Published"}
           </span>
-          <div
-            ref={root}
-            className="relative"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                setOpen(false);
-                trigger.current?.focus();
-              }
-            }}
-          >
-            <button
-              ref={trigger}
-              type="button"
-              aria-label="Playground actions"
-              aria-expanded={open}
-              aria-controls={menuId}
-              disabled={busy}
-              onClick={() => setOpen(!open)}
-              className="flex size-9 cursor-pointer items-center justify-center rounded-md transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-            >
-              {busy ? (
-                <Spinner size={4} label="Deleting playground" />
-              ) : (
-                <Icon
-                  icon={dotsIcon}
-                  width={20}
-                  height={20}
-                  aria-hidden="true"
-                />
-              )}
-            </button>
-            <AnimatePresence>
-              {open && (
-                <div
-                  id={menuId}
-                  data-actions
-                  className="absolute top-full right-0 z-30 pt-1"
+          <DropdownMenu open={open} onOpenChange={setOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Playground actions"
+                disabled={busy}
+              >
+                {busy ? (
+                  <Spinner size={4} label="Deleting playground" />
+                ) : (
+                  <Icon icon={dotsIcon} width={16} height={16} />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild onSelect={() => setOpen(false)}>
+                <Link
+                  href={`/playgrounds/${playground.id}/edit`}
+                  onClick={() => setOpen(false)}
                 >
-                  <DropdownMenu>
-                    <DropdownMenuElement
-                      href={`/playgrounds/${playground.id}/edit`}
-                    >
-                      Edit
-                    </DropdownMenuElement>
-                    <div className="my-1 border-t border-border" />
-                    <DropdownMenuElement onClick={remove}>
-                      Delete
-                    </DropdownMenuElement>
-                  </DropdownMenu>
-                </div>
-              )}
-            </AnimatePresence>
-          </div>
+                  Edit
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void remove()}>
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       <h2 className="text-lg font-medium break-words">
@@ -160,6 +173,63 @@ export default function PlaygroundCard({
           ))}
         </ul>
       )}
+      <div className="relative mt-4 rounded-sm border border-border bg-muted p-3 text-foreground">
+        <pre
+          aria-label="Code preview"
+          className="h-30 overflow-hidden pr-7 font-mono text-xs leading-5"
+        >
+          <SourcePreview source={playground.source_preview} />
+        </pre>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute top-1 right-1"
+                aria-label="Expand code"
+                onClick={() => void expand()}
+              >
+                <Icon icon={maximizeIcon} width={14} height={14} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>View saved source</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </div>
+      <AnimatePresence>
+        {viewerOpen && (
+          <Dialog title="Saved source" onDismiss={closeViewer}>
+            {source ? (
+              <>
+                <p className="mb-3 text-sm">
+                  Updated{" "}
+                  <time dateTime={source.updated_at}>
+                    {new Date(source.updated_at).toLocaleString()}
+                  </time>{" "}
+                  · version {source.version}
+                </p>
+                <pre
+                  aria-label="Full source code"
+                  tabIndex={0}
+                  className="max-h-[60dvh] overflow-auto rounded-sm border border-border bg-card p-4 font-mono text-sm text-card-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <SourcePreview source={source.source} />
+                </pre>
+              </>
+            ) : sourceProblem ? (
+              <div>
+                <p role="alert">{sourceProblem.detail}</p>
+                <Button className="mt-3" onClick={() => void expand()}>
+                  Retry
+                </Button>
+              </div>
+            ) : (
+              <Spinner label="Loading saved source" />
+            )}
+          </Dialog>
+        )}
+      </AnimatePresence>
       <p className="mt-auto pt-5 text-xs text-muted-foreground">
         Updated{" "}
         <time dateTime={playground.updated_at} suppressHydrationWarning>

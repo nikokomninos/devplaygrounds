@@ -43,6 +43,9 @@
 }
 
 :root {
+  --syntax-keyword: #7255a0;
+  --syntax-value: #346b45;
+  --syntax-name: #356a95;
   color-scheme: light;
 
   --background: #fafafa;
@@ -69,6 +72,9 @@
 }
 
 [data-theme="dark"] {
+  --syntax-keyword: #c4a5e8;
+  --syntax-value: #a4ca9a;
+  --syntax-name: #96bddb;
   color-scheme: dark;
 
   --background: #161616;

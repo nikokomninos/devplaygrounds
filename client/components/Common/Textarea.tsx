@@ -1,3 +1,4 @@
+import { Textarea as UITextarea } from "@/components/ui/textarea";
 import type { ComponentProps, CSSProperties } from "react";
 
 interface TextareaProps extends ComponentProps<"textarea"> {
@@ -11,10 +12,6 @@ export default function Textarea({
   ...props
 }: TextareaProps) {
   return (
-    <textarea
-      {...props}
-      style={{ width, ...style }}
-      className={`resize-y rounded-md border border-input bg-background px-3 py-3 text-foreground ring-2 ring-transparent ring-offset-2 ring-offset-background outline-hidden transition-shadow duration-150 focus:ring-ring motion-reduce:transition-none ${className}`}
-    />
+    <UITextarea {...props} style={{ width, ...style }} className={className} />
   );
 }

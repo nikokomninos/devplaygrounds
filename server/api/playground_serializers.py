@@ -98,9 +98,15 @@ class PlaygroundListQuerySerializer(serializers.Serializer):
 
 
 class PlaygroundSummarySerializer(PlaygroundSerializer):
+    source_preview = serializers.SerializerMethodField()
+
+    def get_source_preview(self, playground):
+        lines = "".join(playground.source.splitlines(keepends=True)[:6])
+        return lines.encode("utf-8")[:1024].decode("utf-8", errors="ignore")
+
     class Meta:
         model = Playground
         fields = (
-            "id", "title", "description", "language", "tags", "status", "updated_at", "version",
+            "id", "title", "description", "language", "tags", "status", "updated_at", "version", "source_preview",
         )
         read_only_fields = fields

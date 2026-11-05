@@ -1,11 +1,12 @@
 import type { Playground } from "@/lib/playgrounds";
 
-export const playground: Playground = {
+export const playground: Playground & { source_preview: string } = {
   id: "39b9fc6e-476a-467f-887c-e481e01d112c",
   title: "Binary search",
   description: "Find an item in a sorted list.",
   language: "cpp",
   markdown: "# Binary search\n",
+  source_preview: "int main() {}\n",
   source: "int main() {}\n",
   stdin: "",
   tags: ["algorithms"],

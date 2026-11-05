@@ -17,7 +17,7 @@ export interface Playground extends PlaygroundContent {
   published_at: string | null;
 }
 
-export type PlaygroundSummary = Pick<
+export interface PlaygroundSummary extends Pick<
   Playground,
   | "id"
   | "title"
@@ -27,7 +27,9 @@ export type PlaygroundSummary = Pick<
   | "status"
   | "updated_at"
   | "version"
->;
+> {
+  source_preview: string;
+}
 
 export interface PlaygroundQuery {
   page?: number;

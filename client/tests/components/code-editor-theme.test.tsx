@@ -64,9 +64,7 @@ test("dark to light to dark accepts optimized shorthand colors without crashing 
     await waitFor(() =>
       expect(monaco.editor.defineTheme).toHaveBeenCalledTimes(3),
     );
-    expect(
-      screen.getByRole("checkbox", { name: /Tab moves focus/ }),
-    ).toBeVisible();
+    expect(screen.queryByText(/Tab moves focus:/)).not.toBeInTheDocument();
     expect(monaco.editor.defineTheme).toHaveBeenNthCalledWith(
       2,
       "playground",

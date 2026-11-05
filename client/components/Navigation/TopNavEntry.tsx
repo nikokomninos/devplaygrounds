@@ -12,7 +12,7 @@ export default function TopNavEntry({ children, href }: TopNavEntryProps) {
   return (
     <Link
       href={href}
-      className="flex w-fit cursor-pointer items-center gap-1 px-2 text-sm transition-opacity duration-75 hover:opacity-85 motion-reduce:transition-none"
+      className="flex min-h-7 w-fit cursor-pointer items-center gap-1 px-2 text-xs font-medium transition-opacity duration-75 hover:opacity-85 motion-reduce:transition-none pointer-coarse:min-h-11"
     >
       {children}
     </Link>

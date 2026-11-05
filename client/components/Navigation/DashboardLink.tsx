@@ -20,7 +20,11 @@ export default function DashboardLink({
   const Entry = mobile ? MobileNavEntry : TopNavEntry;
   return (
     <div
-      className={mobile ? "h-[65px]" : "flex h-9 w-24 shrink-0 items-center"}
+      className={
+        mobile
+          ? "h-[65px]"
+          : "flex min-h-7 w-auto shrink-0 items-center pointer-coarse:min-h-11"
+      }
     >
       <AnimatePresence initial={false}>
         {signedIn && (

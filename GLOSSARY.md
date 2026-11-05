@@ -22,3 +22,12 @@ The user who owns and manages a playground.
 
 **Reader edits**:
 Temporary changes a reader makes to a published example without changing the author's saved content.
+
+**Playground metadata**:
+The title, description, tags, and language that identify and describe a playground, separate from its documentation and source code.
+
+**Code preview**:
+A read-only excerpt of a playground's source code used to recognize or inspect the example while browsing.
+
+**Generated documentation**:
+Initial playground documentation derived from its title and description, before the author writes or edits the documentation.

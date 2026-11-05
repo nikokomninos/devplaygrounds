@@ -52,7 +52,9 @@ export default function DashboardPage(props: DashboardPageProps) {
         <h1 className="text-2xl font-semibold tracking-tight">
           Your playgrounds
         </h1>
-        <LinkButton href="/playgrounds/new">New playground</LinkButton>
+        <LinkButton href="/playgrounds/new" variant="constructive">
+          New playground
+        </LinkButton>
       </div>
       <Suspense fallback={<Spinner page label="Loading playgrounds" />}>
         <Dashboard {...props} />

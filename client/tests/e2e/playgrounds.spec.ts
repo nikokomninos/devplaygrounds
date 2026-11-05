@@ -89,9 +89,12 @@ test.describe("authenticated private drafts", () => {
         await page
           .getByLabel("Description", { exact: true })
           .fill("Round-trip regression check");
-        await page
-          .getByLabel("Tags", { exact: true })
-          .fill("Binary Search, cpp");
+        await page.getByLabel("Add tag").fill("Binary Search");
+        await page.getByLabel("Add tag").press("Enter");
+        await page.getByLabel("Add tag").fill("cpp");
+        await page.getByLabel("Add tag").press("Enter");
+        await page.getByRole("button", { name: "Apply", exact: true }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await page
           .getByLabel("Markdown documentation")
           .fill("# Round trip\n\nSaved documentation.");
@@ -110,15 +113,20 @@ test.describe("authenticated private drafts", () => {
         id = page.url().split("/").at(-2);
         await expect(page.getByText("Saved", { exact: true })).toBeVisible();
         await page.reload();
+        await page
+          .getByRole("button", { name: "Settings", exact: true })
+          .click();
         await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
           title,
         );
-        await expect(page.getByLabel("Markdown documentation")).toHaveValue(
-          "# Round trip\n\nSaved documentation.",
-        );
-        await expect(page.getByLabel("Tags", { exact: true })).toHaveValue(
-          "binary_search, cpp",
-        );
+        await expect(
+          page.getByRole("button", { name: "Remove tag binary_search" }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Remove tag cpp" }),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         const persisted = await page.request.get(`/api/me/playgrounds/${id}`);
         expect(await persisted.json()).toMatchObject({
           source: "int main() { return 0; }\n",
@@ -129,7 +137,7 @@ test.describe("authenticated private drafts", () => {
           for (const theme of ["Light", "Dark"]) {
             await page.getByRole("button", { name: "Choose theme" }).click();
             await page
-              .getByRole("button", { name: theme, exact: true })
+              .getByRole("menuitem", { name: theme, exact: true })
               .click();
             await expect(page.locator("html")).toHaveAttribute(
               "data-theme",
@@ -144,8 +152,13 @@ test.describe("authenticated private drafts", () => {
           }
         }
         await page
+          .getByRole("button", { name: "Settings", exact: true })
+          .click();
+        await page
           .getByLabel("Title", { exact: true })
           .fill(title + " updated");
+        await page.getByRole("button", { name: "Apply", exact: true }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page.getByText("Saved", { exact: true })).toBeVisible();
         await page.getByRole("tab", { name: "Preview" }).click();
@@ -171,17 +184,49 @@ test.describe("authenticated private drafts", () => {
           .boundingBox();
         if (mobile) expect(code!.y).toBeGreaterThan(documentation!.y);
         else expect(code!.x).toBeGreaterThan(documentation!.x);
+        if (mobile)
+          await page.getByRole("button", { name: "Open navigation" }).click();
         await page
           .getByRole("link", { name: "Dashboard", exact: true })
           .click();
         await expect(
           page.getByRole("link", { name: title + " updated", exact: true }),
         ).toBeVisible();
+        const card = page.getByRole("article").filter({
+          has: page.getByRole("link", {
+            name: title + " updated",
+            exact: true,
+          }),
+        });
+        const beforeExpand = await card.boundingBox();
+        await expect(card.getByLabel("Code preview")).toContainText(
+          "int main()",
+        );
+        await card.getByRole("button", { name: "Expand code" }).click();
+        await expect(page.getByLabel("Full source code")).toContainText(
+          "int main() { return 0; }",
+        );
+        await expect(page.getByLabel("Full source code")).not.toHaveAttribute(
+          "contenteditable",
+          "true",
+        );
+        await page.getByRole("button", { name: "Close Saved source" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(
+          card.getByRole("button", { name: "Expand code" }),
+        ).toBeFocused();
+        const afterExpand = await card.boundingBox();
+        expect(afterExpand!.height).toBeCloseTo(beforeExpand!.height, 0);
         await page
           .getByRole("link", { name: title + " updated", exact: true })
           .click();
-        page.once("dialog", (dialog) => dialog.accept());
+        await page
+          .getByRole("button", { name: "Settings", exact: true })
+          .click();
         await page.getByRole("button", { name: "Delete", exact: true }).click();
+        await page
+          .getByRole("button", { name: "Continue", exact: true })
+          .click();
         await expect(page).toHaveURL(/\/dashboard/);
         await expect(
           page.getByRole("link", { name: title + " updated", exact: true }),
@@ -200,4 +245,170 @@ test.describe("authenticated private drafts", () => {
       }
     });
   }
+  test("real Monaco preserves source through preferences, Vim :w, shortcuts, and conflict locks", async ({
+    page,
+  }) => {
+    await page.goto("/dashboard");
+    const created = await page.request.post("/api/playgrounds", {
+      data: {
+        request_id: crypto.randomUUID(),
+        title: "Vim acceptance",
+        source: "int main() {}\n",
+      },
+    });
+    expect(created.status()).toBe(201);
+    const saved = await created.json();
+    try {
+      await page.goto(`/playgrounds/${saved.id}/edit`);
+      await page
+        .getByRole("button", { name: "Editor settings", exact: true })
+        .click();
+      await page.getByLabel("Font size").selectOption("20");
+      await page.getByLabel("Word wrap", { exact: true }).check();
+      await page.getByLabel("Vim mode", { exact: true }).check();
+      await page.getByRole("button", { name: "Close Editor settings" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+      await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
+      const editor = page.getByRole("textbox", { name: "C++ source code" });
+      await editor.focus();
+      await page.keyboard.press("Escape");
+      await page.keyboard.type("ggA");
+      await page.keyboard.insertText(" // Vim edit");
+      await page.keyboard.press("Escape");
+      await page.keyboard.type(":w");
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+      const current = await (
+        await page.request.get(`/api/me/playgrounds/${saved.id}`)
+      ).json();
+      expect(current.source).toContain("// Vim edit");
+      expect(current.version).toBe(2);
+      await editor.focus();
+      await page.keyboard.type("A");
+      await page.keyboard.insertText(" again");
+      await page.keyboard.press("Escape");
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let writes = 0;
+      await page.route(`**/api/playgrounds/${saved.id}`, async (route) => {
+        if (route.request().method() === "PUT") {
+          writes += 1;
+          await gate;
+        }
+        await route.continue();
+      });
+      try {
+        await page.keyboard.press("ControlOrMeta+s");
+        await expect(
+          page.getByRole("status").filter({ hasText: "Saving changes" }),
+        ).toBeVisible();
+        await editor.focus();
+        await page.keyboard.type(":w");
+        await page.keyboard.press("Enter");
+        release();
+        await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+        expect(writes).toBe(1);
+      } finally {
+        release();
+        await page.unroute(`**/api/playgrounds/${saved.id}`);
+      }
+      const beforeValidation = await (
+        await page.request.get(`/api/me/playgrounds/${saved.id}`)
+      ).json();
+      await editor.focus();
+      await page.keyboard.press("Escape");
+      await page.keyboard.type("ggdGi");
+      await page.keyboard.insertText("é".repeat(32_769));
+      await page.keyboard.press("Escape");
+      await page.keyboard.type(":w");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Check the fields");
+      const afterValidation = await (
+        await page.request.get(`/api/me/playgrounds/${saved.id}`)
+      ).json();
+      expect(afterValidation.version).toBe(beforeValidation.version);
+      await editor.focus();
+      await page.keyboard.type("ggdGi");
+      await page.keyboard.insertText(beforeValidation.source);
+      await page.keyboard.press("Escape");
+      await editor.focus();
+      await page.keyboard.press("Control+M");
+      await page.keyboard.press("Tab");
+      await expect(editor).not.toBeFocused();
+      await page
+        .getByRole("button", { name: "Editor settings", exact: true })
+        .click();
+      await page.getByLabel("Vim mode", { exact: true }).uncheck();
+      await page.getByRole("button", { name: "Close Editor settings" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+      await page.reload();
+      await page
+        .getByRole("button", { name: "Editor settings", exact: true })
+        .click();
+      await expect(page.getByLabel("Font size")).toHaveValue("20");
+      await expect(page.getByLabel("Word wrap", { exact: true })).toBeChecked();
+      await page.getByLabel("Vim mode", { exact: true }).check();
+      await page.getByRole("button", { name: "Close Editor settings" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
+      const latest = await (
+        await page.request.get(`/api/me/playgrounds/${saved.id}`)
+      ).json();
+      const {
+        title,
+        description,
+        language,
+        markdown,
+        source,
+        stdin,
+        tags,
+        version,
+      } = latest;
+      const concurrent = await page.request.put(
+        `/api/playgrounds/${saved.id}`,
+        {
+          data: {
+            title,
+            description,
+            language,
+            markdown,
+            source: source + "// concurrent\n",
+            stdin,
+            tags,
+            version,
+          },
+        },
+      );
+      expect(concurrent.status()).toBe(200);
+      await editor.focus();
+      await page.keyboard.press("Escape");
+      await page.keyboard.type("ggA");
+      await page.keyboard.insertText(" local");
+      await page.keyboard.press("Escape");
+      await page.keyboard.type(":w");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText(/changed|conflict/i);
+      await expect(
+        page.getByRole("button", { name: "Save", exact: true }),
+      ).toBeDisabled();
+      await editor.focus();
+      await page.keyboard.type(":w");
+      await page.keyboard.press("Enter");
+      const unchanged = await (
+        await page.request.get(`/api/me/playgrounds/${saved.id}`)
+      ).json();
+      expect(unchanged.source).toBe(source + "// concurrent\n");
+    } finally {
+      page.on("dialog", (dialog) => dialog.accept());
+      const latest = await page.request.get(`/api/me/playgrounds/${saved.id}`);
+      if (latest.ok())
+        await page.request.delete(
+          `/api/playgrounds/${saved.id}?version=${(await latest.json()).version}`,
+        );
+    }
+  });
 });

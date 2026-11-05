@@ -211,7 +211,7 @@ class PlaygroundTests(TestCase):
         self.assertEqual(data["items"][0]["id"], str(UUID(int=100)))
         self.assertEqual(data["items"][1]["id"], str(UUID(int=25)))
         self.assertEqual(set(data["items"][0]), {
-            "id", "title", "description", "language", "tags", "status", "updated_at", "version",
+            "id", "title", "description", "language", "tags", "status", "updated_at", "version", "source_preview",
         })
         for size in (10, 25, 50):
             filtered = self.client.get(f"/api/me/playgrounds?status=DRAFT&size={size}").json()
@@ -228,6 +228,29 @@ class PlaygroundTests(TestCase):
         for query in ("size=20", "size=51", "page=-1", "page=1.5", "page=bad", "status=PRIVATE"):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get("/api/me/playgrounds?" + query).status_code, 400)
+
+    def test_summary_excerpts_are_bounded_current_and_owner_only(self):
+        for source, expected in (
+            ("", ""),
+            ("one\ntwo\nthree\nfour\nfive\nsix\nseven", "one\ntwo\nthree\nfour\nfive\nsix\n"),
+            ("x" * 2000, "x" * 1024),
+            ("€" * 500, "€" * 341),
+        ):
+            with self.subTest(source=source[:20]):
+                saved = self.create_draft(source=source)
+                item = self.client.get("/api/me/playgrounds").json()["items"][0]
+                self.assertEqual(item["source_preview"], expected)
+                self.assertNotIn("source", item)
+                self.assertLessEqual(len(item["source_preview"].encode("utf-8")), 1024)
+                self.assertLessEqual(len(item["source_preview"].splitlines()), 6)
+                self.assertEqual(self.client.get(f"/api/me/playgrounds/{saved['id']}").json()["source"], source)
+        payload = draft_payload(source="new source", version=1)
+        payload.pop("request_id")
+        self.assertEqual(self.client.put(f"/api/playgrounds/{saved['id']}", payload, format="json").status_code, 200)
+        self.assertEqual(self.client.get("/api/me/playgrounds").json()["items"][0]["source_preview"], "new source")
+        self.client.force_authenticate(user=self.other)
+        self.assertEqual(self.client.get("/api/me/playgrounds").json()["items"], [])
+        self.assertEqual(self.client.get(f"/api/me/playgrounds/{saved['id']}").status_code, 404)
 
     def test_playground_cap_counts_all_statuses_but_not_retries_or_other_accounts(self):
         request_id = str(uuid4())

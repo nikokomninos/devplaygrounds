@@ -1,4 +1,5 @@
 "use client";
+import { useConfirmation } from "./use-confirmation";
 
 import {
   createContext,
@@ -26,6 +27,8 @@ export default function NavigationGuard({
 }: {
   children: React.ReactNode;
 }) {
+  const { confirm, confirmation } = useConfirmation();
+  const approvedLink = useRef<HTMLAnchorElement | null>(null);
   const [dirty, setDirty] = useState(false);
   const bypass = useRef(false);
   const allowNavigation = useCallback(() => {
@@ -79,15 +82,24 @@ export default function NavigationGuard({
             destination.href === window.location.href
           )
             return;
-          if (
-            !window.confirm("You have unsaved changes. Leave without saving?")
-          ) {
-            event.preventDefault();
-            event.stopPropagation();
+          if (approvedLink.current === link) {
+            approvedLink.current = null;
+            return;
           }
+          event.preventDefault();
+          event.stopPropagation();
+          void confirm("You have unsaved changes. Leave without saving?").then(
+            (accepted) => {
+              if (accepted && link.isConnected) {
+                approvedLink.current = link;
+                link.click();
+              }
+            },
+          );
         }}
       >
         {children}
+        {confirmation}
       </div>
     </GuardContext.Provider>
   );

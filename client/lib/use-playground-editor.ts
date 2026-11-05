@@ -1,4 +1,5 @@
 "use client";
+import { useConfirmation } from "@/components/Common/use-confirmation";
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
@@ -42,14 +43,16 @@ const same = (first: unknown, second: unknown) =>
 export function usePlaygroundEditor(
   initial: Playground | null,
   accountId: string,
+  saveBlocked = false,
 ) {
+  const { confirm, confirmation } = useConfirmation();
   const { isLoaded, userId } = useAuth();
   const [values, setValues] = useState(() =>
     contentOf(initial ?? starterContent),
   );
   const latest = useRef(values);
   const [saved, setSaved] = useState(initial);
-  const [tagsText, setTagsText] = useState(values.tags.join(", "));
+  const generationEligible = useRef(initial === null);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const active = useRef(false);
@@ -80,20 +83,33 @@ export function usePlaygroundEditor(
     field: K,
     value: PlaygroundContent[K],
   ) {
+    if (field === "markdown") generationEligible.current = false;
     latest.current = { ...latest.current, [field]: value };
     setValues(latest.current);
   }
-  function setTags(text: string) {
-    setTagsText(text);
-    setField(
-      "tags",
-      text
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    );
+  function applyMetadata(
+    metadata: Pick<PlaygroundContent, "title" | "description" | "tags">,
+  ) {
+    const current = latest.current;
+    let markdown = current.markdown;
+    if (generationEligible.current && !markdown) {
+      // CommonMark backslash escapes cover ASCII punctuation, including HTML/entities.
+      const literal = (text: string) => text.replace(/[!-/:-@[-`{-~]/g, "\\$&");
+      markdown = [
+        metadata.title
+          ? `# ${literal(metadata.title.replace(/[\r\n]+/g, " "))}`
+          : "",
+        literal(metadata.description.replace(/[\r\n]+/g, " ")),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    }
+    generationEligible.current = false;
+    latest.current = { ...current, ...metadata, markdown };
+    setValues(latest.current);
   }
   function identify(record: Playground) {
+    generationEligible.current = false;
     setSaved(record);
     const path = `/playgrounds/${record.id}/edit`;
     if (window.location.pathname === "/playgrounds/new")
@@ -107,7 +123,6 @@ export function usePlaygroundEditor(
       if (field === "tags") {
         if (same(current.tags, snapshot.tags)) {
           next.tags = record.tags;
-          setTagsText(record.tags.join(", "));
         }
       } else if (same(current[field], snapshot[field])) {
         // All other editable fields are strings; language is the fixed cpp key.
@@ -119,7 +134,7 @@ export function usePlaygroundEditor(
   }
 
   async function save() {
-    if (saving.current || !isLoaded || conflicted) return;
+    if (saveBlocked || saving.current || !isLoaded || conflicted) return;
     if (userId !== accountId) {
       setProblem({
         type: "about:blank",
@@ -239,9 +254,9 @@ export function usePlaygroundEditor(
     if (
       !saved ||
       busy ||
-      !window.confirm(
+      !(await confirm(
         "Discard local edits and reload the saved version? Copy anything you want to keep first.",
-      )
+      ))
     )
       return;
     setBusy(true);
@@ -252,7 +267,6 @@ export function usePlaygroundEditor(
       const content = contentOf(result.data);
       latest.current = content;
       setValues(content);
-      setTagsText(content.tags.join(", "));
       setSaved(result.data);
       setProblem(null);
       setConflicted(false);
@@ -261,10 +275,10 @@ export function usePlaygroundEditor(
   }
 
   return {
+    confirmation,
     values,
-    tagsText,
     setField,
-    setTags,
+    applyMetadata,
     saved,
     dirty,
     busy,
