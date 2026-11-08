@@ -1,3 +1,5 @@
+"""Verifies Clerk session tokens and resolves the corresponding local user."""
+
 from dataclasses import dataclass
 
 from clerk_backend_api.security import AuthenticateRequestOptions, authenticate_request

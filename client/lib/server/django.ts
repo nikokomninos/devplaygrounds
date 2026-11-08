@@ -1,3 +1,4 @@
+/** Forwards authenticated requests to Django, enforcing mutation origin and account checks. */
 import "server-only";
 
 import { auth } from "@clerk/nextjs/server";

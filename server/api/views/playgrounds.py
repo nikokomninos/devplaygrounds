@@ -1,3 +1,5 @@
+"""Handles author-owned drafts, creation retries, and version-checked mutations."""
+
 from http import HTTPStatus
 from uuid import UUID
 
@@ -22,6 +24,7 @@ from api.playground_serializers import (
 
 
 def save_content(playground, content):
+    """Saves editable fields and attaches the shared, normalized tags."""
     tags = content.pop("tags", [])
     for field, value in content.items():
         setattr(playground, field, value)
@@ -30,6 +33,7 @@ def save_content(playground, content):
 
 
 def get_playground(user, playground_id):
+    """Locks an author-owned playground within the caller's transaction."""
     try:
         identifier = UUID(playground_id)
     except ValueError:
@@ -106,6 +110,7 @@ class PlaygroundCreateView(PlaygroundAPIView):
         content = dict(serializer.validated_data)
         request_id = content.pop("request_id")
         with transaction.atomic():
+            # Lock the author so creation retries and the account limit cannot race.
             author = User.objects.select_for_update().get(pk=request.user.pk)
             creation = PlaygroundCreationRequest.objects.filter(
                 author=author, request_id=request_id
@@ -158,6 +163,7 @@ class PlaygroundMutationView(PlaygroundAPIView):
             serializer = PlaygroundUpdateSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             content = dict(serializer.validated_data)
+            # The locked version prevents overwriting changes saved in another tab.
             if content.pop("version") != playground.version:
                 raise VersionConflict()
             playground.version += 1

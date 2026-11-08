@@ -8,20 +8,20 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 
 import { cn } from "@/lib/utils";
 
-interface DropdownMenuPrimitiveSeparatorProps extends React.ComponentPropsWithoutRef<
+interface DropdownMenuSeparatorProps extends React.ComponentProps<
   typeof DropdownMenuPrimitive.Separator
 > {
   className?: string;
 }
 
-interface DropdownMenuPrimitiveItemProps extends React.ComponentPropsWithoutRef<
+interface DropdownMenuItemProps extends React.ComponentProps<
   typeof DropdownMenuPrimitive.Item
 > {
   className?: string;
 }
 
-interface DropdownMenuPrimitiveContentProps extends Omit<
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>,
+interface DropdownMenuContentProps extends Omit<
+  React.ComponentProps<typeof DropdownMenuPrimitive.Content>,
   "onDrag" | "onDragStart" | "onDragEnd" | "onAnimationStart"
 > {
   className?: string;
@@ -70,10 +70,11 @@ function DropdownMenu({
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
-const DropdownMenuContent = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.Content>,
-  DropdownMenuPrimitiveContentProps
->(({ className, sideOffset = 4, ...props }, ref) => {
+function DropdownMenuContent({
+  className,
+  sideOffset = 4,
+  ...props
+}: DropdownMenuContentProps) {
   const { open, generation } = React.useContext(OpenContext);
   const reduce = useReducedMotion();
   return (
@@ -96,7 +97,6 @@ const DropdownMenuContent = React.forwardRef<
                     opacity: { duration: 0.12 },
                   }
             }
-            ref={ref}
             sideOffset={sideOffset}
             className={cn(
               "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] origin-[--radix-dropdown-menu-content-transform-origin] overflow-x-hidden overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
@@ -108,41 +108,31 @@ const DropdownMenuContent = React.forwardRef<
       </AnimatePresence>
     </DropdownMenuPrimitive.Portal>
   );
-});
+}
 
-DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName;
+function DropdownMenuItem({ className, ...props }: DropdownMenuItemProps) {
+  return (
+    <DropdownMenuPrimitive.Item
+      className={cn(
+        "relative flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-xs font-medium transition-opacity duration-150 outline-none select-none hover:opacity-85 focus:opacity-85 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 motion-reduce:transition-none pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
-const DropdownMenuItem = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.Item>,
-  DropdownMenuPrimitiveItemProps & {
-    inset?: boolean;
-  }
->(({ className, inset, ...props }, ref) => (
-  <DropdownMenuPrimitive.Item
-    ref={ref}
-    className={cn(
-      "relative flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-xs font-medium transition-opacity duration-150 outline-none select-none hover:opacity-85 focus:opacity-85 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 motion-reduce:transition-none pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0",
-      inset && "pl-8",
-      className,
-    )}
-    {...props}
-  />
-));
-
-DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName;
-
-const DropdownMenuSeparator = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.Separator>,
-  DropdownMenuPrimitiveSeparatorProps
->(({ className, ...props }, ref) => (
-  <DropdownMenuPrimitive.Separator
-    ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-muted", className)}
-    {...props}
-  />
-));
-
-DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
+function DropdownMenuSeparator({
+  className,
+  ...props
+}: DropdownMenuSeparatorProps) {
+  return (
+    <DropdownMenuPrimitive.Separator
+      className={cn("-mx-1 my-1 h-px bg-muted", className)}
+      {...props}
+    />
+  );
+}
 
 export {
   DropdownMenu,

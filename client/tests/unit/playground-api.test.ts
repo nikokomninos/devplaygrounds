@@ -3,7 +3,7 @@ import {
   createPlayground,
   updatePlayground,
   deletePlayground,
-  listPlaygrounds,
+  getPlayground,
 } from "@/lib/playground-api";
 
 const content = {
@@ -75,12 +75,12 @@ test("malformed responses and network failures produce usable errors", async () 
     "fetch",
     vi.fn().mockResolvedValue(new Response("bad gateway", { status: 502 })),
   );
-  expect(await listPlaygrounds()).toMatchObject({
+  expect(await getPlayground("id")).toMatchObject({
     ok: false,
     problem: { status: 502 },
   });
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-  expect(await listPlaygrounds()).toMatchObject({
+  expect(await getPlayground("id")).toMatchObject({
     ok: false,
     problem: { code: "network_error" },
   });

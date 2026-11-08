@@ -1,22 +1,25 @@
 "use client";
-import { metadataMarkdown } from "./metadata-format";
-import { useConfirmation } from "@/components/Common/use-confirmation";
 
+/** Owns playground edits, save retries, conflict recovery, and deletion. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { useConfirmation } from "@/components/Common/use-confirmation";
+import { metadataErrors } from "./playgrounds";
+import { metadataMarkdown } from "./metadata-format";
 import type {
   ApiProblem,
-  FieldErrors,
   Playground,
   PlaygroundContent,
+  PlaygroundMetadata,
 } from "./playgrounds";
 import {
   createPlayground,
+  deletePlayground,
   getPlayground,
   updatePlayground,
 } from "./playground-api";
 
-export const starterContent: PlaygroundContent = {
+const starterContent: PlaygroundContent = {
   title: "",
   description: "",
   language: "cpp",
@@ -27,6 +30,7 @@ export const starterContent: PlaygroundContent = {
     '#include <iostream>\n\nint main() {\n    std::cout << "Hello, world!\\n";\n}\n',
 };
 
+/** Copies editable fields so saved identity and version never enter a save body. */
 function contentOf(value: PlaygroundContent): PlaygroundContent {
   return {
     title: value.title,
@@ -41,6 +45,10 @@ function contentOf(value: PlaygroundContent): PlaygroundContent {
 const same = (first: unknown, second: unknown) =>
   JSON.stringify(first) === JSON.stringify(second);
 
+/**
+ * Keeps unsaved edits and the saved version together, and coordinates mutations.
+ * Pending requests are invalidated when navigation hides or unmounts the editor.
+ */
 export function usePlaygroundEditor(
   initial: Playground | null,
   accountId: string,
@@ -54,8 +62,11 @@ export function usePlaygroundEditor(
   const latest = useRef(values);
   const [saved, setSaved] = useState(initial);
   const generationEligible = useRef(initial === null);
-  const [busy, setBusy] = useState(false);
-  const saving = useRef(false);
+  const [activity, setActivity] = useState<"saving" | "deleting" | null>(null);
+  const busy = activity === "saving";
+  const deleting = activity === "deleting";
+  const pending = useRef(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const active = useRef(false);
   const operation = useRef(0);
   useLayoutEffect(() => {
@@ -63,8 +74,8 @@ export function usePlaygroundEditor(
     return () => {
       active.current = false;
       operation.current += 1;
-      saving.current = false;
-      setBusy(false);
+      pending.current = false;
+      setActivity(null);
     };
   }, []);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
@@ -88,19 +99,16 @@ export function usePlaygroundEditor(
     latest.current = { ...latest.current, [field]: value };
     setValues(latest.current);
   }
-  function applyMetadata(
-    metadata: Pick<PlaygroundContent, "title" | "description" | "tags">,
-  ) {
+  function applyMetadata(metadata: PlaygroundMetadata) {
     const current = latest.current;
     let markdown = current.markdown;
     if (generationEligible.current && !markdown) {
       // CommonMark backslash escapes cover ASCII punctuation, including HTML/entities.
-      const literal = metadataMarkdown;
       markdown = [
         metadata.title
-          ? `# ${literal(metadata.title.replace(/[\r\n]+/g, " "))}`
+          ? `# ${metadataMarkdown(metadata.title.replace(/[\r\n]+/g, " "))}`
           : "",
-        literal(metadata.description.replace(/[\r\n]+/g, " ")),
+        metadataMarkdown(metadata.description.replace(/[\r\n]+/g, " ")),
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -116,17 +124,13 @@ export function usePlaygroundEditor(
     if (window.location.pathname === "/playgrounds/new")
       window.history.replaceState(null, "", path);
   }
+  /** Applies saved normalization only where the author has not made newer edits. */
   function accept(record: Playground, snapshot: PlaygroundContent) {
     identify(record);
     const current = latest.current;
     const next = { ...current };
     for (const field of Object.keys(snapshot) as (keyof PlaygroundContent)[]) {
-      if (field === "tags") {
-        if (same(current.tags, snapshot.tags)) {
-          next.tags = record.tags;
-        }
-      } else if (same(current[field], snapshot[field])) {
-        // All other editable fields are strings; language is the fixed cpp key.
+      if (same(current[field], snapshot[field])) {
         Object.assign(next, { [field]: record[field] });
       }
     }
@@ -134,8 +138,10 @@ export function usePlaygroundEditor(
     setValues(next);
   }
 
+  /** Saves a snapshot while keeping later edits and recoverable creation identity. */
   async function save() {
-    if (saveBlocked || saving.current || !isLoaded || conflicted) return;
+    if (saveBlocked || pending.current || !isLoaded || conflicted || !dirty)
+      return;
     if (userId !== accountId) {
       setProblem({
         type: "about:blank",
@@ -149,11 +155,10 @@ export function usePlaygroundEditor(
       return;
     }
     const snapshot = contentOf(latest.current);
-    const errors: FieldErrors = {};
-    if (Array.from(snapshot.title.trim()).length > 120)
-      errors.title = "Use at most 120 characters.";
-    if (Array.from(snapshot.description.trim()).length > 500)
-      errors.description = "Use at most 500 characters.";
+    const errors = metadataErrors(snapshot);
+    if (errors.tags)
+      errors.tags =
+        "Use up to five distinct tags of 2–30 letters, digits, underscores, or hyphens.";
     if (Array.from(snapshot.markdown).length > 50_000)
       errors.markdown = "Use at most 50,000 characters.";
     for (const [field, limit] of [
@@ -163,16 +168,6 @@ export function usePlaygroundEditor(
       if (new TextEncoder().encode(snapshot[field]).length > limit)
         errors[field] = `Use at most ${limit.toLocaleString()} UTF-8 bytes.`;
     }
-    const tags = [
-      ...new Set(
-        snapshot.tags.map((tag) =>
-          tag.trim().toLowerCase().replace(/\s+/g, "_"),
-        ),
-      ),
-    ];
-    if (tags.length > 5 || tags.some((tag) => !/^[a-z0-9_-]{2,30}$/.test(tag)))
-      errors.tags =
-        "Use up to five distinct tags of 2–30 letters, digits, underscores, or hyphens.";
     if (Object.keys(errors).length) {
       setProblem({
         type: "about:blank",
@@ -184,9 +179,9 @@ export function usePlaygroundEditor(
       });
       return;
     }
-    saving.current = true;
+    pending.current = true;
     const run = ++operation.current;
-    setBusy(true);
+    setActivity("saving");
     setProblem(null);
     try {
       if (saved) {
@@ -200,6 +195,7 @@ export function usePlaygroundEditor(
         else reportProblem(result.problem);
         return;
       }
+      // Reuse both identity and content after a lost response to avoid a second draft.
       creation.current ??= {
         requestId: crypto.randomUUID(),
         content: snapshot,
@@ -245,22 +241,25 @@ export function usePlaygroundEditor(
       }
     } finally {
       if (active.current && run === operation.current) {
-        saving.current = false;
-        setBusy(false);
+        pending.current = false;
+        setActivity(null);
       }
     }
   }
 
+  /** Replaces local edits only after confirmation and a successful reload. */
   async function reload() {
     if (
       !saved ||
-      busy ||
+      pending.current ||
       !(await confirm(
         "Discard local edits and reload the saved version? Copy anything you want to keep first.",
       ))
     )
       return;
-    setBusy(true);
+    if (pending.current || !active.current) return;
+    pending.current = true;
+    setActivity("saving");
     const run = ++operation.current;
     const result = await getPlayground(saved.id);
     if (!active.current || run !== operation.current) return;
@@ -272,8 +271,45 @@ export function usePlaygroundEditor(
       setProblem(null);
       setConflicted(false);
     } else setProblem(result.problem);
-    setBusy(false);
+    pending.current = false;
+    setActivity(null);
   }
+
+  /** Deletes the saved version after confirmation, retaining local edits on failure. */
+  async function remove(unappliedEdits: boolean) {
+    if (!canDelete || pending.current) return false;
+    if (
+      !(await confirm(
+        `Permanently delete this playground?${dirty || unappliedEdits ? " Unsaved edits will also be discarded." : ""}${saved?.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
+      ))
+    )
+      return false;
+    if (!active.current || pending.current || !saved) return false;
+    setDeleteError(null);
+    setActivity("deleting");
+    pending.current = true;
+    const run = ++operation.current;
+    const result = await deletePlayground(saved.id, saved.version);
+    if (!active.current || run !== operation.current) return false;
+    pending.current = false;
+    setActivity(null);
+    if (!result.ok) {
+      setDeleteError(result.problem.detail);
+      reportProblem(result.problem);
+    }
+    return result.ok;
+  }
+
+  const canDelete =
+    Boolean(saved) && !busy && !deleting && !accountChanged && !conflicted;
+  const canSave =
+    !busy &&
+    !deleting &&
+    !saveBlocked &&
+    dirty &&
+    isLoaded &&
+    !accountChanged &&
+    !conflicted;
 
   return {
     confirmation,
@@ -284,11 +320,14 @@ export function usePlaygroundEditor(
     dirty,
     busy,
     problem,
-    setProblem: reportProblem,
     conflicted,
     save,
     reload,
-    isLoaded,
     accountChanged,
+    canSave,
+    canDelete,
+    deleting,
+    deleteError,
+    remove,
   };
 }

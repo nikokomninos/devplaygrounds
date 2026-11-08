@@ -1,5 +1,5 @@
 "use client";
-import Button from "@/components/Common/Button";
+import { Button } from "@/components/ui/button";
 
 export default function PlaygroundError({ reset }: { reset: () => void }) {
   return (

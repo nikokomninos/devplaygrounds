@@ -23,7 +23,7 @@ import {
   TooltipContent,
 } from "@/components/ui/tooltip";
 import maximizeIcon from "@iconify-icons/tabler/arrows-maximize";
-import Button from "@/components/Common/Button";
+import { Button } from "@/components/ui/button";
 import Dialog from "@/components/Common/Dialog";
 import Spinner from "@/components/Common/Spinner";
 import { deletePlayground, getPlayground } from "@/lib/playground-api";
@@ -91,7 +91,7 @@ export default function PlaygroundCard({
     setOpen(false);
     if (
       !(await confirm(
-        `Delete “$<MetadataText value={playground.title || "Untitled playground"}/>” permanently?${playground.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
+        `Delete “${playground.title || "Untitled playground"}” permanently?${playground.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
       ))
     )
       return;

@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { editorThemes } from "@/lib/editor-themes";
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
@@ -12,9 +13,9 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from "@/components/ui/tooltip";
-import Button from "@/components/Common/Button";
+import { Button } from "@/components/ui/button";
 import Dialog from "@/components/Common/Dialog";
-import Select from "@/components/Common/Select";
+import { NativeSelect as Select } from "@/components/ui/native-select";
 import {
   defaultPreferences,
   useEditorPreferences,
@@ -79,35 +80,32 @@ export default function EditorSettings() {
                   ))}
                 </Select>
               </label>
-              <label className="flex min-h-11 items-center gap-2">
-                <Switch
-                  checked={preferences.lineNumbers}
-                  onCheckedChange={(checked) =>
-                    update({ ...preferences, lineNumbers: checked })
-                  }
-                />
-                Line numbers
-              </label>
-              {preferences.lineNumbers && (
-                <label className="flex min-h-11 items-center gap-2 pl-4">
-                  <Switch
-                    checked={preferences.relativeLineNumbers}
-                    onCheckedChange={(checked) =>
-                      update({ ...preferences, relativeLineNumbers: checked })
-                    }
-                  />
-                  Relative line numbers
-                </label>
+              {(
+                [
+                  ["lineNumbers", "Line numbers"],
+                  ["relativeLineNumbers", "Relative line numbers"],
+                  ["minimap", "Minimap"],
+                ] as const
+              ).map(([field, label]) =>
+                field === "relativeLineNumbers" &&
+                !preferences.lineNumbers ? null : (
+                  <label
+                    key={field}
+                    className={cn(
+                      "flex min-h-11 items-center gap-2",
+                      field === "relativeLineNumbers" && "pl-4",
+                    )}
+                  >
+                    <Switch
+                      checked={preferences[field]}
+                      onCheckedChange={(checked) =>
+                        update({ ...preferences, [field]: checked })
+                      }
+                    />
+                    {label}
+                  </label>
+                ),
               )}
-              <label className="flex min-h-11 items-center gap-2">
-                <Switch
-                  checked={preferences.minimap}
-                  onCheckedChange={(checked) =>
-                    update({ ...preferences, minimap: checked })
-                  }
-                />
-                Minimap
-              </label>
 
               <label className="flex items-center justify-between gap-4">
                 Font size
@@ -130,24 +128,22 @@ export default function EditorSettings() {
                   )}
                 </Select>
               </label>
-              <label className="flex min-h-11 items-center gap-2">
-                <Switch
-                  checked={preferences.wordWrap}
-                  onCheckedChange={(checked) =>
-                    update({ ...preferences, wordWrap: checked })
-                  }
-                />
-                Word wrap
-              </label>
-              <label className="flex min-h-11 items-center gap-2">
-                <Switch
-                  checked={preferences.vim}
-                  onCheckedChange={(checked) =>
-                    update({ ...preferences, vim: checked })
-                  }
-                />
-                Vim mode
-              </label>
+              {(
+                [
+                  ["wordWrap", "Word wrap"],
+                  ["vim", "Vim mode"],
+                ] as const
+              ).map(([field, label]) => (
+                <label key={field} className="flex min-h-11 items-center gap-2">
+                  <Switch
+                    checked={preferences[field]}
+                    onCheckedChange={(checked) =>
+                      update({ ...preferences, [field]: checked })
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
               <Button onClick={() => update(defaultPreferences)}>
                 Restore defaults
               </Button>

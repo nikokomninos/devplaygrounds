@@ -1,7 +1,6 @@
 import "server-only";
 
 import type {
-  LanguageOption,
   Playground,
   PlaygroundPage,
   PlaygroundQuery,
@@ -26,11 +25,5 @@ export async function getPlayground(id: string) {
       `/api/me/playgrounds/${encodeURIComponent(id)}`,
       "GET",
     ),
-  );
-}
-
-export async function getLanguages() {
-  return readPlaygroundResponse<LanguageOption[]>(
-    await forwardToDjango("/api/languages", "GET"),
   );
 }

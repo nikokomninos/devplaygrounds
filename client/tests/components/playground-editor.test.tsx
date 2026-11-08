@@ -683,3 +683,36 @@ test("dirty work guards links outside the React navigation tree", async () => {
     link.remove();
   }
 });
+
+test("pending deletion blocks saves and a hidden editor ignores its late response", async () => {
+  let finish!: (response: Response) => void;
+  const fetch = vi.fn(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const scene = (mode: "visible" | "hidden") => (
+    <NavigationGuard>
+      <Activity mode={mode}>
+        <PlaygroundEditor initial={playground} accountId="author" />
+      </Activity>
+    </NavigationGuard>
+  );
+  const view = render(scene("visible"));
+  await changeTitle("Local edit");
+  await openMetadata();
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await cancelMetadata();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  await userEvent.keyboard("{Control>}s{/Control}");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  router.push.mockClear();
+  view.rerender(scene("hidden"));
+  await act(async () => finish(new Response(null, { status: 204 })));
+  expect(router.push).not.toHaveBeenCalled();
+  view.rerender(scene("visible"));
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+});

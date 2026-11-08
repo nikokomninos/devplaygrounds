@@ -1,5 +1,7 @@
 "use client";
 
+/** Connects Monaco to editor preferences, themes, and optional Vim mode. */
+
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import Editor, { loader } from "@monaco-editor/react";
@@ -16,6 +18,33 @@ self.MonacoEnvironment = {
     );
   },
 };
+
+/** Defines the app palette before Monaco paints, and again after app theme changes. */
+function applyAppTheme(theme: string | undefined) {
+  const colors = getComputedStyle(document.documentElement);
+  // CSS optimization can shorten hex values; Monaco's token colors cannot.
+  const color = (token: string) =>
+    colors
+      .getPropertyValue(token)
+      .trim()
+      .replace(
+        /^#([\da-f]{3,4})$/i,
+        (_match, hex: string) =>
+          "#" + [...hex].map((digit) => digit + digit).join(""),
+      );
+  monaco.editor.defineTheme("playground", {
+    base: theme === "dark" ? "vs-dark" : "vs",
+    inherit: true,
+    rules: [],
+    colors: {
+      "editor.background": color("--card"),
+      "editor.foreground": color("--card-foreground"),
+      "editorGutter.background": color("--card"),
+      "editorLineNumber.foreground": color("--muted-foreground"),
+    },
+  });
+  monaco.editor.setTheme("playground");
+}
 
 interface CodeEditorProps {
   value: string;
@@ -140,29 +169,7 @@ export default function CodeEditor({
     if (preferences.theme !== "follow-app") return;
     // next-themes applies the HTML attribute in an effect; read its colors afterward.
     const frame = requestAnimationFrame(() => {
-      const colors = getComputedStyle(document.documentElement);
-      // CSS optimization can shorten hex values; Monaco's token colors cannot.
-      const color = (token: string) =>
-        colors
-          .getPropertyValue(token)
-          .trim()
-          .replace(
-            /^#([\da-f]{3,4})$/i,
-            (_match, hex: string) =>
-              "#" + [...hex].map((digit) => digit + digit).join(""),
-          );
-      monaco.editor.defineTheme("playground", {
-        base: resolvedTheme === "dark" ? "vs-dark" : "vs",
-        inherit: true,
-        rules: [],
-        colors: {
-          "editor.background": color("--card"),
-          "editor.foreground": color("--card-foreground"),
-          "editorGutter.background": color("--card"),
-          "editorLineNumber.foreground": color("--muted-foreground"),
-        },
-      });
-      monaco.editor.setTheme("playground");
+      applyAppTheme(resolvedTheme);
       setActiveTheme("playground");
       setThemeError("");
     });
@@ -177,6 +184,11 @@ export default function CodeEditor({
           language="cpp"
           height="100%"
           theme={activeTheme}
+          beforeMount={() => {
+            // Monaco creates the editor before applying its theme prop.
+            applyAppTheme(resolvedTheme);
+            monaco.editor.setTheme(activeTheme);
+          }}
           onMount={(editor) => {
             editor.addAction({
               id: "playground.save",

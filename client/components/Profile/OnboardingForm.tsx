@@ -2,9 +2,9 @@
 
 import { useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
-import Button from "@/components/Common/Button";
+import { Button } from "@/components/ui/button";
 import Spinner from "@/components/Common/Spinner";
-import Input from "@/components/Common/Input";
+import { Input } from "@/components/ui/input";
 import { Icon } from "@iconify/react/offline";
 import userIcon from "@iconify-icons/tabler/user";
 import { useRouter } from "next/navigation";

@@ -33,6 +33,9 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
     screen.queryByRole("button", { name: "Copy link" }),
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+  expect(screen.getByRole("alertdialog")).toHaveTextContent(
+    "Delete “Binary search” permanently?",
+  );
   await user.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   expect(fetch).toHaveBeenCalledWith(

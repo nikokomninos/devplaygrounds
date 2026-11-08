@@ -1,6 +1,9 @@
+import { createRef } from "react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import Button from "@/components/Common/Button";
+import { Button } from "@/components/ui/button";
 import ProfileAvatar from "@/components/Profile/ProfileAvatar";
 import DashboardLink from "@/components/Navigation/DashboardLink";
 
@@ -16,7 +19,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 test("buttons default to non-submitting and preserve form attributes for every variant", () => {
   const { rerender } = render(<Button>Continue</Button>);
   expect(screen.getByRole("button")).toHaveAttribute("type", "button");
-  for (const variant of ["neutral", "constructive", "destructive"] as const) {
+  for (const variant of ["default", "constructive", "destructive"] as const) {
     rerender(
       <Button
         variant={variant}
@@ -83,3 +86,25 @@ test.each([false, true])(
     );
   },
 );
+
+test("React 19 ref props reach native controls and slotted buttons", () => {
+  const input = createRef<HTMLInputElement>();
+  const textarea = createRef<HTMLTextAreaElement>();
+  const button = createRef<HTMLButtonElement>();
+  render(
+    <>
+      <Input ref={input} aria-label="Name" />
+      <Textarea ref={textarea} aria-label="Notes" />
+      <Button asChild ref={button}>
+        <button>Slotted action</button>
+      </Button>
+    </>,
+  );
+  expect(input.current).toBe(screen.getByLabelText("Name"));
+  expect(textarea.current).toBe(screen.getByLabelText("Notes"));
+  expect(button.current).toBe(
+    screen.getByRole("button", { name: "Slotted action" }),
+  );
+  input.current?.focus();
+  expect(input.current).toHaveFocus();
+});

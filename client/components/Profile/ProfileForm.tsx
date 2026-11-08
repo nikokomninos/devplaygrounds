@@ -2,10 +2,10 @@
 
 import { useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
-import Button from "@/components/Common/Button";
+import { Button } from "@/components/ui/button";
 import Spinner from "@/components/Common/Spinner";
-import Input from "@/components/Common/Input";
-import Textarea from "@/components/Common/Textarea";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "next/navigation";
 import type { CurrentUser } from "@/lib/profiles";
 import { saveProfile, type ProfileFormErrors } from "@/lib/profile-form";

@@ -1,3 +1,4 @@
+/** Defines playground content, saved records, and shared authoring rules. */
 export interface PlaygroundContent {
   title: string;
   description: string;
@@ -6,6 +7,35 @@ export interface PlaygroundContent {
   source: string;
   stdin: string;
   tags: string[];
+}
+
+export type PlaygroundMetadata = Pick<
+  PlaygroundContent,
+  "title" | "description" | "tags"
+>;
+
+/** Normalizes tags before checking their spelling and count. */
+export function normalizeTags(tags: string[]) {
+  return [
+    ...new Set(
+      tags.map((tag) => tag.trim().toLowerCase().replace(/\s+/g, "_")),
+    ),
+  ].sort();
+}
+
+/** Checks metadata for both local Apply and Save; the server validates it again. */
+export function metadataErrors(metadata: PlaygroundMetadata) {
+  const errors: Record<string, string> = {};
+  if (Array.from(metadata.title.trim()).length > 120)
+    errors.title = "Use at most 120 characters.";
+  if (Array.from(metadata.description.trim()).length > 500)
+    errors.description = "Use at most 500 characters.";
+  const tags = normalizeTags(metadata.tags);
+  if (tags.some((tag) => !/^[a-z0-9_-]{2,30}$/.test(tag)))
+    errors.tags =
+      "Tags must use 2–30 letters, digits, underscores, or hyphens. Spaces become underscores.";
+  else if (tags.length > 5) errors.tags = "Use at most five tags.";
+  return errors;
 }
 
 export interface Playground extends PlaygroundContent {
@@ -42,13 +72,6 @@ export interface PlaygroundPage {
   page: number;
   size: 10 | 25 | 50;
   totalElements: number;
-}
-
-export interface LanguageOption {
-  key: "cpp";
-  label: string;
-  filename: string;
-  execution_available: boolean;
 }
 
 export interface FieldErrors {

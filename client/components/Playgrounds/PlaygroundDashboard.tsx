@@ -1,8 +1,7 @@
 "use client";
 import Spinner from "@/components/Common/Spinner";
-import { ViewTransition } from "react";
 
-import Select from "@/components/Common/Select";
+import { NativeSelect as Select } from "@/components/ui/native-select";
 
 import { useRouter } from "next/navigation";
 import LinkButton from "@/components/Common/LinkButton";
@@ -63,37 +62,36 @@ export default function PlaygroundDashboard({
           </Select>
         </label>
       </div>
-      <ViewTransition name="playground-results" default="page-fade">
-        {loading ? (
-          <Spinner label="Loading playgrounds" />
-        ) : error ? (
-          <div role="alert">
-            <p>{error}</p>
-            <LinkButton href={href(data.page)}>Try again</LinkButton>
-          </div>
-        ) : data.items.length ? (
-          <div className="grid gap-5 md:grid-cols-2">
-            {data.items.map((item) => (
-              <PlaygroundCard
-                key={item.id}
-                playground={item}
-                onChange={() => router.refresh()}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-md border border-border bg-card p-8 text-card-foreground">
-            <p className="mb-4">
-              {status === "PUBLISHED"
-                ? "No published playgrounds yet."
-                : "No playgrounds here yet. Create one to get started."}
-            </p>
-            <LinkButton href="/playgrounds/new" variant="constructive">
-              New playground
-            </LinkButton>
-          </div>
-        )}
-      </ViewTransition>
+      {/* Loading completion should not replay a page transition. */}
+      {loading ? (
+        <Spinner label="Loading playgrounds" />
+      ) : error ? (
+        <div role="alert">
+          <p>{error}</p>
+          <LinkButton href={href(data.page)}>Try again</LinkButton>
+        </div>
+      ) : data.items.length ? (
+        <div className="grid gap-5 md:grid-cols-2">
+          {data.items.map((item) => (
+            <PlaygroundCard
+              key={item.id}
+              playground={item}
+              onChange={() => router.refresh()}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-md border border-border bg-card p-8 text-card-foreground">
+          <p className="mb-4">
+            {status === "PUBLISHED"
+              ? "No published playgrounds yet."
+              : "No playgrounds here yet. Create one to get started."}
+          </p>
+          <LinkButton href="/playgrounds/new" variant="constructive">
+            New playground
+          </LinkButton>
+        </div>
+      )}
       <nav
         aria-label="Pagination"
         className="mt-8 flex items-center justify-between gap-3"

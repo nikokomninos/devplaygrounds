@@ -1,4 +1,7 @@
 "use client";
+
+/** Shares editor preferences across open editors and tabs, with an in-memory fallback. */
+
 import { editorThemes } from "./editor-themes";
 
 import { useSyncExternalStore } from "react";

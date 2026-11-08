@@ -1,13 +1,10 @@
+/** Sends browser playground requests and preserves structured errors for recovery. */
 import type {
   ApiProblem,
   ApiResult,
   Playground,
   PlaygroundContent,
-  PlaygroundPage,
-  PlaygroundQuery,
-  LanguageOption,
 } from "./playgrounds";
-import { playgroundQuery } from "./playgrounds";
 
 export async function readPlaygroundResponse<T>(
   response: Response,
@@ -96,13 +93,4 @@ export function deletePlayground(id: string, version: number) {
 }
 export function getPlayground(id: string) {
   return request<Playground>(`/api/me/playgrounds/${encodeURIComponent(id)}`);
-}
-export function listPlaygrounds(query?: PlaygroundQuery) {
-  const params = playgroundQuery(query);
-  return request<PlaygroundPage>(
-    `/api/me/playgrounds${params ? `?${params}` : ""}`,
-  );
-}
-export function getLanguages() {
-  return request<LanguageOption[]>("/api/languages");
 }

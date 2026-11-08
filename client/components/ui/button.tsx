@@ -13,14 +13,10 @@ const buttonVariants = cva(
         constructive: "bg-constructive text-constructive-foreground",
         destructive: "bg-destructive text-destructive-foreground",
         outline: "border border-input bg-background shadow-sm",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm",
         ghost: "bg-transparent text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
         default: "min-h-7 px-2 py-1 pointer-coarse:min-h-11",
-        sm: "min-h-7 px-2 py-1 pointer-coarse:min-h-11",
-        lg: "h-10 rounded-md px-8",
         icon: "size-7 pointer-coarse:size-11",
       },
     },
@@ -32,28 +28,26 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends
-    React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ComponentProps<"button">, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 
-const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  (
-    { className, variant, size, type = "button", asChild = false, ...props },
-    ref,
-  ) => {
-    const Comp = asChild ? Slot : "button";
-    return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
-        type={type}
-        ref={ref}
-        {...props}
-      />
-    );
-  },
-);
-Button.displayName = "Button";
+function Button({
+  className,
+  variant,
+  size,
+  type = "button",
+  asChild = false,
+  ...props
+}: ButtonProps) {
+  const Comp = asChild ? Slot : "button";
+  return (
+    <Comp
+      className={cn(buttonVariants({ variant, size, className }))}
+      type={type}
+      {...props}
+    />
+  );
+}
 
 export { Button, buttonVariants };

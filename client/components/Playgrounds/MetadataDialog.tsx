@@ -1,22 +1,24 @@
 "use client";
-import { useConfirmation } from "@/components/Common/use-confirmation";
+
+/** Keeps metadata edits local until Apply; closing can discard unapplied changes. */
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useConfirmation } from "@/components/Common/use-confirmation";
 import Dialog from "@/components/Common/Dialog";
-import Button from "@/components/Common/Button";
-import Input from "@/components/Common/Input";
-import Textarea from "@/components/Common/Textarea";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import MetadataText from "./MetadataText";
 import { Icon } from "@iconify/react/offline";
 import eyeIcon from "@iconify-icons/tabler/eye";
 import editIcon from "@iconify-icons/tabler/pencil";
-import type { PlaygroundContent } from "@/lib/playgrounds";
+import {
+  metadataErrors,
+  normalizeTags,
+  type PlaygroundMetadata,
+} from "@/lib/playgrounds";
 
-export type PlaygroundMetadata = Pick<
-  PlaygroundContent,
-  "title" | "description" | "tags"
->;
 interface MetadataDialogProps {
   initial: PlaygroundMetadata;
   deleteAction?: ReactNode;
@@ -48,20 +50,14 @@ export default function MetadataDialog({
   }, [dirty, onDirtyChange]);
 
   function withTag() {
-    const normalized = tag.trim().toLowerCase().replace(/\s+/g, "_");
-    if (!normalized) return draft.tags;
-    if (!/^[a-z0-9_-]{2,30}$/.test(normalized)) {
-      setError(
-        "Tags must use 2–30 letters, digits, underscores, or hyphens. Spaces become underscores.",
-      );
+    if (!tag.trim()) return draft.tags;
+    const tags = normalizeTags([...draft.tags, tag]);
+    const errors = metadataErrors({ ...draft, tags });
+    if (errors.tags) {
+      setError(errors.tags);
       return null;
     }
-    const tags = [...new Set([...draft.tags, normalized])];
-    if (tags.length > 5) {
-      setError("Use at most five tags.");
-      return null;
-    }
-    return tags.sort();
+    return tags;
   }
   function addTag() {
     const tags = withTag();
@@ -75,10 +71,8 @@ export default function MetadataDialog({
     if (!tags) return;
     const title = draft.title.trim();
     const description = draft.description.trim();
-    if (
-      Array.from(title).length > 120 ||
-      Array.from(description).length > 500
-    ) {
+    const errors = metadataErrors({ title, description, tags });
+    if (errors.title || errors.description) {
       setError(
         "Use at most 120 characters for the title and 500 for the description.",
       );
@@ -168,13 +162,13 @@ export default function MetadataDialog({
               {draft.tags.map((value) => (
                 <li
                   key={value}
-                  className="flex items-center gap-2 rounded-full bg-secondary px-2 text-sm text-secondary-foreground"
+                  className="flex items-center gap-1 rounded-full bg-secondary px-2 text-xs text-secondary-foreground"
                 >
                   {value}
                   <button
                     type="button"
                     aria-label={`Remove tag ${value}`}
-                    className="min-h-7 min-w-7 cursor-pointer px-1 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                    className="min-h-6 min-w-6 cursor-pointer px-1 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     onClick={() =>
                       setDraft({
                         ...draft,
@@ -216,7 +210,9 @@ export default function MetadataDialog({
             {deleteAction}
             <div className="ml-auto flex gap-2">
               <Button onClick={onClose}>Cancel</Button>
-              <Button type="submit">Apply</Button>
+              <Button type="submit" variant="constructive">
+                Apply
+              </Button>
             </div>
           </div>
         </form>

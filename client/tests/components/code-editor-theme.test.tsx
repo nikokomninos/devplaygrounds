@@ -2,12 +2,13 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 // @ts-expect-error Monaco's JS color validator has no public TypeScript declaration.
 import { ColorMap } from "monaco-editor/editor/common/languages/supports/tokenization.js";
+import Editor from "@monaco-editor/react";
 import CodeEditor from "@/components/Playgrounds/CodeEditor";
 
 const theme = vi.hoisted(() => ({ resolvedTheme: "dark" }));
 vi.mock("next-themes", () => ({ useTheme: () => theme }));
 vi.mock("@monaco-editor/react", () => ({
-  default: () => null,
+  default: vi.fn(() => null),
   loader: { config: vi.fn() },
 }));
 vi.mock("monaco-editor", () => ({
@@ -80,6 +81,39 @@ test("dark to light to dark accepts optimized shorthand colors without crashing 
       "playground",
       expect.objectContaining({ base: "vs-dark" }),
     );
+  } finally {
+    for (const token of ["--card", "--card-foreground", "--muted-foreground"])
+      document.documentElement.style.removeProperty(token);
+  }
+});
+
+test("the app theme is installed before Monaco creates its first visible editor", () => {
+  vi.stubGlobal(
+    "requestAnimationFrame",
+    vi.fn(() => 0),
+  );
+  document.documentElement.style.setProperty("--card", "#1c1c1c");
+  document.documentElement.style.setProperty("--card-foreground", "#f2f2f2");
+  document.documentElement.style.setProperty("--muted-foreground", "#8a8a8a");
+  try {
+    render(
+      <CodeEditor
+        value="int main() {}"
+        onChange={() => {}}
+        onSave={() => {}}
+      />,
+    );
+    const beforeMount = vi.mocked(Editor).mock.calls.at(-1)?.[0].beforeMount;
+    expect(beforeMount).toBeTypeOf("function");
+    beforeMount?.(monaco);
+    expect(monaco.editor.defineTheme).toHaveBeenCalledWith(
+      "playground",
+      expect.objectContaining({
+        base: "vs-dark",
+        colors: expect.objectContaining({ "editor.background": "#1c1c1c" }),
+      }),
+    );
+    expect(monaco.editor.setTheme).toHaveBeenCalledWith("playground");
   } finally {
     for (const token of ["--card", "--card-foreground", "--muted-foreground"])
       document.documentElement.style.removeProperty(token);

@@ -1,4 +1,7 @@
 "use client";
+
+/** Warns before leaving unsaved edits, including links mounted outside React. */
+
 import { useConfirmation } from "./use-confirmation";
 
 import {

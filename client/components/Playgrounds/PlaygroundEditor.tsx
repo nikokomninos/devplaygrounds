@@ -1,19 +1,18 @@
 "use client";
-import MetadataText from "./MetadataText";
-import { useConfirmation } from "@/components/Common/use-confirmation";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+/** Presents the authoring workspace; mutation safety belongs to the editor hook. */
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import Button from "@/components/Common/Button";
-import Textarea from "@/components/Common/Textarea";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import Spinner from "@/components/Common/Spinner";
 import { useNavigationGuard } from "@/components/Common/NavigationGuard";
-import { deletePlayground } from "@/lib/playground-api";
 import { fieldError } from "@/lib/playgrounds";
 import type { Playground } from "@/lib/playgrounds";
 import { usePlaygroundEditor } from "@/lib/use-playground-editor";
+import MetadataText from "./MetadataText";
 import MarkdownPreview from "./MarkdownPreview";
 import MetadataDialog from "./MetadataDialog";
 import EditorSettings from "./EditorSettings";
@@ -29,28 +28,18 @@ interface PlaygroundEditorProps {
   accountId: string;
 }
 
+// A restored route starts its own editing session rather than reusing saved local state.
 export default function PlaygroundEditor(props: PlaygroundEditorProps) {
   const { bfcacheId } = useRouter();
   return <EditorSession key={bfcacheId} {...props} />;
 }
 
 function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
-  const { confirm, confirmation } = useConfirmation();
   const [metadataOpen, setMetadataOpen] = useState(initial === null);
   const [metadataDirty, setMetadataDirty] = useState(false);
   const editor = usePlaygroundEditor(initial, accountId, metadataOpen);
   const [preview, setPreview] = useState(false);
   const [stdinOpen, setStdinOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const activity = useRef(0);
-  useLayoutEffect(
-    () => () => {
-      activity.current += 1;
-      setDeleting(false);
-    },
-    [],
-  );
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const { setDirty, allowNavigation } = useNavigationGuard();
@@ -62,46 +51,20 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
     function shortcut(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (editor.dirty && !deleting) void editor.save();
+        void editor.save();
       }
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [editor, deleting]);
+  }, [editor]);
 
   async function remove() {
-    if (
-      !editor.saved ||
-      editor.busy ||
-      deleting ||
-      editor.accountChanged ||
-      editor.conflicted
-    )
-      return;
-    if (
-      !(await confirm(
-        `Permanently delete this playground?${editor.dirty || metadataDirty ? " Unsaved edits will also be discarded." : ""}${editor.saved.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
-      ))
-    )
-      return;
-    setDeleteError(null);
-    setDeleting(true);
-    const currentActivity = activity.current;
-    const result = await deletePlayground(
-      editor.saved.id,
-      editor.saved.version,
-    );
-    if (currentActivity !== activity.current) return;
-    setDeleting(false);
-    if (result.ok) {
+    if (await editor.remove(metadataDirty)) {
       setMetadataOpen(false);
       setMetadataDirty(false);
       allowNavigation();
       router.push("/dashboard");
       router.refresh();
-    } else {
-      setDeleteError(result.problem.detail);
-      editor.setProblem(result.problem);
     }
   }
   const fieldMessage = (field: string) => {
@@ -119,7 +82,6 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
 
   return (
     <div className="flex w-full flex-col gap-4 px-4 py-4 md:h-[calc(100dvh-3rem)] md:min-h-0 md:px-8">
-      {confirmation}
       {editor.confirmation}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -148,15 +110,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           <Button
             variant="constructive"
             onClick={() => void editor.save()}
-            disabled={
-              editor.busy ||
-              deleting ||
-              metadataOpen ||
-              !editor.dirty ||
-              !editor.isLoaded ||
-              editor.accountChanged ||
-              editor.conflicted
-            }
+            disabled={!editor.canSave}
             aria-label={editor.busy ? "Saving playground" : "Save"}
           >
             {editor.busy ? (
@@ -176,23 +130,18 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
                   <Button
                     variant="destructive"
                     onClick={remove}
-                    disabled={
-                      editor.busy ||
-                      deleting ||
-                      editor.accountChanged ||
-                      editor.conflicted
-                    }
+                    disabled={!editor.canDelete}
                   >
-                    {deleting ? (
+                    {editor.deleting ? (
                       <Spinner label="Deleting playground" size={5} />
                     ) : (
                       "Delete"
                     )}
                   </Button>
                 )}
-                {deleteError && (
+                {editor.deleteError && (
                   <p role="alert" className="mt-2 text-xs">
-                    {deleteError}
+                    {editor.deleteError}
                   </p>
                 )}
               </>
@@ -239,7 +188,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           {editor.conflicted && (
             <Button
               onClick={() => void editor.reload()}
-              disabled={editor.busy || deleting}
+              disabled={editor.busy || editor.deleting}
             >
               Reload saved version
             </Button>
@@ -319,9 +268,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           <CodeEditor
             value={editor.values.source}
             onChange={(value) => editor.setField("source", value)}
-            onSave={() => {
-              if (editor.dirty && !deleting) void editor.save();
-            }}
+            onSave={editor.save}
           />
           {fieldMessage("source")}
           <div className="border-t border-border">

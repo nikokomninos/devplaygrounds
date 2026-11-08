@@ -1,3 +1,4 @@
+/** Parses inline code in metadata and escapes literal text for generated documentation. */
 export function metadataParts(text: string) {
   const parts: { text: string; code: boolean }[] = [];
   const runs = [...text.matchAll(/`+/g)];
@@ -23,6 +24,7 @@ export function metadataParts(text: string) {
     parts.push({ text: text.slice(offset), code: false });
   return parts;
 }
+/** Escapes prose while retaining inline code, including embedded backtick runs. */
 export function metadataMarkdown(text: string) {
   return metadataParts(text)
     .map((part) => {
