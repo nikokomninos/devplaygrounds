@@ -1,20 +1,21 @@
+/* Browser-owned pseudo-elements require global selectors. */
 ::view-transition {
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 
 /* The shared navigation remains stationary outside the page snapshot. */
 ::view-transition-old(root),
 ::view-transition-new(root),
 ::view-transition-group(.page-fade) {
-  animation: none;
+  @apply animate-none;
 }
 
 ::view-transition-old(.page-fade) {
-  animation: page-fade-out 180ms ease-out both;
+  @apply animate-[page-fade-out_180ms_ease-out_both] motion-reduce:animate-none;
 }
 
 ::view-transition-new(.page-fade) {
-  animation: page-fade-in 180ms ease-out both;
+  @apply animate-[page-fade-in_180ms_ease-out_both] motion-reduce:animate-none;
 }
 
 @keyframes page-fade-in {
@@ -32,12 +33,5 @@
   }
   to {
     opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(.page-fade),
-  ::view-transition-new(.page-fade) {
-    animation: none;
   }
 }

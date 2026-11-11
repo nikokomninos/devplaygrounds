@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/Common/PageTransition.css";
 
 @font-face {
   font-family: "DM Sans";
@@ -18,6 +19,9 @@
 }
 
 @theme inline {
+  --color-syntax-keyword: var(--syntax-keyword);
+  --color-syntax-value: var(--syntax-value);
+  --color-syntax-name: var(--syntax-name);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

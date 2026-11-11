@@ -1,7 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { ViewTransition } from "react";
-import "./PageTransition.css";
 
 interface PageTransitionProps {
   children: React.ReactNode;

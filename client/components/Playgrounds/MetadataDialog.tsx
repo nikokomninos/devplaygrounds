@@ -184,7 +184,6 @@ export default function MetadataDialog({
             <div className="flex items-center gap-2">
               <Input
                 aria-label="Add tag"
-                aria-describedby="tag-help"
                 className="min-w-0 flex-1"
                 value={tag}
                 onChange={(event) => setTag(event.target.value)}
@@ -197,9 +196,6 @@ export default function MetadataDialog({
               />
               <Button onClick={addTag}>Add</Button>
             </div>
-            <p id="tag-help" className="mt-1 text-xs">
-              Up to five tags. Spaces become underscores.
-            </p>
           </div>
           {error && (
             <p role="alert" className="text-sm">
