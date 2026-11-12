@@ -42,7 +42,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./server:/app
-      - ./fixtures:/fixtures:ro
+      - ./tests/fixtures:/tests/fixtures:ro
       - ${EXECUTION_WORKER_KEY_FILE:-/dev/null}:/run/secrets/execution-worker-key:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api', timeout=5)"]
@@ -73,7 +73,7 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./client:/app
-      - ./fixtures:/fixtures:ro
+      - ./tests/fixtures:/tests/fixtures:ro
       - /app/node_modules
       - /app/.next
     command:

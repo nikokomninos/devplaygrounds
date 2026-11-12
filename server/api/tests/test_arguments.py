@@ -11,7 +11,7 @@ from api.arguments import parse_arguments
 class ArgumentContractTests(SimpleTestCase):
     def test_shared_examples_produce_exact_argument_arrays(self):
         examples = json.loads(
-            (Path(__file__).resolve().parents[3] / "fixtures/arguments.json").read_text()
+            (Path(__file__).resolve().parents[3] / "tests/fixtures/arguments.json").read_text()
         )
 
         for example in examples["valid"]:

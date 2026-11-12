@@ -91,7 +91,7 @@ class PlaygroundTests(TestCase):
 
     def test_shared_argument_examples_are_validated_through_the_api(self):
         examples = json.loads(
-            (Path(__file__).resolve().parents[3] / "fixtures/arguments.json").read_text()
+            (Path(__file__).resolve().parents[3] / "tests/fixtures/arguments.json").read_text()
         )
 
         for example in examples["valid"]:

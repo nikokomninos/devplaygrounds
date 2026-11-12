@@ -74,7 +74,7 @@ Backend endpoints belong in `server/api/views/`, grouped by purpose. App routes 
 
 ## Arguments and sandbox compilation
 
-Draft API and parser-contract tests load the same examples from `fixtures/arguments.json`; development Compose mounts that directory read-only for both services. Editor tests cover literal argument chips, ordered duplicates, removal, empty arguments, limits, and pending input on Save. Argument quoting and limits are documented in `ARGUMENTS.md`.
+Draft API and parser-contract tests load the same examples from `tests/fixtures/arguments.json`; development Compose mounts that directory read-only for both services. Editor tests cover literal argument chips, ordered duplicates, removal, empty arguments, limits, and pending input on Save. Argument quoting and limits are documented in `ARGUMENTS.md`.
 
 The approved parser-contract seam also checks exact argument arrays and errors against those examples in Python (`api.tests.test_arguments`) and TypeScript (`tests/unit/arguments.test.ts`). Boundary cases verify UTF-8 bytes and empty arguments counting toward the 64-argument limit. API/editor tests continue to verify validation and saving through their existing interfaces.
 

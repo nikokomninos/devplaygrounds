@@ -12,4 +12,4 @@ The API still saves quoted argument text and parses it into an array for eventua
 
 For example, `--name "Ada Lovelace" ''` produces three arguments: `--name`, `Ada Lovelace`, and an empty string. `$HOME *.cpp ;` produces three literal arguments.
 
-The API preserves submitted argument text exactly. Shared examples, including expected argument arrays for eventual worker handoff, live in `fixtures/arguments.json`; parser-contract tests check both parsing and list serialization. API/editor tests cover validation and saving through their public interfaces. The server parser returns the validated array for future submission; authoring responses retain the original text.
+The API preserves submitted argument text exactly. Shared examples, including expected argument arrays for eventual worker handoff, live in `tests/fixtures/arguments.json`; parser-contract tests check both parsing and list serialization. API/editor tests cover validation and saving through their public interfaces. The server parser returns the validated array for future submission; authoring responses retain the original text.

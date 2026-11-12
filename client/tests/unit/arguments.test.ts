@@ -9,7 +9,7 @@ interface ArgumentExamples {
 }
 
 const examples: ArgumentExamples = JSON.parse(
-  readFileSync(resolve(process.cwd(), "../fixtures/arguments.json"), "utf8"),
+  readFileSync(resolve(process.cwd(), "../tests/fixtures/arguments.json"), "utf8"),
 );
 
 test.each(examples.valid)(

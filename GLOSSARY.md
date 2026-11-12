@@ -8,20 +8,23 @@ A playground combines explanatory documentation with an editable program.
 An author-owned example containing documentation, source code, and optional command-line arguments.
 
 **Draft**:
-A saved playground accessible only to its author until publication.
+A saved playground accessible only to its author, either before publication or after unpublishing.
 _Avoid_: Unsaved edits
 
 **Unsaved edits**:
 Changes in the editor that have not been explicitly saved, including changes to a new playground.
 
 **Published playground**:
-A playground available for public reading and, once execution is available, temporary reader experimentation.
+A playground available for public reading and discovery. Its saved content is live; author saves update what readers see.
+
+**Unpublishing**:
+Returning a published playground to an author-private draft while preserving its identity and URL.
 
 **Author**:
 The user who owns and manages a playground.
 
 **Reader edits**:
-Temporary changes a reader makes to a published example without changing the author's saved content.
+Temporary changes a reader makes to a published example without changing the author's saved content. Readers can edit and run code without signing in.
 
 **Playground metadata**:
 The title, description, tags, and language that identify and describe a playground, separate from its documentation and source code. Titles and descriptions may contain inline code.
