@@ -1,13 +1,15 @@
 "use client";
 
 /** Runs immutable editor snapshots and displays bounded compiler/terminal output. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import type { Terminal } from "@xterm/xterm";
 import { Button } from "@/components/ui/button";
 import { parseArguments } from "@/lib/arguments";
 import "@xterm/xterm/css/xterm.css";
 
 interface ExecutionTerminalProps {
+  argumentsControl: ReactNode;
   accountId: string;
   source: string;
   arguments: string;
@@ -51,6 +53,7 @@ const outcomes: Record<string, string> = {
 
 export default function ExecutionTerminal(props: ExecutionTerminalProps) {
   const [opened, setOpened] = useState(false);
+  const reduceMotion = useReducedMotion();
   const [busy, setBusy] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [job, setJob] = useState<ExecutionJob | null>(null);
@@ -476,8 +479,12 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
 
   return (
     <section aria-label="Execution" className="shrink-0 border-t border-border">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
-        <Button onClick={() => void start()} disabled={busy || props.disabled}>
+      <div className="flex items-center gap-2 px-3 py-2 text-xs">
+        <Button
+          variant="constructive"
+          onClick={() => void start()}
+          disabled={busy || props.disabled}
+        >
           Run
         </Button>
         {busy && (
@@ -485,7 +492,10 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
             {stopping ? "Stopping…" : "Stop"}
           </Button>
         )}
-        <span role="status">{status}</span>
+        <span role="status" className="min-w-0 flex-1">
+          {status}
+        </span>
+        {props.argumentsControl}
       </div>
       {error && (
         <p role="alert" className="px-3 pb-2 text-sm">
@@ -510,13 +520,32 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
           </pre>
         </div>
       )}
-      <div hidden={!opened}>
+      <button
+        type="button"
+        aria-expanded={opened}
+        aria-controls="execution-terminal-panel"
+        onClick={() => setOpened(!opened)}
+        className="flex min-h-8 w-full cursor-pointer items-center justify-between px-4 text-sm transition-opacity duration-150 hover:opacity-85 focus-visible:underline motion-reduce:transition-none pointer-coarse:min-h-11"
+      >
+        <span>Terminal</span>
+        <span aria-hidden="true">{opened ? "−" : "+"}</span>
+      </button>
+      {/* Keep xterm mounted so collapsing preserves output and the live session. */}
+      <motion.div
+        id="execution-terminal-panel"
+        initial={false}
+        animate={{ height: opened ? "auto" : 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.15 }}
+        aria-hidden={!opened}
+        inert={!opened}
+        className="overflow-hidden"
+      >
         <div
           ref={host}
           aria-label="Execution terminal"
-          className="h-56 min-w-0 overflow-hidden bg-background p-2 text-foreground focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset"
+          className="h-56 min-w-0 overflow-hidden bg-background p-2 text-foreground"
         />
-      </div>
+      </motion.div>
     </section>
   );
 }

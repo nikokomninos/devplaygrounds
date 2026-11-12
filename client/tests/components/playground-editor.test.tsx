@@ -55,6 +55,24 @@ function mount(initial: typeof playground | null = playground) {
   );
 }
 
+test("the terminal can collapse without unmounting its output host", async () => {
+  mount();
+  const toggle = screen.getByRole("button", { name: /^Terminal$/ });
+  const panel = document.getElementById("execution-terminal-panel");
+  const host = panel?.querySelector('[aria-label="Execution terminal"]');
+
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(toggle);
+
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(panel).toHaveAttribute("aria-hidden", "false");
+  await userEvent.click(toggle);
+
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(panel).toHaveAttribute("inert");
+  expect(panel?.querySelector('[aria-label="Execution terminal"]')).toBe(host);
+});
+
 async function openMetadata() {
   if (!screen.queryByRole("dialog"))
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
@@ -94,6 +112,7 @@ test("argument chips preserve literal values, order, duplicates, and pending tex
   vi.stubGlobal("fetch", fetch);
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  await screen.findByRole("textbox", { name: "Add argument" });
   const input = screen.getByRole("textbox", { name: "Add argument" });
 
   for (const value of ["--name", "Ada Lovelace", "--name", 'a"b\\c']) {
@@ -124,6 +143,7 @@ test("argument entry preserves limits and supports explicit empty arguments", as
   vi.stubGlobal("fetch", fetch);
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  await screen.findByRole("textbox", { name: "Add argument" });
   await userEvent.click(screen.getByRole("button", { name: "Add argument" }));
   await waitFor(() =>
     expect(
@@ -151,6 +171,7 @@ test("argument chips reopen saved quoting and preserve entry typed during a save
   );
   mount({ ...playground, arguments: "'Ada Lovelace' '' --name" });
   await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  await screen.findByRole("textbox", { name: "Add argument" });
   expect(
     screen.getByRole("button", { name: "Remove argument 1: Ada Lovelace" }),
   ).toBeInTheDocument();
@@ -874,4 +895,20 @@ test("pending deletion blocks saves and a hidden editor ignores its late respons
   expect(router.push).not.toHaveBeenCalled();
   view.rerender(scene("visible"));
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+test("the collapsed Arguments label waits for expanded controls to leave", async () => {
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  await screen.findByRole("textbox", { name: "Add argument" });
+
+  expect(
+    screen.queryByText("Arguments", { exact: true }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  await screen.findByText("Arguments", { exact: true });
+
+  expect(
+    screen.queryByRole("textbox", { name: "Add argument" }),
+  ).not.toBeInTheDocument();
 });
