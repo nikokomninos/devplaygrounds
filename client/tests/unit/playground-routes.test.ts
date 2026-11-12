@@ -11,6 +11,7 @@ const { auth, getToken } = vi.hoisted(() => ({
   auth: vi.fn(),
   getToken: vi.fn(),
 }));
+
 vi.mock("server-only", () => ({}));
 vi.mock("@clerk/nextjs/server", () => ({ auth }));
 
@@ -28,6 +29,7 @@ test("draft creation forwards the current Clerk token and body without exposing 
   const fetch = vi
     .fn()
     .mockResolvedValue(Response.json(saved, { status: 201 }));
+
   vi.stubGlobal("fetch", fetch);
   const body = JSON.stringify({ request_id: "creation-id", title: "Draft" });
   const response = await POST(
@@ -37,6 +39,7 @@ test("draft creation forwards the current Clerk token and body without exposing 
       body,
     }),
   );
+
   expect(fetch).toHaveBeenCalledWith(
     "http://backend/api/playgrounds",
     expect.objectContaining({
@@ -49,6 +52,7 @@ test("draft creation forwards the current Clerk token and body without exposing 
       },
     }),
   );
+
   expect(response.status).toBe(201);
   expect(await response.json()).toEqual(saved);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -64,6 +68,7 @@ test("proxy preserves backend Problem Details and authentication challenges", as
     detail: "Expired session.",
     code: "authentication_failed",
   };
+
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -76,6 +81,7 @@ test("proxy preserves backend Problem Details and authentication challenges", as
       }),
     ),
   );
+
   const response = await POST(
     new Request("http://localhost:3000/api/playgrounds", {
       method: "POST",
@@ -83,6 +89,7 @@ test("proxy preserves backend Problem Details and authentication challenges", as
       body: "{}",
     }),
   );
+
   expect(response.status).toBe(401);
   expect(response.headers.get("Content-Type")).toBe("application/problem+json");
   expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
@@ -99,6 +106,7 @@ test("local draft errors use Problem Details while profile errors retain their c
       headers: { "Content-Type": "application/json" },
       body: "{}",
     });
+
   const response = await POST(request());
   expect(response.status).toBe(401);
   expect(response.headers.get("Content-Type")).toBe("application/problem+json");
@@ -106,6 +114,7 @@ test("local draft errors use Problem Details while profile errors retain their c
     status: 401,
     code: "not_authenticated",
   });
+
   expect(fetch).not.toHaveBeenCalled();
   const existing = await onboard(request());
   expect(await existing.json()).toEqual({ detail: "Sign in required." });
@@ -116,23 +125,28 @@ test("list, read, update, and bodyless delete forward encoded paths and query pa
   const fetch = vi
     .fn()
     .mockImplementation(() => Promise.resolve(Response.json({ version: 2 })));
+
   vi.stubGlobal("fetch", fetch);
   await list(
     new Request(
       "http://localhost:3000/api/me/playgrounds?status=DRAFT&page=1&size=25",
     ),
   );
+
   expect(fetch.mock.calls.at(-1)?.[0]).toBe(
     "http://backend/api/me/playgrounds?status=DRAFT&page=1&size=25",
   );
+
   const context = { params: Promise.resolve({ id: "draft/id" }) };
   await read(
     new Request("http://localhost:3000/api/me/playgrounds/draft"),
     context,
   );
+
   expect(fetch.mock.calls.at(-1)?.[0]).toBe(
     "http://backend/api/me/playgrounds/draft%2Fid",
   );
+
   await PUT(
     new Request("http://localhost:3000/api/playgrounds/draft", {
       method: "PUT",
@@ -141,10 +155,12 @@ test("list, read, update, and bodyless delete forward encoded paths and query pa
     }),
     context,
   );
+
   expect(fetch.mock.calls.at(-1)?.[1]).toMatchObject({
     method: "PUT",
     body: '{"version":1}',
   });
+
   fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
   const deleted = await DELETE(
     new Request("http://localhost:3000/api/playgrounds/draft?version=2", {
@@ -152,9 +168,11 @@ test("list, read, update, and bodyless delete forward encoded paths and query pa
     }),
     context,
   );
+
   expect(fetch.mock.calls.at(-1)?.[0]).toBe(
     "http://backend/api/playgrounds/draft%2Fid?version=2",
   );
+
   expect(deleted.status).toBe(204);
   expect(await deleted.text()).toBe("");
 });
@@ -170,6 +188,7 @@ test("same-origin mutations use the public Host when Next binds to Docker's inte
   const fetch = vi
     .fn()
     .mockResolvedValue(Response.json({ id: "draft" }, { status: 201 }));
+
   vi.stubGlobal("fetch", fetch);
   const response = await POST(
     new Request("http://0.0.0.0:3000/api/playgrounds", {
@@ -182,6 +201,7 @@ test("same-origin mutations use the public Host when Next binds to Docker's inte
       body: "{}",
     }),
   );
+
   expect(response.status).toBe(201);
   expect(fetch).toHaveBeenCalledOnce();
 });
@@ -201,6 +221,7 @@ test("an internal request URL does not allow a foreign Origin or a spoofed forwa
       body: "{}",
     }),
   );
+
   expect(response.status).toBe(403);
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -223,6 +244,7 @@ test("mutations reject cross-origin requests and simple form bodies before reque
     const response = await POST(request);
     expect([403, 415]).toContain(response.status);
   }
+
   expect(auth).not.toHaveBeenCalled();
 });
 
@@ -240,6 +262,7 @@ test("a session switch is rejected before a mutation can be forwarded under the 
       body: "{}",
     }),
   );
+
   expect(response.status).toBe(403);
   expect(await response.json()).toMatchObject({ code: "account_changed" });
   expect(fetch).not.toHaveBeenCalled();
@@ -250,6 +273,7 @@ test("backend outages expose a generic Problem Details error without leaking tra
     "fetch",
     vi.fn().mockRejectedValue(new Error("internal host secret")),
   );
+
   const response = await POST(
     new Request("http://localhost:3000/api/playgrounds", {
       method: "POST",
@@ -257,6 +281,7 @@ test("backend outages expose a generic Problem Details error without leaking tra
       body: "{}",
     }),
   );
+
   expect(response.status).toBe(502);
   expect(await response.json()).toMatchObject({
     code: "api_unavailable",

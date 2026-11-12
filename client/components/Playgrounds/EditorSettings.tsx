@@ -24,6 +24,7 @@ import {
 export default function EditorSettings() {
   const [open, setOpen] = useState(false);
   const { preferences, update } = useEditorPreferences();
+
   return (
     <>
       <TooltipProvider>

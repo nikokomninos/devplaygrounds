@@ -53,7 +53,9 @@ function DropdownMenu({
     },
     [],
   );
+
   const open = controlled ?? internal;
+
   return (
     <OpenContext.Provider value={{ open, generation }}>
       <DropdownMenuPrimitive.Root
@@ -77,6 +79,7 @@ function DropdownMenuContent({
 }: DropdownMenuContentProps) {
   const { open, generation } = React.useContext(OpenContext);
   const reduce = useReducedMotion();
+
   return (
     <DropdownMenuPrimitive.Portal forceMount>
       <AnimatePresence key={generation}>

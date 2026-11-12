@@ -10,6 +10,7 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
+
 export function useConfirmation() {
   const [message, setMessage] = useState<string | null>(null);
   const pending = useRef<((value: boolean) => void) | null>(null);
@@ -21,18 +22,23 @@ export function useConfirmation() {
     },
     [],
   );
+
   function finish(value: boolean) {
     pending.current?.(value);
     pending.current = null;
     setMessage(null);
   }
+
   function confirm(text: string) {
     if (pending.current) return Promise.resolve(false);
+
     setMessage(text);
+
     return new Promise<boolean>((resolve) => {
       pending.current = resolve;
     });
   }
+
   const confirmation = (
     <AlertDialog
       open={message !== null}
@@ -58,5 +64,6 @@ export function useConfirmation() {
       </AnimatePresence>
     </AlertDialog>
   );
+
   return { confirm, confirmation };
 }

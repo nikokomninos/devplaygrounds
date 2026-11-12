@@ -10,6 +10,7 @@ test("signed-out visitors cannot open draft pages or use draft APIs", async ({
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
   }
+
   const denied = await page.request.get("/api/me/playgrounds");
   expect(denied.status()).toBe(401);
   expect(denied.headers()["cache-control"]).toContain("no-store");
@@ -18,13 +19,14 @@ test("signed-out visitors cannot open draft pages or use draft APIs", async ({
     headers: { Origin: new URL(page.url()).origin },
     data: {},
   });
+
   expect(sameOriginSave.status()).toBe(401);
   expect((await sameOriginSave.json()).code).toBe("not_authenticated");
   const languages = await page.request.get("/api/languages");
   expect(languages.status()).toBe(200);
   expect((await languages.json())[0]).toMatchObject({
     key: "cpp",
-    execution_available: false,
+    execution_available: true,
   });
 });
 
@@ -33,6 +35,7 @@ test.describe("authenticated private drafts", () => {
     !process.env.PLAYWRIGHT_AUTH_STATE,
     "Provide an onboarded disposable Clerk session to verify draft authoring in the real browser.",
   );
+
   test.use({ storageState: process.env.PLAYWRIGHT_AUTH_STATE });
 
   test("another account cannot read, update, or delete a draft", async ({
@@ -43,6 +46,7 @@ test.describe("authenticated private drafts", () => {
       !process.env.PLAYWRIGHT_OTHER_AUTH_STATE,
       "Provide a second disposable Clerk session for two-account browser checks.",
     );
+
     await page.goto("/dashboard");
     const created = await page.request.post("/api/playgrounds", {
       data: {
@@ -50,20 +54,24 @@ test.describe("authenticated private drafts", () => {
         title: "Private ownership check",
       },
     });
+
     expect(created.status()).toBe(201);
     const saved = await created.json();
     const other = await browser.newContext({
       storageState: process.env.PLAYWRIGHT_OTHER_AUTH_STATE,
     });
+
     try {
       const visitor = await other.newPage();
       await visitor.goto("/dashboard");
+
       for (const response of [
         await other.request.get(`/api/me/playgrounds/${saved.id}`),
         await other.request.put(`/api/playgrounds/${saved.id}`, { data: {} }),
         await other.request.delete(`/api/playgrounds/${saved.id}?version=1`),
       ])
         expect(response.status()).toBe(404);
+
       await visitor.goto(`/playgrounds/${saved.id}/edit`);
       await expect(
         visitor.getByText("Page not found", { exact: true }),
@@ -79,16 +87,19 @@ test.describe("authenticated private drafts", () => {
       page,
     }) => {
       if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       const title = `Browser draft ${crypto.randomUUID()}`;
       let id: string | undefined;
+
       try {
         await page.goto("/playgrounds/new");
         await page.getByLabel("Title", { exact: true }).fill(title);
         await page
           .getByLabel("Description", { exact: true })
           .fill("Round-trip regression check");
+
         await page.getByLabel("Add tag").fill("Binary Search");
         await page.getByLabel("Add tag").press("Enter");
         await page.getByLabel("Add tag").fill("cpp");
@@ -98,16 +109,22 @@ test.describe("authenticated private drafts", () => {
         await page
           .getByLabel("Markdown documentation")
           .fill("# Round trip\n\nSaved documentation.");
+
         await expect(
           page.getByRole("textbox", { name: "C++ source code" }),
         ).toBeVisible();
+
         await page.getByRole("textbox", { name: "C++ source code" }).focus();
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.insertText("int main() { return 0; }\n");
-        await page.getByRole("button", { name: "Standard input" }).click();
-        await page
-          .getByLabel("Standard input", { exact: true })
-          .fill("  input\n");
+        await page.getByRole("button", { name: "Arguments" }).click();
+        for (const argument of ["--name", "Ada Lovelace", ""]) {
+          await page
+            .getByRole("textbox", { name: "Add argument" })
+            .fill(argument);
+          await page.getByRole("button", { name: "Add argument" }).click();
+        }
+
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page).toHaveURL(/\/playgrounds\/[^/]+\/edit$/);
         id = page.url().split("/").at(-2);
@@ -116,47 +133,66 @@ test.describe("authenticated private drafts", () => {
         await page
           .getByRole("button", { name: "Settings", exact: true })
           .click();
+
         await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
           title,
         );
+
         await expect(
           page.getByRole("button", { name: "Remove tag binary_search" }),
         ).toBeVisible();
+
         await expect(
           page.getByRole("button", { name: "Remove tag cpp" }),
         ).toBeVisible();
+
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         const persisted = await page.request.get(`/api/me/playgrounds/${id}`);
         expect(await persisted.json()).toMatchObject({
           source: "int main() { return 0; }\n",
-          stdin: "  input\n",
+          arguments: '"--name" "Ada Lovelace" ""',
           version: 1,
         });
+
+        await page.getByRole("button", { name: "Arguments" }).click();
+        await expect(
+          page.getByRole("list", { name: "Arguments" }).getByRole("listitem"),
+        ).toHaveCount(3);
+        await expect(
+          page.getByRole("button", { name: "Remove argument 2: Ada Lovelace" }),
+        ).toBeVisible();
+
         if (!mobile) {
           for (const theme of ["Light", "Dark"]) {
             await page.getByRole("button", { name: "Choose theme" }).click();
             await page
               .getByRole("menuitem", { name: theme, exact: true })
               .click();
+
             await expect(page.locator("html")).toHaveAttribute(
               "data-theme",
               theme.toLowerCase(),
             );
+
             await expect(
               page.getByRole("textbox", { name: "C++ source code" }),
             ).toBeVisible();
+
             await expect(
               page.getByText("Unable to load this playground", { exact: true }),
             ).toHaveCount(0);
           }
         }
+
         await page
           .getByRole("button", { name: "Settings", exact: true })
           .click();
+
         await page
           .getByLabel("Title", { exact: true })
           .fill(title + " updated");
+
         await page.getByRole("button", { name: "Apply", exact: true }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -165,76 +201,95 @@ test.describe("authenticated private drafts", () => {
         await expect(
           page.getByRole("heading", { name: "Round trip" }),
         ).toBeVisible();
+
         const headingSize = await page
           .getByRole("heading", { name: "Round trip" })
           .evaluate((element) =>
             parseFloat(getComputedStyle(element).fontSize),
           );
+
         const paragraphSize = await page
           .getByText("Saved documentation.", { exact: true })
           .evaluate((element) =>
             parseFloat(getComputedStyle(element).fontSize),
           );
+
         expect(headingSize).toBeGreaterThan(paragraphSize);
         const documentation = await page
           .getByRole("region", { name: "Documentation", exact: true })
           .boundingBox();
+
         const code = await page
           .getByRole("region", { name: "Source code and input" })
           .boundingBox();
+
         if (mobile) expect(code!.y).toBeGreaterThan(documentation!.y);
         else expect(code!.x).toBeGreaterThan(documentation!.x);
+
         if (mobile)
           await page.getByRole("button", { name: "Open navigation" }).click();
+
         await page
           .getByRole("link", { name: "Dashboard", exact: true })
           .click();
+
         await expect(
           page.getByRole("link", { name: title + " updated", exact: true }),
         ).toBeVisible();
+
         const card = page.getByRole("article").filter({
           has: page.getByRole("link", {
             name: title + " updated",
             exact: true,
           }),
         });
+
         const beforeExpand = await card.boundingBox();
         await expect(card.getByLabel("Code preview")).toContainText(
           "int main()",
         );
+
         await card.getByRole("button", { name: "Expand code" }).click();
         await expect(page.getByLabel("Full source code")).toContainText(
           "int main() { return 0; }",
         );
+
         await expect(page.getByLabel("Full source code")).not.toHaveAttribute(
           "contenteditable",
           "true",
         );
+
         await page.getByRole("button", { name: "Close Saved source" }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(
           card.getByRole("button", { name: "Expand code" }),
         ).toBeFocused();
+
         const afterExpand = await card.boundingBox();
         expect(afterExpand!.height).toBeCloseTo(beforeExpand!.height, 0);
         await page
           .getByRole("link", { name: title + " updated", exact: true })
           .click();
+
         await page
           .getByRole("button", { name: "Settings", exact: true })
           .click();
+
         await page.getByRole("button", { name: "Delete", exact: true }).click();
         await page
           .getByRole("button", { name: "Continue", exact: true })
           .click();
+
         await expect(page).toHaveURL(/\/dashboard/);
         await expect(
           page.getByRole("link", { name: title + " updated", exact: true }),
         ).toHaveCount(0);
+
         expect(errors).toEqual([]);
       } finally {
         if (id) {
           const response = await page.request.get(`/api/me/playgrounds/${id}`);
+
           if (response.ok()) {
             const saved = await response.json();
             await page.request.delete(
@@ -245,6 +300,7 @@ test.describe("authenticated private drafts", () => {
       }
     });
   }
+
   test("real Monaco preserves source through preferences, Vim :w, shortcuts, and conflict locks", async ({
     page,
   }) => {
@@ -256,13 +312,16 @@ test.describe("authenticated private drafts", () => {
         source: "int main() {}\n",
       },
     });
+
     expect(created.status()).toBe(201);
     const saved = await created.json();
+
     try {
       await page.goto(`/playgrounds/${saved.id}/edit`);
       await page
         .getByRole("button", { name: "Editor settings", exact: true })
         .click();
+
       await page.getByLabel("Font size").selectOption("20");
       await page.getByLabel("Word wrap", { exact: true }).check();
       await page.getByLabel("Vim mode", { exact: true }).check();
@@ -282,6 +341,7 @@ test.describe("authenticated private drafts", () => {
       const current = await (
         await page.request.get(`/api/me/playgrounds/${saved.id}`)
       ).json();
+
       expect(current.source).toContain("// Vim edit");
       expect(current.version).toBe(2);
       await editor.focus();
@@ -292,19 +352,23 @@ test.describe("authenticated private drafts", () => {
       const gate = new Promise<void>((resolve) => {
         release = resolve;
       });
+
       let writes = 0;
       await page.route(`**/api/playgrounds/${saved.id}`, async (route) => {
         if (route.request().method() === "PUT") {
           writes += 1;
           await gate;
         }
+
         await route.continue();
       });
+
       try {
         await page.keyboard.press("ControlOrMeta+s");
         await expect(
           page.getByRole("status").filter({ hasText: "Saving changes" }),
         ).toBeVisible();
+
         await editor.focus();
         await page.keyboard.type(":w");
         await page.keyboard.press("Enter");
@@ -315,9 +379,11 @@ test.describe("authenticated private drafts", () => {
         release();
         await page.unroute(`**/api/playgrounds/${saved.id}`);
       }
+
       const beforeValidation = await (
         await page.request.get(`/api/me/playgrounds/${saved.id}`)
       ).json();
+
       await editor.focus();
       await page.keyboard.press("Escape");
       await page.keyboard.type("ggdGi");
@@ -329,6 +395,7 @@ test.describe("authenticated private drafts", () => {
       const afterValidation = await (
         await page.request.get(`/api/me/playgrounds/${saved.id}`)
       ).json();
+
       expect(afterValidation.version).toBe(beforeValidation.version);
       await editor.focus();
       await page.keyboard.type("ggdGi");
@@ -341,6 +408,7 @@ test.describe("authenticated private drafts", () => {
       await page
         .getByRole("button", { name: "Editor settings", exact: true })
         .click();
+
       await page.getByLabel("Vim mode", { exact: true }).uncheck();
       await page.getByRole("button", { name: "Close Editor settings" }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -349,6 +417,7 @@ test.describe("authenticated private drafts", () => {
       await page
         .getByRole("button", { name: "Editor settings", exact: true })
         .click();
+
       await expect(page.getByLabel("Font size")).toHaveValue("20");
       await expect(page.getByLabel("Word wrap", { exact: true })).toBeChecked();
       await page.getByLabel("Vim mode", { exact: true }).check();
@@ -358,16 +427,18 @@ test.describe("authenticated private drafts", () => {
       const latest = await (
         await page.request.get(`/api/me/playgrounds/${saved.id}`)
       ).json();
+
       const {
         title,
         description,
         language,
         markdown,
         source,
-        stdin,
+        arguments: commandLine,
         tags,
         version,
       } = latest;
+
       const concurrent = await page.request.put(
         `/api/playgrounds/${saved.id}`,
         {
@@ -377,12 +448,13 @@ test.describe("authenticated private drafts", () => {
             language,
             markdown,
             source: source + "// concurrent\n",
-            stdin,
+            arguments: commandLine,
             tags,
             version,
           },
         },
       );
+
       expect(concurrent.status()).toBe(200);
       await editor.focus();
       await page.keyboard.press("Escape");
@@ -395,16 +467,19 @@ test.describe("authenticated private drafts", () => {
       await expect(
         page.getByRole("button", { name: "Save", exact: true }),
       ).toBeDisabled();
+
       await editor.focus();
       await page.keyboard.type(":w");
       await page.keyboard.press("Enter");
       const unchanged = await (
         await page.request.get(`/api/me/playgrounds/${saved.id}`)
       ).json();
+
       expect(unchanged.source).toBe(source + "// concurrent\n");
     } finally {
       page.on("dialog", (dialog) => dialog.accept());
       const latest = await page.request.get(`/api/me/playgrounds/${saved.id}`);
+
       if (latest.ok())
         await page.request.delete(
           `/api/playgrounds/${saved.id}?version=${(await latest.json()).version}`,

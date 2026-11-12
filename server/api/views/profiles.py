@@ -18,12 +18,15 @@ from api.serializers import (
 @api_view(["GET", "PATCH"])
 def me(request: Request) -> Response:
     user = request.user
+
     if not isinstance(user, User):
         raise NotAuthenticated()
+
     if request.method == "PATCH":
         serializer = ProfileUpdateSerializer(user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+
     return Response(CurrentUserSerializer(user).data)
 
 
@@ -32,4 +35,5 @@ def me(request: Request) -> Response:
 @permission_classes([AllowAny])
 def public_profile(request: Request, username: str) -> Response:
     user = get_object_or_404(User, username=username.lower())
+
     return Response(PublicProfileSerializer(user).data)

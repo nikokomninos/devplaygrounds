@@ -11,6 +11,7 @@ import { forwardToDjango } from "./django";
 
 export async function listPlaygrounds(query?: PlaygroundQuery) {
   const params = playgroundQuery(query);
+
   return readPlaygroundResponse<PlaygroundPage>(
     await forwardToDjango(
       params ? `/api/me/playgrounds?${params}` : "/api/me/playgrounds",

@@ -48,6 +48,7 @@ class ProfileTests(TestCase):
                 response = self.client.post("/api/auth/onboarding", {"username": username}, format="json")
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("username", response.data)
+
         self.assertEqual(self.client.post("/api/auth/onboarding", {}, format="json").status_code, 400)
         self.user.refresh_from_db()
         self.assertIsNone(self.user.username)
@@ -77,11 +78,13 @@ class ProfileTests(TestCase):
         ):
             with self.subTest(fields=list(payload)):
                 self.assertEqual(self.client.patch("/api/me", payload, format="json").status_code, 400)
+
         self.assertEqual(self.client.post("/api/auth/onboarding", {"username": "alice", "bio": "no"}, format="json").status_code, 400)
         self.assertEqual(self.client.patch("/api/me", {"display_name": "x" * 80, "bio": "x" * 500}, format="json").status_code, 200)
 
     def test_private_endpoints_require_authentication_and_prevent_caching(self):
         self.client = APIClient()
+
         for method, path in (("get", "/api/me"), ("patch", "/api/me"), ("post", "/api/auth/onboarding")):
             response = getattr(self.client, method)(path)
             self.assertEqual(response.status_code, 401)
@@ -89,9 +92,11 @@ class ProfileTests(TestCase):
 
     def test_public_profile_has_only_public_fields(self):
         self.client = APIClient()
+
         for path in ("/api/users/taken", "/api/users/TAKEN/"):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(set(response.data), {"username", "display_name", "bio", "created_at", "avatar_url"})
+
         for username in ("missing", "None", str(self.user.pk)):
             self.assertEqual(self.client.get(f"/api/users/{username}").status_code, 404)

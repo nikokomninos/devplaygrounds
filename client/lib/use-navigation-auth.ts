@@ -19,7 +19,9 @@ export function useNavigationAuth(initialSignedIn: boolean | null) {
     clientSnapshot,
     serverSnapshot,
   );
+
   const ready = hydrated && isLoaded;
+
   return {
     signedIn: ready ? Boolean(isSignedIn) : initialSignedIn,
     ready,

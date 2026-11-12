@@ -20,11 +20,13 @@ class ConcurrentPlaygroundTests(TransactionTestCase):
 
         def submit(values):
             user_id, method, path, payload = values
+
             try:
                 client = APIClient()
                 client.force_authenticate(user=User.objects.get(pk=user_id))
                 barrier.wait(timeout=10)
                 response = getattr(client, method)(path, payload, format="json")
+
                 return response.status_code, response.json() if response.content else None
             finally:
                 connections.close_all()
@@ -46,6 +48,7 @@ class ConcurrentPlaygroundTests(TransactionTestCase):
             (self.user.pk, "post", "/api/playgrounds", draft_payload()),
             (self.user.pk, "post", "/api/playgrounds", draft_payload()),
         ])
+
         self.assertEqual(sorted(code for code, _ in results), [201, 409])
         self.assertEqual(self.client.get("/api/me/playgrounds").json()["totalElements"], 100)
 
@@ -59,6 +62,7 @@ class ConcurrentPlaygroundTests(TransactionTestCase):
             (self.user.pk, "put", f"/api/playgrounds/{saved['id']}",
              {**payload, "title": "Second", "tags": ["second tag"]}),
         ])
+
         self.assertEqual(sorted(code for code, _ in results), [200, 409])
         winner = next(data for code, data in results if code == 200)
         reopened = self.client.get(f"/api/me/playgrounds/{saved['id']}").json()
@@ -73,9 +77,11 @@ class ConcurrentPlaygroundTests(TransactionTestCase):
             (self.user.pk, "put", f"/api/playgrounds/{saved['id']}", payload),
             (self.user.pk, "delete", f"/api/playgrounds/{saved['id']}?version=1", None),
         ])
+
         codes = sorted(code for code, _ in results)
         self.assertIn(codes, ([200, 409], [204, 404]))
         reopened = self.client.get(f"/api/me/playgrounds/{saved['id']}")
+
         if codes == [200, 409]:
             self.assertEqual(reopened.json()["title"], "Newer version")
             self.assertEqual(reopened.json()["version"], 2)
@@ -88,6 +94,7 @@ class ConcurrentPlaygroundTests(TransactionTestCase):
             (self.user.pk, "post", "/api/playgrounds", draft_payload(tags=["shared tag", "another tag"])),
             (other.pk, "post", "/api/playgrounds", draft_payload(tags=["Another Tag", "Shared Tag"])),
         ])
+
         self.assertEqual([code for code, _ in results], [201, 201])
         self.assertEqual(results[0][1]["tags"], ["another_tag", "shared_tag"])
         self.assertEqual(results[1][1]["tags"], ["another_tag", "shared_tag"])

@@ -5,6 +5,7 @@ import { requireOnboardedProfile } from "@/lib/server/profiles";
 
 async function ProfileSettings() {
   const profile = await requireOnboardedProfile("/settings/profile");
+
   return <ProfileForm profile={profile} />;
 }
 

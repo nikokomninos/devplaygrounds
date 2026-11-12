@@ -49,4 +49,5 @@ class AvatarTests(SimpleTestCase):
             ClerkErrorsData(errors=[]),
             Response(404, request=Request("GET", "https://api.clerk.com/v1/users/deleted")),
         )
+
         self.assertIsNone(get_avatar_url("deleted_user"))

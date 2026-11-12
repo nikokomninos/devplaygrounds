@@ -71,3 +71,11 @@ docker compose -f docker-compose.dev.yml exec -T backend python manage.py test a
 Playground tests exercise HTTP contracts, content limits, owner/onboarding enforcement, normalized tags, pagination, version conflicts, creation retries after deletion, and the account limit. Concurrency tests use independent PostgreSQL transactions to verify duplicate creation, quota races, competing mutations, and shared tags. They use the isolated Django test database, not existing development playgrounds.
 
 Backend endpoints belong in `server/api/views/`, grouped by purpose. App routes live in `server/api/urls.py`; `server/config/urls.py` mounts them. Models, serializers, authentication, migrations, and project settings retain their Django roles. Add separate Django apps when distinct domains emerge.
+
+## Arguments and sandbox compilation
+
+Draft API and parser-contract tests load the same examples from `fixtures/arguments.json`; development Compose mounts that directory read-only for both services. Editor tests cover literal argument chips, ordered duplicates, removal, empty arguments, limits, and pending input on Save. Argument quoting and limits are documented in `ARGUMENTS.md`.
+
+The approved parser-contract seam also checks exact argument arrays and errors against those examples in Python (`api.tests.test_arguments`) and TypeScript (`tests/unit/arguments.test.ts`). Boundary cases verify UTF-8 bytes and empty arguments counting toward the 64-argument limit. API/editor tests continue to verify validation and saving through their existing interfaces.
+
+The Go compilation spike has privileged integration checks using real GCC and nsjail inside a dedicated Linux VM. Follow `worker/COMPILATION.md` for provisioning and the test command. Ordinary `go test ./...` from `worker/` on macOS skips these checks explicitly; it does not verify isolation. PTY execution and browser Run are later tickets.

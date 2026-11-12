@@ -19,12 +19,16 @@ class _ClerkRequest:
 class ClerkAuthentication(BaseAuthentication):
     def authenticate(self, request):
         header = get_authorization_header(request).split()
+
         if not header:
             return None
+
         if len(header) != 2 or header[0].lower() != b"bearer":
             raise AuthenticationFailed("Expected a Bearer token.")
+
         if not settings.CLERK_SECRET_KEY and not settings.CLERK_JWT_KEY:
             raise ImproperlyConfigured("Configure Clerk token verification.")
+
         if not settings.CLERK_AUTHORIZED_PARTIES:
             raise ImproperlyConfigured("Configure CLERK_AUTHORIZED_PARTIES.")
 
@@ -39,12 +43,17 @@ class ClerkAuthentication(BaseAuthentication):
                 accepts_token=["session_token"],
             ),
         )
+
         if not state.is_signed_in:
             raise AuthenticationFailed("Invalid or expired session token.")
+
         subject = (state.payload or {}).get("sub")
+
         if not isinstance(subject, str) or not subject or len(subject) > 255:
             raise AuthenticationFailed("Invalid session identity.")
+
         user, _ = User.objects.get_or_create(clerk_user_id=subject)
+
         return user, state.payload
 
     def authenticate_header(self, request):

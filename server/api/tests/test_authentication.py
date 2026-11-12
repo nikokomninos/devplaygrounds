@@ -22,11 +22,13 @@ class ClerkAuthenticationTests(TestCase):
             CLERK_SECRET_KEY="",
             CLERK_AUTHORIZED_PARTIES=["http://localhost:3000"],
         )
+
         self.settings_override.enable()
         self.addCleanup(self.settings_override.disable)
 
     def token(self, **claims):
         now = datetime.now(timezone.utc)
+
         return jwt.encode(
             {
                 "sub": "user_test",
@@ -43,6 +45,7 @@ class ClerkAuthenticationTests(TestCase):
 
     def test_verified_identity_creates_and_reuses_user(self):
         token = self.token()
+
         for path in ("/api/me", "/api/me/"):
             response = self.client.get(path, HTTP_AUTHORIZATION=f"Bearer {token}")
             self.assertEqual(response.status_code, 200)
@@ -52,12 +55,14 @@ class ClerkAuthenticationTests(TestCase):
             self.assertFalse(data["onboarding_complete"])
             self.assertNotIn("clerk_user_id", data)
             self.assertEqual(User.objects.get().clerk_user_id, "user_test")
+
         self.assertEqual(User.objects.count(), 1)
 
     def test_invalid_requests_do_not_create_users(self):
         expired = datetime.now(timezone.utc) - timedelta(minutes=1)
         tampered = self.token(sub="user_attacker").split(".")
         tampered[2] = "a" * len(tampered[2])
+
         for header in (
             None,
             "Bearer broken",
@@ -74,6 +79,7 @@ class ClerkAuthenticationTests(TestCase):
                 response = self.client.get("/api/me", headers=headers)
                 self.assertEqual(response.status_code, 401)
                 self.assertEqual(response.headers["WWW-Authenticate"], "Bearer")
+
         self.assertFalse(User.objects.exists())
 
     def test_cookie_alone_is_not_accepted(self):

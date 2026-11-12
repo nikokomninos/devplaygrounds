@@ -17,14 +17,14 @@ services:
       start_period: 10s
 
   backend:
-    build:
+    build: &backend_build
       context: ./server
       target: development
     init: true
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &backend_environment
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-devplaygrounds}
@@ -36,10 +36,13 @@ services:
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
       CLERK_JWT_KEY: ${CLERK_JWT_KEY:-}
       CLERK_AUTHORIZED_PARTIES: ${CLERK_AUTHORIZED_PARTIES:-http://localhost:3000}
+      EXECUTION_WORKER_KEY_FILE: /run/secrets/execution-worker-key
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./server:/app
+      - ./fixtures:/fixtures:ro
+      - ${EXECUTION_WORKER_KEY_FILE:-/dev/null}:/run/secrets/execution-worker-key:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api', timeout=5)"]
       interval: 10s
@@ -69,12 +72,25 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./client:/app
+      - ./fixtures:/fixtures:ro
       - /app/node_modules
       - /app/.next
     command:
       - sh
       - -c
       - pnpm install --frozen-lockfile && exec pnpm dev --hostname 0.0.0.0 --port 3000
+
+  execution-reconciler:
+    build: *backend_build
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *backend_environment
+    volumes:
+      - ./server:/app
+    command: ["python", "manage.py", "reconcile_executions", "--watch"]
 
 volumes:
   postgres_data:

@@ -15,6 +15,7 @@ vi.mock("@clerk/nextjs", () => ({
     { MenuItems: () => null, Link: () => null },
   ),
 }));
+
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
 function navigation(initialSignedIn: boolean | null) {
@@ -44,15 +45,18 @@ test("server sign-in state renders Dashboard before Clerk loads and follows late
     "bg-muted",
     "motion-reduce:animate-none",
   );
+
   expect(
     screen.queryByRole("link", { name: "Sign in" }),
   ).not.toBeInTheDocument();
+
   session.isLoaded = true;
   session.isSignedIn = true;
   rerender(navigation(true));
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Account menu" })).toBeVisible(),
   );
+
   session.isSignedIn = false;
   rerender(navigation(true));
   await waitFor(() =>
@@ -60,6 +64,7 @@ test("server sign-in state renders Dashboard before Clerk loads and follows late
       screen.queryByRole("link", { name: "Dashboard" }),
     ).not.toBeInTheDocument(),
   );
+
   await waitFor(() =>
     expect(screen.getByRole("link", { name: "Sign in" })).toBeVisible(),
   );
@@ -80,9 +85,11 @@ test("mobile navigation remains interactive while auth is unresolved", async () 
   expect(
     screen.getByRole("button", { name: "Close navigation" }),
   ).toHaveAttribute("aria-expanded", "true");
+
   expect(
     screen.queryByRole("link", { name: "Sign In" }),
   ).not.toBeInTheDocument();
+
   session.isLoaded = true;
   rerender(navigation(null));
   expect(
@@ -99,6 +106,7 @@ test("signed-in controls hydrate without mismatches when Clerk is already loaded
       <AuthControls initialSignedIn={true} />
     </>
   );
+
   const container = document.createElement("div");
   container.innerHTML = renderToString(controls);
   document.body.append(container);
@@ -106,10 +114,12 @@ test("signed-in controls hydrate without mismatches when Clerk is already loaded
   session.isSignedIn = true;
   const onRecoverableError = vi.fn();
   let root!: ReturnType<typeof hydrateRoot>;
+
   try {
     await act(async () => {
       root = hydrateRoot(container, controls, { onRecoverableError });
     });
+
     expect(onRecoverableError).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(

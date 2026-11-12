@@ -5,6 +5,7 @@ test.describe("authenticated profile flow", () => {
     !process.env.PLAYWRIGHT_AUTH_STATE,
     "Provide a saved session for an onboarded disposable Clerk test account.",
   );
+
   test.use({ storageState: process.env.PLAYWRIGHT_AUTH_STATE });
 
   test("completed users are redirected from onboarding to their dashboard", async ({
@@ -20,6 +21,7 @@ test.describe("authenticated profile flow", () => {
     await page.goto("/settings/profile");
     const bio = page.getByLabel("Bio", { exact: true });
     const original = await bio.inputValue();
+
     try {
       await bio.fill("Playwright profile regression check");
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -27,10 +29,12 @@ test.describe("authenticated profile flow", () => {
       await expect(
         page.getByText("Playwright profile regression check", { exact: true }),
       ).toBeVisible();
+
       await page.getByRole("link", { name: "Edit profile" }).click();
       await expect(
         page.getByRole("button", { name: "Save changes" }),
       ).toBeEnabled();
+
       await bio.fill(original);
       await page.getByRole("button", { name: "Save changes" }).click();
       await expect(page).toHaveURL(/\/users\//);

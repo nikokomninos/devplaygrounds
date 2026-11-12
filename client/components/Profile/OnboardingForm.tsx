@@ -19,7 +19,9 @@ export default function OnboardingForm() {
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+
     if (submitting.current) return;
+
     const values = new FormData(event.currentTarget);
     submitting.current = true;
     setPending(true);
@@ -28,8 +30,10 @@ export default function OnboardingForm() {
     const result = await saveProfile("/api/auth/onboarding", "POST", {
       username: String(values.get("username") ?? ""),
     });
+
     setErrors(result.errors);
     setSignedOut(Boolean(result.signedOut));
+
     if (result.profile) {
       router.replace("/dashboard");
       router.refresh();

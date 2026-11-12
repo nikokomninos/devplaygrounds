@@ -7,6 +7,7 @@ test("metadata limits count Unicode characters, not UTF-16 code units", () => {
     description: "😀".repeat(500),
     tags: [],
   };
+
   expect(metadataErrors(metadata)).toEqual({});
   expect(
     metadataErrors({

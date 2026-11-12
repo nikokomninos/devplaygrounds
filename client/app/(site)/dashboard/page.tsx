@@ -27,12 +27,14 @@ async function Dashboard({ searchParams }: DashboardPageProps) {
         ? params.status
         : undefined,
   };
+
   const empty = {
     items: [],
     page: query.page ?? 0,
     size: query.size ?? 10,
     totalElements: 0,
   };
+
   return (
     <Suspense
       fallback={
@@ -43,8 +45,10 @@ async function Dashboard({ searchParams }: DashboardPageProps) {
     </Suspense>
   );
 }
+
 async function DashboardResults({ query }: { query: PlaygroundQuery }) {
   const result = await listPlaygrounds(query);
+
   if (!result.ok)
     return (
       <PlaygroundDashboard
@@ -58,12 +62,15 @@ async function DashboardResults({ query }: { query: PlaygroundQuery }) {
         error={result.problem.detail}
       />
     );
+
   const lastPage = Math.max(
     0,
     Math.ceil(result.data.totalElements / result.data.size) - 1,
   );
+
   if (result.data.page > lastPage)
     redirect(`/dashboard?${playgroundQuery({ ...query, page: lastPage })}`);
+
   return <PlaygroundDashboard data={result.data} status={query.status} />;
 }
 

@@ -5,11 +5,13 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 interface DialogProps {
   title: string;
   children: ReactNode;
   onDismiss: () => void;
 }
+
 export default function Dialog({ title, children, onDismiss }: DialogProps) {
   const previous = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -18,6 +20,7 @@ export default function Dialog({ title, children, onDismiss }: DialogProps) {
         ? document.activeElement
         : null;
   }, []);
+
   return (
     <Root
       open
@@ -32,6 +35,7 @@ export default function Dialog({ title, children, onDismiss }: DialogProps) {
           const target = (
             event.currentTarget as HTMLElement
           ).querySelector<HTMLElement>("[data-initial-focus]");
+
           if (target) {
             event.preventDefault();
             target.focus();
@@ -39,6 +43,7 @@ export default function Dialog({ title, children, onDismiss }: DialogProps) {
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
+
           if (previous.current?.isConnected) previous.current.focus();
         }}
       >

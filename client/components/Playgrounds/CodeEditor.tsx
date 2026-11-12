@@ -32,6 +32,7 @@ function applyAppTheme(theme: string | undefined) {
         (_match, hex: string) =>
           "#" + [...hex].map((digit) => digit + digit).join(""),
       );
+
   monaco.editor.defineTheme("playground", {
     base: theme === "dark" ? "vs-dark" : "vs",
     inherit: true,
@@ -43,6 +44,7 @@ function applyAppTheme(theme: string | undefined) {
       "editorLineNumber.foreground": color("--muted-foreground"),
     },
   });
+
   monaco.editor.setTheme("playground");
 }
 
@@ -60,6 +62,7 @@ export default function CodeEditor({
   const { resolvedTheme } = useTheme();
   const [instance, setInstance] =
     useState<monaco.editor.IStandaloneCodeEditor | null>(null);
+
   const status = useRef<HTMLDivElement>(null);
   const [activeTheme, setActiveTheme] = useState("playground");
   const [themeError, setThemeError] = useState("");
@@ -73,15 +76,19 @@ export default function CodeEditor({
 
   useEffect(() => {
     if (!instance || !instance.getModel() || !preferences.vim) return;
+
     let cancelled = false;
     let dispose: (() => void) | undefined;
     void import("monaco-vim")
       .then(({ initVimMode }) => {
         if (cancelled) return;
+
         // Capture before Monaco/Vim so these shortcuts cannot be consumed twice.
         const node = instance.getDomNode();
+
         function shortcut(event: KeyboardEvent) {
           const key = event.key.toLowerCase();
+
           if (event.ctrlKey && key === "m") {
             event.preventDefault();
             event.stopPropagation();
@@ -96,17 +103,21 @@ export default function CodeEditor({
             save.current();
           }
         }
+
         const vim = initVimMode(instance, status.current, undefined, (node) => {
           if (node instanceof Element || node instanceof DocumentFragment) {
             const inputs =
               node instanceof HTMLInputElement
                 ? [node]
                 : node.querySelectorAll("input");
+
             for (const input of inputs)
               input.setAttribute("aria-label", "Vim command or search");
           }
+
           return node;
         });
+
         node?.addEventListener("keydown", shortcut, true);
         // The adapter's built-in :write command calls the instance save fallback.
         Object.assign(vim, { save: () => save.current() });
@@ -122,11 +133,13 @@ export default function CodeEditor({
             "Vim mode could not load. Toggle it off and on to retry.",
           );
       });
+
     return () => {
       cancelled = true;
       dispose?.();
     };
   }, [instance, preferences.vim]);
+
   useEffect(() => {
     instance?.getModel()?.updateOptions({
       tabSize: preferences.tabSize,
@@ -134,18 +147,23 @@ export default function CodeEditor({
       insertSpaces: true,
     });
   }, [instance, preferences.tabSize]);
+
   useEffect(() => {
     if (preferences.theme === "follow-app") return;
+
     let cancelled = false;
     const builtins = ["vs", "vs-dark", "hc-light", "hc-black"];
+
     if (builtins.includes(preferences.theme)) {
       const frame = requestAnimationFrame(() => {
         monaco.editor.setTheme(preferences.theme);
         setActiveTheme(preferences.theme);
         setThemeError("");
       });
+
       return () => cancelAnimationFrame(frame);
     }
+
     void import("@/lib/load-editor-theme")
       .then((module) => module.loadEditorTheme(preferences.theme, monaco))
       .then((theme) => {
@@ -161,20 +179,25 @@ export default function CodeEditor({
             "Theme could not load. Your current theme is retained.",
           );
       });
+
     return () => {
       cancelled = true;
     };
   }, [preferences.theme, themeRetry]);
+
   useEffect(() => {
     if (preferences.theme !== "follow-app") return;
+
     // next-themes applies the HTML attribute in an effect; read its colors afterward.
     const frame = requestAnimationFrame(() => {
       applyAppTheme(resolvedTheme);
       setActiveTheme("playground");
       setThemeError("");
     });
+
     return () => cancelAnimationFrame(frame);
   }, [resolvedTheme, preferences.theme]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1">
@@ -196,6 +219,7 @@ export default function CodeEditor({
               keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
               run: () => save.current(),
             });
+
             setInstance(editor);
           }}
           loading={<Spinner label="Loading code editor" />}

@@ -18,6 +18,7 @@ export default function DashboardLink({
   const { signedIn } = useNavigationAuth(initialSignedIn);
   const reduceMotion = useReducedMotion();
   const Entry = mobile ? MobileNavEntry : TopNavEntry;
+
   return (
     <div
       className={

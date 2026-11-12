@@ -30,17 +30,21 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
             unknown = data.keys() - self.fields.keys()
+
             if unknown:
                 raise serializers.ValidationError({
                     key: "This field cannot be set." for key in sorted(unknown)
                 })
+
         return super().to_internal_value(data)
 
     def update(self, instance, validated_data):
         for name, value in validated_data.items():
             setattr(instance, name, value)
+
         if validated_data:
             instance.save(update_fields=[*validated_data, "updated_at"])
+
         return instance
 
 
@@ -53,12 +57,15 @@ class OnboardingSerializer(ProfileUpdateSerializer):
 
     def validate_username(self, value):
         value = value.lower()
+
         if not re.fullmatch(r"[a-z0-9_]{3,30}", value):
             raise serializers.ValidationError(
                 "Use 3–30 lowercase letters, digits, or underscores."
             )
+
         if User.objects.filter(username=value).exists():
             raise serializers.ValidationError("This username is unavailable.")
+
         return value
 
 

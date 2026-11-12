@@ -26,19 +26,24 @@ from api.playground_serializers import (
 def save_content(playground, content):
     """Saves editable fields and attaches the shared, normalized tags."""
     tags = content.pop("tags", [])
+
     for field, value in content.items():
         setattr(playground, field, value)
+
     playground.save()
     playground.tags.set([Tag.objects.get_or_create(name=name)[0] for name in tags])
 
 
 def get_playground(user, playground_id):
     """Locks an author-owned playground within the caller's transaction."""
+
     try:
         identifier = UUID(playground_id)
     except ValueError:
         raise NotFound() from None
+
     queryset = Playground.objects.select_for_update().prefetch_related("tags")
+
     return get_object_or_404(queryset, pk=identifier, author=user)
 
 
@@ -76,15 +81,19 @@ class ProblemAPIView(APIView):
                 else HTTPStatus(response.status_code).name.lower()
             ),
         }
+
         if isinstance(exc, ValidationError):
             response.data["errors"] = details
+
         response.content_type = "application/problem+json"
+
         return response
 
 
 class PlaygroundAPIView(ProblemAPIView):
     def check_permissions(self, request):
         super().check_permissions(request)
+
         if not request.user.username:
             raise PermissionDenied(
                 "Complete onboarding before managing playgrounds.",
@@ -99,7 +108,7 @@ class LanguageView(ProblemAPIView):
     def get(self, request):
         return Response([{
             "key": "cpp", "label": "C++23", "filename": "main.cpp",
-            "execution_available": False,
+            "execution_available": True,
         }])
 
 
@@ -109,26 +118,33 @@ class PlaygroundCreateView(PlaygroundAPIView):
         serializer.is_valid(raise_exception=True)
         content = dict(serializer.validated_data)
         request_id = content.pop("request_id")
+
         with transaction.atomic():
             # Lock the author so creation retries and the account limit cannot race.
             author = User.objects.select_for_update().get(pk=request.user.pk)
             creation = PlaygroundCreationRequest.objects.filter(
                 author=author, request_id=request_id
             ).first()
+
             if creation:
                 playground = Playground.objects.select_for_update().filter(
                     pk=creation.playground_id, author=author
                 ).first()
+
                 if playground is None:
                     raise PlaygroundDeleted()
+
                 return Response(PlaygroundSerializer(playground).data)
+
             if author.playgrounds.count() >= 100:
                 raise PlaygroundLimit()
+
             playground = Playground(author=author)
             save_content(playground, content)
             PlaygroundCreationRequest.objects.create(
                 author=author, request_id=request_id, playground=playground
             )
+
             return Response(PlaygroundSerializer(playground).data, status=201)
 
 
@@ -138,9 +154,12 @@ class PlaygroundListView(PlaygroundAPIView):
         serializer.is_valid(raise_exception=True)
         params = serializer.validated_data
         queryset = Playground.objects.filter(author=request.user).prefetch_related("tags")
+
         if "status" in params:
             queryset = queryset.filter(status=params["status"])
+
         start = params["page"] * params["size"]
+
         return Response({
             "items": PlaygroundSummarySerializer(queryset[start:start + params["size"]], many=True).data,
             "page": params["page"],
@@ -153,6 +172,7 @@ class PlaygroundDetailView(PlaygroundAPIView):
     def get(self, request, playground_id):
         with transaction.atomic():
             playground = get_playground(request.user, playground_id)
+
             return Response(PlaygroundSerializer(playground).data)
 
 
@@ -163,11 +183,14 @@ class PlaygroundMutationView(PlaygroundAPIView):
             serializer = PlaygroundUpdateSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             content = dict(serializer.validated_data)
+
             # The locked version prevents overwriting changes saved in another tab.
             if content.pop("version") != playground.version:
                 raise VersionConflict()
+
             playground.version += 1
             save_content(playground, content)
+
             return Response(PlaygroundSerializer(playground).data)
 
     def delete(self, request, playground_id):
@@ -175,7 +198,10 @@ class PlaygroundMutationView(PlaygroundAPIView):
             playground = get_playground(request.user, playground_id)
             serializer = PlaygroundDeleteSerializer(data=request.query_params)
             serializer.is_valid(raise_exception=True)
+
             if serializer.validated_data["version"] != playground.version:
                 raise VersionConflict()
+
             playground.delete()
+
         return Response(status=204)

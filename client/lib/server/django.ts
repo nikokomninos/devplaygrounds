@@ -9,6 +9,8 @@ export async function forwardToDjango(
     | "/api/auth/onboarding"
     | "/api/playgrounds"
     | "/api/languages"
+    | "/api/executions"
+    | `/api/executions/${string}`
     | `/api/playgrounds/${string}`
     | "/api/me/playgrounds"
     | `/api/me/playgrounds?${string}`
@@ -17,12 +19,14 @@ export async function forwardToDjango(
   request?: Request,
 ) {
   const headers = { "Cache-Control": "no-store" };
+
   function failure(
     status: 401 | 403 | 415 | 502,
     detail: string,
     code: string,
   ) {
     const legacy = path === "/api/me" || path === "/api/auth/onboarding";
+
     return Response.json(
       legacy
         ? { detail }
@@ -50,11 +54,13 @@ export async function forwardToDjango(
       },
     );
   }
+
   if (request && method !== "GET") {
     const origin = request.headers.get("Origin");
     const publicUrl = new URL(request.url);
     // Next's request URL can use its bind address inside Docker.
     publicUrl.host = request.headers.get("Host") ?? publicUrl.host;
+
     if (origin && origin !== publicUrl.origin) {
       return failure(
         403,
@@ -63,6 +69,7 @@ export async function forwardToDjango(
       );
     }
   }
+
   // Cookie-authenticated mutations must not accept simple form posts.
   if (
     request &&
@@ -77,13 +84,17 @@ export async function forwardToDjango(
       "unsupported_media_type",
     );
   }
+
   try {
     let token: string | null = null;
+
     if (path !== "/api/languages") {
       const { getToken, userId } = await auth();
       const expectedAccount = request?.headers.get("X-Playground-Account");
       token = await getToken();
+
       if (!token) return failure(401, "Sign in required.", "not_authenticated");
+
       if (expectedAccount && userId !== expectedAccount) {
         return failure(
           403,
@@ -98,6 +109,13 @@ export async function forwardToDjango(
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "Content-Type": "application/json",
+        ...(request?.headers.get("X-Execution-Session")
+          ? {
+              "X-Execution-Session": request.headers.get(
+                "X-Execution-Session",
+              )!,
+            }
+          : {}),
       },
       body:
         request && method !== "GET" && method !== "DELETE"
@@ -106,7 +124,9 @@ export async function forwardToDjango(
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
+
     const challenge = response.headers.get("WWW-Authenticate");
+
     return new Response(response.body, {
       status: response.status,
       headers: {

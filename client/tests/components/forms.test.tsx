@@ -13,6 +13,7 @@ test("profile editing preserves input on failure, redirects on success, and allo
   const fetch = vi
     .fn()
     .mockResolvedValue(Response.json({ bio: ["Too long."] }, { status: 400 }));
+
   vi.stubGlobal("fetch", fetch);
   render(<ProfileForm profile={profile} />);
   expect(screen.getByLabelText("Username")).toHaveAttribute("readonly");
@@ -20,6 +21,7 @@ test("profile editing preserves input on failure, redirects on success, and allo
     "maxlength",
     "80",
   );
+
   expect(screen.getByLabelText("Bio")).toHaveAttribute("maxlength", "500");
   await user.clear(screen.getByLabelText("Bio"));
   await user.type(screen.getByLabelText("Bio"), "Updated bio");
@@ -28,12 +30,14 @@ test("profile editing preserves input on failure, redirects on success, and allo
   expect(screen.getByLabelText("Bio")).toHaveValue("Updated bio");
   expect(router.replace).not.toHaveBeenCalled();
   fetch.mockImplementation(async () => Response.json(profile));
+
   for (let attempt = 1; attempt <= 2; attempt++) {
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledTimes(attempt));
     expect(router.replace).toHaveBeenLastCalledWith("/users/alice");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   }
+
   expect(router.refresh).toHaveBeenCalledTimes(2);
   expect(fetch).toHaveBeenLastCalledWith(
     "/api/me",
@@ -54,6 +58,7 @@ test("pending saves disable the form until the response arrives", async () => {
         }),
     ),
   );
+
   render(<ProfileForm profile={profile} />);
   await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(screen.getByLabelText("Bio")).toBeDisabled();
@@ -63,6 +68,7 @@ test("pending saves disable the form until the response arrives", async () => {
     "href",
     "/sign-in?redirect_url=%2Fsettings%2Fprofile",
   );
+
   expect(screen.getByLabelText("Bio")).toBeEnabled();
 });
 
@@ -73,6 +79,7 @@ test("onboarding retries validation failures and navigates only after claiming a
     .mockResolvedValue(
       Response.json({ username: ["Unavailable."] }, { status: 400 }),
     );
+
   vi.stubGlobal("fetch", fetch);
   render(<OnboardingForm />);
   await user.type(screen.getByLabelText("Username"), "alice");
@@ -84,6 +91,7 @@ test("onboarding retries validation failures and navigates only after claiming a
   await waitFor(() =>
     expect(router.replace).toHaveBeenCalledWith("/dashboard"),
   );
+
   expect(fetch).toHaveBeenLastCalledWith(
     "/api/auth/onboarding",
     expect.objectContaining({ method: "POST", body: '{"username":"alice"}' }),

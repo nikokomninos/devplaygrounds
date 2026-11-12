@@ -11,9 +11,12 @@ export async function readPlaygroundResponse<T>(
 ): Promise<ApiResult<T>> {
   if (response.status === 204)
     return { ok: true, status: 204, data: undefined as T };
+
   const data: unknown = await response.json().catch(() => null);
+
   if (response.ok && data !== null)
     return { ok: true, status: response.status, data: data as T };
+
   const problem: ApiProblem = {
     type: "about:blank",
     title: "Request failed",
@@ -21,15 +24,19 @@ export async function readPlaygroundResponse<T>(
     code: "api_unavailable",
     detail: "Unable to complete the request. Try again.",
   };
+
   if (data && typeof data === "object") {
     const fields = data as Record<string, unknown>;
+
     for (const key of ["type", "title", "code", "detail"] as const) {
       if (typeof fields[key] === "string") problem[key] = fields[key];
     }
+
     if ("errors" in data && data.errors && typeof data.errors === "object") {
       problem.errors = data.errors as ApiProblem["errors"];
     }
   }
+
   return { ok: false, problem };
 }
 
@@ -73,6 +80,7 @@ export function createPlayground(
 ) {
   return request<Playground>("/api/playgrounds", "POST", values, accountId);
 }
+
 export function updatePlayground(
   id: string,
   values: PlaygroundContent & { version: number },
@@ -85,12 +93,14 @@ export function updatePlayground(
     accountId,
   );
 }
+
 export function deletePlayground(id: string, version: number) {
   return request<void>(
     `/api/playgrounds/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`,
     "DELETE",
   );
 }
+
 export function getPlayground(id: string) {
   return request<Playground>(`/api/me/playgrounds/${encodeURIComponent(id)}`);
 }

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import Spinner from "@/components/Common/Spinner";
 import { useNavigationGuard } from "@/components/Common/NavigationGuard";
 import { fieldError } from "@/lib/playgrounds";
@@ -16,6 +17,7 @@ import MetadataText from "./MetadataText";
 import MarkdownPreview from "./MarkdownPreview";
 import MetadataDialog from "./MetadataDialog";
 import EditorSettings from "./EditorSettings";
+import ExecutionTerminal from "./ExecutionTerminal";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 const CodeEditor = dynamic(() => import("./CodeEditor"), {
@@ -31,6 +33,7 @@ interface PlaygroundEditorProps {
 // A restored route starts its own editing session rather than reusing saved local state.
 export default function PlaygroundEditor(props: PlaygroundEditorProps) {
   const { bfcacheId } = useRouter();
+
   return <EditorSession key={bfcacheId} {...props} />;
 }
 
@@ -39,14 +42,16 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
   const [metadataDirty, setMetadataDirty] = useState(false);
   const editor = usePlaygroundEditor(initial, accountId, metadataOpen);
   const [preview, setPreview] = useState(false);
-  const [stdinOpen, setStdinOpen] = useState(false);
+  const [argumentsOpen, setArgumentsOpen] = useState(false);
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const { setDirty, allowNavigation } = useNavigationGuard();
   useEffect(() => {
     setDirty(editor.dirty || metadataDirty);
+
     return () => setDirty(false);
   }, [editor.dirty, metadataDirty, setDirty]);
+
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
@@ -54,7 +59,9 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
         void editor.save();
       }
     }
+
     window.addEventListener("keydown", shortcut);
+
     return () => window.removeEventListener("keydown", shortcut);
   }, [editor]);
 
@@ -67,14 +74,17 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
       router.refresh();
     }
   }
+
   const fieldMessage = (field: string) => {
     const message = fieldError(editor.problem?.errors, field);
+
     return message ? (
       <p id={`${field}-error`} className="mt-1 text-sm">
         {message}
       </p>
     ) : null;
   };
+
   const signIn =
     editor.problem?.status === 401 ||
     editor.problem?.code === "account_changed" ||
@@ -250,8 +260,8 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           </section>
         </Tabs>
         <section
-          aria-label="Source code and input"
-          className="flex h-[32rem] min-h-0 min-w-0 flex-col md:h-auto"
+          aria-label="Source code and arguments"
+          className="flex h-[32rem] min-h-0 min-w-0 flex-col overflow-y-auto md:h-auto"
         >
           <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 text-xs pointer-coarse:min-h-11">
             <span>main.cpp · C++23</span>
@@ -265,54 +275,114 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
               <EditorSettings />
             </div>
           </div>
-          <CodeEditor
-            value={editor.values.source}
-            onChange={(value) => editor.setField("source", value)}
-            onSave={editor.save}
-          />
+          <div className="flex min-h-40 flex-1 flex-col">
+            <CodeEditor
+              value={editor.values.source}
+              onChange={(value) => editor.setField("source", value)}
+              onSave={editor.save}
+            />
+          </div>
           {fieldMessage("source")}
           <div className="border-t border-border">
             <button
               type="button"
-              aria-expanded={stdinOpen}
-              aria-controls="standard-input"
-              onClick={() => setStdinOpen(!stdinOpen)}
+              aria-expanded={argumentsOpen}
+              aria-controls="command-line-arguments"
+              onClick={() => setArgumentsOpen(!argumentsOpen)}
               className="flex min-h-8 w-full cursor-pointer items-center justify-between px-4 text-sm transition-opacity duration-150 hover:opacity-85 focus-visible:underline motion-reduce:transition-none pointer-coarse:min-h-11"
             >
-              <span>Standard input</span>
-              <span aria-hidden="true">{stdinOpen ? "−" : "+"}</span>
+              <span>Arguments</span>
+              <span aria-hidden="true">{argumentsOpen ? "−" : "+"}</span>
             </button>
-            {!stdinOpen && fieldMessage("stdin")}
+            {!argumentsOpen && fieldMessage("arguments")}
             <AnimatePresence initial={false}>
-              {stdinOpen && (
+              {argumentsOpen && (
                 <motion.div
-                  id="standard-input"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.1 }}
-                  className="px-3 pb-3"
+                  id="command-line-arguments"
+                  initial={{ height: 0 }}
+                  animate={{ height: "auto" }}
+                  exit={{ height: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.15 }}
+                  className="overflow-hidden"
                 >
-                  <Textarea
-                    aria-label="Standard input"
-                    rows={3}
-                    className="max-h-40 w-full resize-none! font-mono text-sm"
-                    value={editor.values.stdin}
-                    onChange={(event) =>
-                      editor.setField("stdin", event.target.value)
-                    }
-                  />
-                  <p className="mt-1 text-xs">
-                    {new TextEncoder()
-                      .encode(editor.values.stdin)
-                      .length.toLocaleString()}{" "}
-                    / 16,384 bytes
-                  </p>
-                  {fieldMessage("stdin")}
+                  <div className="px-3 pb-3">
+                    <ul
+                      aria-label="Arguments"
+                      className="mb-2 flex max-h-40 flex-wrap gap-2 overflow-y-auto"
+                    >
+                      {editor.argumentValues.map((value, index) => (
+                        <li
+                          key={index}
+                          className="flex min-w-0 items-center gap-1 rounded-full bg-secondary px-2 text-xs text-secondary-foreground"
+                        >
+                          <span className="flex min-w-0 items-baseline gap-1.5">
+                            <span
+                              aria-hidden="true"
+                              className="shrink-0 text-[10px] text-muted-foreground tabular-nums"
+                            >
+                              {index + 1}
+                            </span>
+                            <span className="break-all whitespace-pre-wrap">
+                              {value || "(empty)"}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Remove argument ${index + 1}: ${value || "(empty)"}`}
+                            className="inline-flex h-6 w-4 shrink-0 cursor-pointer items-center justify-center p-0 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                            onClick={() => editor.removeArgument(index)}
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        aria-label="Add argument"
+                        aria-describedby="arguments-limit"
+                        aria-invalid={Boolean(
+                          editor.problem?.errors?.arguments,
+                        )}
+                        className="min-w-0 flex-1 font-mono"
+                        value={editor.argumentEntry}
+                        onChange={(event) =>
+                          editor.setArgumentEntry(event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === "Enter" &&
+                            !event.nativeEvent.isComposing
+                          ) {
+                            event.preventDefault();
+                            editor.addArgument();
+                          }
+                        }}
+                      />
+                      <Button
+                        aria-label="Add argument"
+                        onClick={editor.addArgument}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                    <p id="arguments-limit" className="mt-1 text-xs">
+                      {editor.argumentBytes.toLocaleString()} / 4,096 bytes · up
+                      to 64 arguments
+                    </p>
+                    {fieldMessage("arguments")}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
+          <ExecutionTerminal
+            accountId={accountId}
+            source={editor.values.source}
+            arguments={editor.argumentText}
+            playgroundId={editor.saved?.id}
+            disabled={editor.accountChanged}
+          />
         </section>
       </div>
     </div>

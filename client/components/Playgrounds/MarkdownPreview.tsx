@@ -19,6 +19,7 @@ export default function MarkdownPreview({ value }: { value: string }) {
                 ? "http://localhost/"
                 : window.location.origin + "/",
             );
+
             return ["http:", "https:"].includes(url.protocol) ? url.href : "";
           } catch {
             return "";

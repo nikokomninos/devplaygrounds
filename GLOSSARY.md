@@ -5,7 +5,7 @@ A playground combines explanatory documentation with an editable program.
 ## Language
 
 **Playground**:
-An author-owned example containing documentation, source code, and optional standard input.
+An author-owned example containing documentation, source code, and optional command-line arguments.
 
 **Draft**:
 A saved playground accessible only to its author until publication.
@@ -31,3 +31,6 @@ A read-only excerpt of a playground's source code used to recognize or inspect t
 
 **Generated documentation**:
 Initial playground documentation derived from its title and description, before the author writes or edits the documentation.
+
+**Execution session**:
+One run of a captured program and its arguments, including compilation, interactive input/output, and termination. Later editor changes do not alter that session.

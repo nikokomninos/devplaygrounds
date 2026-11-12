@@ -11,16 +11,20 @@ vi.mock("@monaco-editor/react", () => ({
   default: vi.fn(() => null),
   loader: { config: vi.fn() },
 }));
+
 vi.mock("monaco-editor", () => ({
   editor: { defineTheme: vi.fn(), setTheme: vi.fn() },
 }));
+
 import * as monaco from "monaco-editor";
 
 test("dark to light to dark accepts optimized shorthand colors without crashing the editor", async () => {
   vi.mocked(monaco.editor.defineTheme).mockImplementation((_name, data) => {
     const colors = new ColorMap();
+
     for (const color of Object.values(data.colors)) colors.getId(color);
   });
+
   function palette(background: string, foreground: string) {
     document.documentElement.style.setProperty("--card", background);
     document.documentElement.style.setProperty("--card-foreground", foreground);
@@ -29,6 +33,7 @@ test("dark to light to dark accepts optimized shorthand colors without crashing 
       background === "#fff" ? "#888" : "#8a8a8a",
     );
   }
+
   try {
     palette("#1c1c1c", "#f2f2f2");
     const view = render(
@@ -38,9 +43,11 @@ test("dark to light to dark accepts optimized shorthand colors without crashing 
         onSave={() => {}}
       />,
     );
+
     await waitFor(() =>
       expect(monaco.editor.defineTheme).toHaveBeenCalledTimes(1),
     );
+
     theme.resolvedTheme = "light";
     palette("#fff", "#242424");
     view.rerender(
@@ -50,9 +57,11 @@ test("dark to light to dark accepts optimized shorthand colors without crashing 
         onSave={() => {}}
       />,
     );
+
     await waitFor(() =>
       expect(monaco.editor.defineTheme).toHaveBeenCalledTimes(2),
     );
+
     theme.resolvedTheme = "dark";
     palette("#1c1c1c", "#f2f2f2");
     view.rerender(
@@ -62,9 +71,11 @@ test("dark to light to dark accepts optimized shorthand colors without crashing 
         onSave={() => {}}
       />,
     );
+
     await waitFor(() =>
       expect(monaco.editor.defineTheme).toHaveBeenCalledTimes(3),
     );
+
     expect(screen.queryByText(/Tab moves focus:/)).not.toBeInTheDocument();
     expect(monaco.editor.defineTheme).toHaveBeenNthCalledWith(
       2,
@@ -77,6 +88,7 @@ test("dark to light to dark accepts optimized shorthand colors without crashing 
         }),
       }),
     );
+
     expect(monaco.editor.defineTheme).toHaveBeenLastCalledWith(
       "playground",
       expect.objectContaining({ base: "vs-dark" }),
@@ -92,9 +104,11 @@ test("the app theme is installed before Monaco creates its first visible editor"
     "requestAnimationFrame",
     vi.fn(() => 0),
   );
+
   document.documentElement.style.setProperty("--card", "#1c1c1c");
   document.documentElement.style.setProperty("--card-foreground", "#f2f2f2");
   document.documentElement.style.setProperty("--muted-foreground", "#8a8a8a");
+
   try {
     render(
       <CodeEditor
@@ -103,6 +117,7 @@ test("the app theme is installed before Monaco creates its first visible editor"
         onSave={() => {}}
       />,
     );
+
     const beforeMount = vi.mocked(Editor).mock.calls.at(-1)?.[0].beforeMount;
     expect(beforeMount).toBeTypeOf("function");
     beforeMount?.(monaco);
@@ -113,6 +128,7 @@ test("the app theme is installed before Monaco creates its first visible editor"
         colors: expect.objectContaining({ "editor.background": "#1c1c1c" }),
       }),
     );
+
     expect(monaco.editor.setTheme).toHaveBeenCalledWith("playground");
   } finally {
     for (const token of ["--card", "--card-foreground", "--muted-foreground"])

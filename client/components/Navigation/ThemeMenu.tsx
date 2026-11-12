@@ -9,8 +9,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+
 export default function ThemeMenu() {
   const { setTheme } = useTheme();
+
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>

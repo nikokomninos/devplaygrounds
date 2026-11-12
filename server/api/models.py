@@ -40,7 +40,7 @@ class Playground(models.Model):
     )
     markdown = models.TextField(max_length=50_000, blank=True, default="")
     source = models.TextField(blank=True, default="")
-    stdin = models.TextField(blank=True, default="")
+    arguments = models.TextField(blank=True, default="")
     tags = models.ManyToManyField(Tag, blank=True, related_name="playgrounds")
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.DRAFT, editable=False
@@ -84,3 +84,53 @@ class PlaygroundCreationRequest(models.Model):
                 fields=["author", "request_id"], name="playground_creation_request_unique"
             ),
         ]
+
+
+class ExecutionQueue(models.Model):
+    """Serializes admission and claims so global capacity checks cannot race."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+
+
+class ExecutionJob(models.Model):
+    """Owns an immutable snapshot and the bounded, requester-private session state."""
+
+    class State(models.TextChoices):
+        QUEUED = "QUEUED"
+        RUNNING = "RUNNING"
+        COMPLETED = "COMPLETED"
+        FAILED = "FAILED"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    requester = models.ForeignKey(User, on_delete=models.CASCADE, related_name="executions")
+    editor_session = models.UUIDField()
+    playground = models.ForeignKey(Playground, null=True, blank=True, on_delete=models.SET_NULL)
+    source = models.TextField()
+    arguments = models.JSONField(default=list)
+    rows = models.PositiveSmallIntegerField(default=24)
+    cols = models.PositiveSmallIntegerField(default=80)
+    peer_ip = models.GenericIPAddressField()
+    state = models.CharField(max_length=12, choices=State.choices, default=State.QUEUED)
+    outcome = models.CharField(max_length=32, blank=True, default="")
+    phase = models.CharField(max_length=12, blank=True, default="")
+    events = models.JSONField(default=list)
+    output_bytes = models.PositiveIntegerField(default=0)
+    commands = models.JSONField(default=list)
+    command_sequence = models.PositiveIntegerField(default=0)
+    input_bytes = models.PositiveIntegerField(default=0)
+    cancel_requested = models.BooleanField(default=False)
+    lease = models.UUIDField(null=True, editable=False)
+    lease_expires_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    started_at = models.DateTimeField(null=True)
+    runtime_started_at = models.DateTimeField(null=True)
+    finished_at = models.DateTimeField(null=True)
+    last_seen_at = models.DateTimeField(default=timezone.now)
+    toolchain = models.CharField(max_length=64, default="gcc-14.2.0-c++23-linux-arm64")
+
+    class Meta:
+        indexes = [models.Index(fields=["state", "created_at"], name="execution_queue_order")]
+        constraints = [models.UniqueConstraint(
+            fields=["requester"], condition=models.Q(state__in=["QUEUED", "RUNNING"]),
+            name="execution_one_outstanding",
+        )]

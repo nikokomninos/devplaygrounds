@@ -59,6 +59,7 @@ function DialogContent({
   ...props
 }: DialogContentProps) {
   const reduce = useReducedMotion();
+
   return (
     <DialogPortal>
       <DialogOverlay />

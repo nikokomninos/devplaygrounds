@@ -25,7 +25,9 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+
     if (submitting.current) return;
+
     submitting.current = true;
     setPending(true);
     setErrors({});
@@ -34,10 +36,12 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
       display_name: displayName,
       bio,
     });
+
     setErrors(result.errors);
     setSignedOut(Boolean(result.signedOut));
     submitting.current = false;
     setPending(false);
+
     if (result.profile) {
       router.replace(`/users/${result.profile.username}`);
       router.refresh();

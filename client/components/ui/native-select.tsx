@@ -2,9 +2,11 @@ import type { ComponentProps } from "react";
 import { Icon } from "@iconify/react/offline";
 import chevronDownIcon from "@iconify-icons/tabler/chevron-down";
 import { cn } from "@/lib/utils";
+
 interface NativeSelectProps extends ComponentProps<"select"> {
   className?: string;
 }
+
 export function NativeSelect({ className, ...props }: NativeSelectProps) {
   return (
     <div className="relative w-fit has-[select:disabled]:opacity-50">

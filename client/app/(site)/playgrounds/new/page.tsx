@@ -8,7 +8,9 @@ import { requireOnboardedProfile } from "@/lib/server/profiles";
 async function NewPlayground() {
   await requireOnboardedProfile("/playgrounds/new");
   const { userId } = await auth();
+
   if (!userId) redirect("/sign-in");
+
   return <PlaygroundEditor initial={null} accountId={userId} />;
 }
 

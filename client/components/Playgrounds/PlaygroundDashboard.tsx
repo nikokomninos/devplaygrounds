@@ -26,6 +26,7 @@ export default function PlaygroundDashboard({
   const pages = Math.max(1, Math.ceil(data.totalElements / data.size));
   const href = (page = 0, size = data.size) =>
     `/dashboard?${playgroundQuery({ page, size, status })}`;
+
   return (
     <>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">

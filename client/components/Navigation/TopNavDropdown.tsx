@@ -8,10 +8,12 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
 } from "@/components/ui/dropdown-menu";
+
 interface TopNavDropdownProps {
   label: string;
   children: ReactNode;
 }
+
 export default function TopNavDropdown({
   label,
   children,
@@ -19,13 +21,16 @@ export default function TopNavDropdown({
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+
   function enter() {
     clearTimeout(timer.current);
     setOpen(true);
   }
+
   function leave() {
     timer.current = setTimeout(() => setOpen(false), 120);
   }
+
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>

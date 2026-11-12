@@ -1,0 +1,99 @@
+{
+  "valid": [
+    {
+      "text": "",
+      "argv": []
+    },
+    {
+      "text": "  \t\r\n",
+      "argv": []
+    },
+    {
+      "text": "--name \"Ada Lovelace\"",
+      "argv": [
+        "--name",
+        "Ada Lovelace"
+      ]
+    },
+    {
+      "text": "'' \"\"",
+      "argv": [
+        "",
+        ""
+      ]
+    },
+    {
+      "text": "ab' cd'\"ef\"",
+      "argv": [
+        "ab cdef"
+      ]
+    },
+    {
+      "text": "one\\ two \"a\\\"b\"",
+      "argv": [
+        "one two",
+        "a\"b"
+      ]
+    },
+    {
+      "text": "'a\\b'",
+      "argv": [
+        "a\\b"
+      ]
+    },
+    {
+      "text": "\"a\\qb\"",
+      "argv": [
+        "aqb"
+      ]
+    },
+    {
+      "text": "$HOME *.cpp ; | > $(id) `id`",
+      "argv": [
+        "$HOME",
+        "*.cpp",
+        ";",
+        "|",
+        ">",
+        "$(id)",
+        "`id`"
+      ]
+    },
+    {
+      "text": "hello world",
+      "argv": [
+        "hello world"
+      ]
+    },
+    {
+      "text": "\"line\nfeed\"",
+      "argv": [
+        "line\nfeed"
+      ]
+    },
+    {
+      "text": "é",
+      "argv": [
+        "é"
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "text": "\"unfinished",
+      "error": "Close the unfinished quote."
+    },
+    {
+      "text": "'unfinished",
+      "error": "Close the unfinished quote."
+    },
+    {
+      "text": "trailing\\",
+      "error": "Add a character after the trailing backslash."
+    },
+    {
+      "text": "bad\u0000arg",
+      "error": "Arguments cannot contain null characters."
+    }
+  ]
+}

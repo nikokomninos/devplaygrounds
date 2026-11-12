@@ -13,14 +13,17 @@ test("metadata applies locally with normalized tags and rejects invalid addition
       onDirtyChange={() => {}}
     />,
   );
+
   await userEvent.type(screen.getByLabelText("Title"), " Example ");
   await userEvent.type(
     screen.getByLabelText("Add tag"),
     "Binary Search{Enter}",
   );
+
   expect(
     screen.getByRole("button", { name: "Remove tag binary_search" }),
   ).toBeVisible();
+
   await userEvent.type(screen.getByLabelText("Add tag"), "bad!");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("2–30");
@@ -44,6 +47,7 @@ test("dirty dismissal asks, Cancel discards explicitly, and empty Backspace reta
       onDirtyChange={dirty}
     />,
   );
+
   await userEvent.type(screen.getByLabelText("Title"), " changed");
   await waitFor(() => expect(dirty).toHaveBeenLastCalledWith(true));
   await userEvent.click(screen.getByLabelText("Add tag"));
@@ -53,15 +57,18 @@ test("dirty dismissal asks, Cancel discards explicitly, and empty Backspace reta
   expect(screen.getByRole("alertdialog")).toHaveTextContent(
     "Discard unapplied",
   );
+
   expect(close).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
+
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
+
   expect(close).toHaveBeenCalledOnce();
 });
 
@@ -79,6 +86,7 @@ test("normalized duplicates preserve the tag limit and Apply includes pending va
       onDirtyChange={() => {}}
     />,
   );
+
   await userEvent.type(screen.getByLabelText("Add tag"), " AA {Enter}");
   expect(screen.getAllByRole("button", { name: /Remove tag/ })).toHaveLength(5);
   await userEvent.type(screen.getByLabelText("Add tag"), "ff{Enter}");
@@ -105,30 +113,37 @@ test("formatted metadata previews inline code while keeping other markup literal
       onDirtyChange={() => {}}
     />,
   );
+
   expect(
     screen.queryByText("int", { selector: "code" }),
   ).not.toBeInTheDocument();
+
   await userEvent.type(screen.getByLabelText("Title", { exact: true }), "!");
   await userEvent.click(screen.getByRole("button", { name: "Preview title" }));
   await waitFor(() =>
     expect(screen.getByText("int", { selector: "code" })).toBeVisible(),
   );
+
   expect(screen.getByText("float", { selector: "code" })).toBeVisible();
   expect(
     screen.queryByRole("textbox", { name: "Title" }),
   ).not.toBeInTheDocument();
+
   expect(
     screen.queryByRole("textbox", { name: "Description" }),
   ).not.toBeInTheDocument();
+
   expect(document.querySelector("b")).toBeNull();
   await userEvent.click(
     screen.getByRole("button", { name: "Edit description" }),
   );
+
   await waitFor(() =>
     expect(screen.getByLabelText("Title", { exact: true })).toHaveValue(
       "Learn `int` <b>plain</b>!",
     ),
   );
+
   expect(screen.getByLabelText("Description", { exact: true })).toHaveValue(
     "Use `float`",
   );

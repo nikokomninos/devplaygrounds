@@ -19,19 +19,23 @@ const vague = {
     { scope: "entity.name.type", settings: { foreground: "#9bb4bc" } },
   ],
 };
+
 export async function loadEditorTheme(name: string, monaco: typeof Monaco) {
   if (!(name in editorThemes)) throw Error("Unknown editor theme");
+
   const { normalizeTheme, bundledThemes } = await import("shiki");
   const theme =
     name === "vague"
       ? vague
       : (await bundledThemes[name as keyof typeof bundledThemes]()).default;
+
   const resolved = normalizeTheme(theme);
   const expand = (value: string) =>
     value.replace(
       /^#([0-9a-f]{3,4})$/i,
       (_, digits: string) => "#" + [...digits].map((c) => c + c).join(""),
     );
+
   const converted: Monaco.editor.IStandaloneThemeData = {
     base: resolved.type === "light" ? "vs" : "vs-dark",
     inherit: true,
@@ -47,6 +51,7 @@ export async function loadEditorTheme(name: string, monaco: typeof Monaco) {
         : setting.scope
           ? [setting.scope]
           : [];
+
       return scopes.map((token) => ({
         token,
         foreground: setting.settings.foreground
@@ -56,6 +61,7 @@ export async function loadEditorTheme(name: string, monaco: typeof Monaco) {
       }));
     }),
   };
+
   // Monaco uses Monarch scopes; map the theme's main TextMate groups to those tokens.
   const groups = {
     keyword: "keyword",
@@ -64,10 +70,12 @@ export async function loadEditorTheme(name: string, monaco: typeof Monaco) {
     string: "string",
     number: "constant.numeric",
   };
+
   for (const [token, scope] of Object.entries(groups)) {
     const rule =
       converted.rules.find((rule) => rule.token === scope) ??
       converted.rules.find((rule) => rule.token.startsWith(scope + "."));
+
     if (rule?.foreground)
       converted.rules.push({
         token,
@@ -75,6 +83,8 @@ export async function loadEditorTheme(name: string, monaco: typeof Monaco) {
         fontStyle: rule.fontStyle,
       });
   }
+
   monaco.editor.defineTheme(name, { ...converted, inherit: true });
+
   return name;
 }

@@ -8,7 +8,7 @@ export const playground: Playground & { source_preview: string } = {
   markdown: "# Binary search\n",
   source_preview: "int main() {}\n",
   source: "int main() {}\n",
-  stdin: "",
+  arguments: "",
   tags: ["algorithms"],
   status: "DRAFT",
   version: 1,

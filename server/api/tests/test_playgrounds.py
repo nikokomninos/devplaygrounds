@@ -1,4 +1,6 @@
 from uuid import UUID, uuid4
+import json
+from pathlib import Path
 
 from django.test import TestCase
 from django.utils import timezone
@@ -15,7 +17,7 @@ def draft_payload(**changes):
         "language": "cpp",
         "markdown": "# Search\n\nKeep whitespace.\n",
         "source": "int main() {\n    return 0;\n}\n",
-        "stdin": "  1 2 3\n",
+        "arguments": "  1 2 3\n",
         "tags": ["algorithms"],
         **changes,
     }
@@ -32,7 +34,9 @@ class PlaygroundTests(TestCase):
         response = self.client.post(
             "/api/playgrounds", draft_payload(**changes), format="json"
         )
+
         self.assertEqual(response.status_code, 201, response.content[:300])
+
         return response.json()
 
     def test_author_can_create_and_reopen_a_private_draft(self):
@@ -41,8 +45,10 @@ class PlaygroundTests(TestCase):
         self.assertEqual(response.status_code, 201)
         saved = response.json()
         self.assertEqual(str(UUID(saved["id"])), saved["id"])
-        for field in ("title", "description", "language", "markdown", "source", "stdin", "tags"):
+
+        for field in ("title", "description", "language", "markdown", "source", "arguments", "tags"):
             self.assertEqual(saved[field], payload[field])
+
         self.assertEqual(saved["status"], "DRAFT")
         self.assertEqual(saved["version"], 1)
         self.assertIsNone(saved["published_at"])
@@ -54,6 +60,61 @@ class PlaygroundTests(TestCase):
         self.assertEqual(reopened.json(), saved)
         self.assertIn("no-store", reopened.headers["Cache-Control"])
 
+    def test_arguments_save_exact_text_and_replace_stdin(self):
+        payload = draft_payload()
+        payload["arguments"] = '  --name "Ada Lovelace" \'\' $HOME ;  '
+        response = self.client.post("/api/playgrounds", payload, format="json")
+        self.assertEqual(response.status_code, 201, response.content[:300])
+        saved = response.json()
+        self.assertEqual(saved["arguments"], payload["arguments"])
+        self.assertNotIn("stdin", saved)
+        reopened = self.client.get(f"/api/me/playgrounds/{saved['id']}")
+        self.assertEqual(reopened.json()["arguments"], payload["arguments"])
+
+    def test_invalid_arguments_are_rejected_without_changing_saved_content(self):
+        saved = self.create_draft()
+        payload = draft_payload(version=1)
+        payload.pop("request_id")
+
+        for arguments in ('"unfinished', "trailing\\", "x " * 65, "é" * 2049, "bad\0arg"):
+            with self.subTest(arguments=arguments[:30]):
+                response = self.client.put(
+                    f"/api/playgrounds/{saved['id']}",
+                    {**payload, "arguments": arguments}, format="json",
+                )
+
+                self.assertEqual(response.status_code, 400, response.content[:300])
+                self.assertIn("arguments", response.json()["errors"])
+
+        reopened = self.client.get(f"/api/me/playgrounds/{saved['id']}").json()
+        self.assertEqual(reopened, saved)
+
+    def test_shared_argument_examples_are_validated_through_the_api(self):
+        examples = json.loads(
+            (Path(__file__).resolve().parents[3] / "fixtures/arguments.json").read_text()
+        )
+
+        for example in examples["valid"]:
+            with self.subTest(text=example["text"]):
+                saved = self.create_draft(arguments=example["text"])
+                self.assertEqual(saved["arguments"], example["text"])
+
+        for example in examples["invalid"]:
+            with self.subTest(text=example["text"]):
+                response = self.client.post(
+                    "/api/playgrounds", draft_payload(arguments=example["text"]), format="json"
+                )
+
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("arguments", response.json()["errors"])
+
+        response = self.client.post(
+            "/api/playgrounds", draft_payload(stdin="discarded"), format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("stdin", response.json()["errors"])
+
     def test_management_requires_authentication_onboarding_and_ownership(self):
         saved = self.create_draft()
         path = f"/api/me/playgrounds/{saved['id']}"
@@ -64,6 +125,7 @@ class PlaygroundTests(TestCase):
         self.assertEqual(hidden.json()["status"], 404)
         self.assertIn("no-store", hidden.headers["Cache-Control"])
         self.client.force_authenticate(user=User.objects.create(clerk_user_id="new"))
+
         for method, url, payload in (
             ("get", path, None),
             ("post", "/api/playgrounds", draft_payload()),
@@ -71,7 +133,9 @@ class PlaygroundTests(TestCase):
             response = getattr(self.client, method)(url, payload, format="json")
             self.assertEqual(response.status_code, 403)
             self.assertEqual(response.json()["code"], "onboarding_required")
+
         self.client = APIClient()
+
         for method, url, payload in (
             ("get", path, None),
             ("post", "/api/playgrounds", draft_payload()),
@@ -85,24 +149,28 @@ class PlaygroundTests(TestCase):
     def test_normalization_preserves_program_and_documentation_whitespace(self):
         saved = self.create_draft(
             title="  Search  ", description="  Description\n",
-            markdown="  # Keep\n\n", source="  int main() {}\n", stdin=" \n\t",
+            markdown="  # Keep\n\n", source="  int main() {}\n", arguments=" \n\t",
             tags=[" Binary   Search ", "BINARY\tSEARCH", "_Edges-", "a__b"],
         )
+
         self.assertEqual(saved["title"], "Search")
         self.assertEqual(saved["description"], "Description")
         self.assertEqual(saved["tags"], ["_edges-", "a__b", "binary_search"])
         self.assertEqual(saved["markdown"], "  # Keep\n\n")
         self.assertEqual(saved["source"], "  int main() {}\n")
-        self.assertEqual(saved["stdin"], " \n\t")
+        self.assertEqual(saved["arguments"], " \n\t")
 
     def test_empty_drafts_and_omitted_initial_content_are_allowed(self):
         response = self.client.post(
             "/api/playgrounds", {"request_id": str(uuid4())}, format="json"
         )
+
         self.assertEqual(response.status_code, 201)
         saved = response.json()
-        for field in ("title", "description", "markdown", "source", "stdin"):
+
+        for field in ("title", "description", "markdown", "source", "arguments"):
             self.assertEqual(saved[field], "")
+
         self.assertEqual(saved["tags"], [])
         self.assertEqual(saved["language"], "cpp")
 
@@ -110,7 +178,7 @@ class PlaygroundTests(TestCase):
         invalid = [
             ("title", "x" * 121), ("description", "x" * 501),
             ("markdown", "x" * 50_001),
-            ("source", "é" * 32_769), ("stdin", "é" * 8_193),
+            ("source", "é" * 32_769), ("arguments", "é" * 2_049),
             ("language", "python"), ("language", None),
             ("tags", ["a"]), ("tags", ["x" * 31]),
             ("tags", ["c++"]), ("tags", ["café"]),
@@ -123,11 +191,13 @@ class PlaygroundTests(TestCase):
             ("status", "PUBLISHED"), ("version", 8),
             ("published_at", "2026-11-03T00:00:00Z"), ("unknown", "value"),
         ]
+
         for field, value in invalid:
             with self.subTest(field=field, value=str(value)[:30]):
                 response = self.client.post(
                     "/api/playgrounds", draft_payload(**{field: value}), format="json"
                 )
+
                 self.assertEqual(response.status_code, 400, response.content[:300])
                 problem = response.json()
                 self.assertEqual(problem["type"], "about:blank")
@@ -141,10 +211,11 @@ class PlaygroundTests(TestCase):
     def test_limits_accept_exact_utf8_boundaries_and_deduplicate_before_tag_count(self):
         saved = self.create_draft(
             title="x" * 120, description="x" * 500, markdown="x" * 50_000,
-            source="é" * 32_768, stdin="é" * 8_192, tags=["same"] * 6,
+            source="é" * 32_768, arguments="é" * 2_048, tags=["same"] * 6,
         )
+
         self.assertEqual(len(saved["source"].encode("utf-8")), 65_536)
-        self.assertEqual(len(saved["stdin"].encode("utf-8")), 16_384)
+        self.assertEqual(len(saved["arguments"].encode("utf-8")), 4096)
         self.assertEqual(saved["tags"], ["same"])
 
     def test_update_and_delete_require_current_version_and_preserve_failed_edits(self):
@@ -179,6 +250,7 @@ class PlaygroundTests(TestCase):
             f"/api/playgrounds/{first['id']}",
             {**update, "version": 1, "title": "Saved in another tab"}, format="json",
         ).json()
+
         retry = self.client.post("/api/playgrounds", payload, format="json")
         self.assertEqual(retry.status_code, 200)
         self.assertEqual(retry.json(), updated)
@@ -213,11 +285,13 @@ class PlaygroundTests(TestCase):
         self.assertEqual(set(data["items"][0]), {
             "id", "title", "description", "language", "tags", "status", "updated_at", "version", "source_preview",
         })
+
         for size in (10, 25, 50):
             filtered = self.client.get(f"/api/me/playgrounds?status=DRAFT&size={size}").json()
             self.assertEqual(filtered["totalElements"], 25)
             self.assertTrue(all(item["status"] == "DRAFT" for item in filtered["items"]))
             self.assertEqual(len(filtered["items"]), min(size, 25))
+
         published = self.client.get("/api/me/playgrounds?status=PUBLISHED").json()
         self.assertEqual(published["totalElements"], 1)
         page = self.client.get("/api/me/playgrounds?page=1&size=25").json()
@@ -225,6 +299,7 @@ class PlaygroundTests(TestCase):
         empty = self.client.get("/api/me/playgrounds?page=3&size=25").json()
         self.assertEqual(empty["items"], [])
         self.assertEqual(empty["totalElements"], 26)
+
         for query in ("size=20", "size=51", "page=-1", "page=1.5", "page=bad", "status=PRIVATE"):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get("/api/me/playgrounds?" + query).status_code, 400)
@@ -244,6 +319,7 @@ class PlaygroundTests(TestCase):
                 self.assertLessEqual(len(item["source_preview"].encode("utf-8")), 1024)
                 self.assertLessEqual(len(item["source_preview"].splitlines()), 6)
                 self.assertEqual(self.client.get(f"/api/me/playgrounds/{saved['id']}").json()["source"], source)
+
         payload = draft_payload(source="new source", version=1)
         payload.pop("request_id")
         self.assertEqual(self.client.put(f"/api/playgrounds/{saved['id']}", payload, format="json").status_code, 200)
@@ -281,13 +357,14 @@ class PlaygroundTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [{
             "key": "cpp", "label": "C++23", "filename": "main.cpp",
-            "execution_available": False,
+            "execution_available": True,
         }])
 
     def test_mutations_and_listing_enforce_access_even_for_invalid_payloads(self):
         saved = self.create_draft()
         path = f"/api/playgrounds/{saved['id']}"
         self.client.force_authenticate(user=self.other)
+
         for response in (
             self.client.put(path, {}, format="json"),
             self.client.delete(path),
@@ -295,11 +372,15 @@ class PlaygroundTests(TestCase):
         ):
             self.assertEqual(response.status_code, 404)
             self.assertEqual(response.json()["code"], "not_found")
+
         self.assertEqual(self.client.get("/api/me/playgrounds").json()["totalElements"], 0)
+
         for user, expected in ((User.objects.create(clerk_user_id="incomplete"), 403), (None, 401)):
             self.client = APIClient()
+
             if user:
                 self.client.force_authenticate(user=user)
+
             for response in (
                 self.client.get("/api/me/playgrounds"),
                 self.client.put(path, {}, format="json"),
@@ -314,6 +395,7 @@ class PlaygroundTests(TestCase):
             response = self.client.get(f"/api/me/playgrounds/{identifier}")
             self.assertEqual(response.status_code, 404)
             self.assertEqual(response.json()["code"], "not_found")
+
         response = self.client.post("/api/playgrounds", "{", content_type="application/json")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "parse_error")
@@ -338,10 +420,13 @@ class PlaygroundTests(TestCase):
                 ("created_at", "2020-01-01T00:00:00Z"), ("tags", ["invalid!"]),
             )
         ]
+
         for payload in invalid:
             self.assertEqual(self.client.put(path, payload, format="json").status_code, 400)
+
         for query in ("", "?version=0", "?version=-1", "?version=bad", "?version=1.5"):
             self.assertEqual(self.client.delete(path + query).status_code, 400)
+
         self.assertEqual(self.client.get(f"/api/me/playgrounds/{saved['id']}").json(), saved)
 
     def test_routes_accept_trailing_slashes_and_updated_drafts_move_to_top(self):
@@ -364,6 +449,7 @@ class PlaygroundTests(TestCase):
             response = self.client.post("/api/playgrounds", body, format="json")
             self.assertEqual(response.status_code, 400)
             self.assertIn("errors", response.json())
+
         self.assertEqual(self.client.get("/api/me/playgrounds").json()["totalElements"], 0)
 
     def test_oversized_page_number_returns_validation_instead_of_database_error(self):

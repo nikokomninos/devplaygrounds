@@ -44,46 +44,63 @@ export default function MetadataDialog({
   const [error, setError] = useState("");
   const dirty =
     JSON.stringify(original) !== JSON.stringify(draft) || tag !== "";
+
   useEffect(() => {
     onDirtyChange(dirty);
+
     return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
 
   function withTag() {
     if (!tag.trim()) return draft.tags;
+
     const tags = normalizeTags([...draft.tags, tag]);
     const errors = metadataErrors({ ...draft, tags });
+
     if (errors.tags) {
       setError(errors.tags);
+
       return null;
     }
+
     return tags;
   }
+
   function addTag() {
     const tags = withTag();
+
     if (!tags) return;
+
     setDraft({ ...draft, tags });
     setTag("");
     setError("");
   }
+
   function apply() {
     const tags = withTag();
+
     if (!tags) return;
+
     const title = draft.title.trim();
     const description = draft.description.trim();
     const errors = metadataErrors({ title, description, tags });
+
     if (errors.title || errors.description) {
       setError(
         "Use at most 120 characters for the title and 500 for the description.",
       );
+
       return;
     }
+
     onApply({ title, description, tags });
   }
+
   async function dismiss() {
     if (!dirty || (await confirm("Discard unapplied metadata changes?")))
       onClose();
   }
+
   return (
     <>
       {confirmation}
@@ -168,7 +185,7 @@ export default function MetadataDialog({
                   <button
                     type="button"
                     aria-label={`Remove tag ${value}`}
-                    className="min-h-6 min-w-6 cursor-pointer px-1 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                    className="inline-flex h-6 w-4 shrink-0 cursor-pointer items-center justify-center p-0 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     onClick={() =>
                       setDraft({
                         ...draft,

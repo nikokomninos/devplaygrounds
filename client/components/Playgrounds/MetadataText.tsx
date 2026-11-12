@@ -1,4 +1,5 @@
 import { metadataParts } from "@/lib/metadata-format";
+
 export default function MetadataText({ value }: { value: string }) {
   return (
     <>

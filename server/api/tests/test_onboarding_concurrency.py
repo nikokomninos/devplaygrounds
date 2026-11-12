@@ -12,10 +12,12 @@ class ConcurrentOnboardingTests(TransactionTestCase):
 
         def submit(values):
             user_id, username = values
+
             try:
                 client = APIClient()
                 client.force_authenticate(user=User.objects.get(pk=user_id))
                 barrier.wait(timeout=10)
+
                 return client.post(
                     "/api/auth/onboarding", {"username": username}, format="json"
                 ).status_code

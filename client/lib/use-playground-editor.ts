@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useConfirmation } from "@/components/Common/use-confirmation";
 import { metadataErrors } from "./playgrounds";
+import { formatArguments, parseArguments } from "./arguments";
 import { metadataMarkdown } from "./metadata-format";
 import type {
   ApiProblem,
@@ -24,7 +25,7 @@ const starterContent: PlaygroundContent = {
   description: "",
   language: "cpp",
   markdown: "",
-  stdin: "",
+  arguments: "",
   tags: [],
   source:
     '#include <iostream>\n\nint main() {\n    std::cout << "Hello, world!\\n";\n}\n',
@@ -38,10 +39,11 @@ function contentOf(value: PlaygroundContent): PlaygroundContent {
     language: value.language,
     markdown: value.markdown,
     source: value.source,
-    stdin: value.stdin,
+    arguments: value.arguments,
     tags: value.tags,
   };
 }
+
 const same = (first: unknown, second: unknown) =>
   JSON.stringify(first) === JSON.stringify(second);
 
@@ -59,7 +61,10 @@ export function usePlaygroundEditor(
   const [values, setValues] = useState(() =>
     contentOf(initial ?? starterContent),
   );
+
   const latest = useRef(values);
+  const [argumentEntry, setEntry] = useState("");
+  const pendingArgument = useRef("");
   const [saved, setSaved] = useState(initial);
   const generationEligible = useRef(initial === null);
   const [activity, setActivity] = useState<"saving" | "deleting" | null>(null);
@@ -71,6 +76,7 @@ export function usePlaygroundEditor(
   const operation = useRef(0);
   useLayoutEffect(() => {
     active.current = true;
+
     return () => {
       active.current = false;
       operation.current += 1;
@@ -78,17 +84,23 @@ export function usePlaygroundEditor(
       setActivity(null);
     };
   }, []);
+
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [conflicted, setConflicted] = useState(false);
+
   function reportProblem(value: ApiProblem) {
     setProblem(value);
+
     if (value.code === "version_conflict") setConflicted(true);
   }
+
   const creation = useRef<{
     requestId: string;
     content: PlaygroundContent;
   } | null>(null);
-  const dirty = saved === null || !same(values, contentOf(saved));
+
+  const dirty =
+    saved === null || !same(values, contentOf(saved)) || argumentEntry !== "";
   const accountChanged = isLoaded && Boolean(userId) && userId !== accountId;
 
   function setField<K extends keyof PlaygroundContent>(
@@ -96,12 +108,71 @@ export function usePlaygroundEditor(
     value: PlaygroundContent[K],
   ) {
     if (field === "markdown") generationEligible.current = false;
+
     latest.current = { ...latest.current, [field]: value };
     setValues(latest.current);
   }
+
+  function setArgumentEntry(value: string) {
+    pendingArgument.current = value;
+    setEntry(value);
+  }
+
+  function changeArguments(args: string[]) {
+    const text = formatArguments(args);
+
+    try {
+      parseArguments(text);
+    } catch (error) {
+      setProblem({
+        type: "about:blank",
+        title: "Invalid arguments",
+        status: 400,
+        code: "validation_error",
+        detail: "Check the arguments before saving.",
+        errors: {
+          arguments:
+            error instanceof Error ? error.message : "Invalid arguments.",
+        },
+      });
+
+      return false;
+    }
+
+    setField("arguments", text);
+    setProblem((previous) =>
+      previous?.title === "Invalid arguments" ? null : previous,
+    );
+
+    return true;
+  }
+
+  function addArgument() {
+    if (
+      !changeArguments([
+        ...parseArguments(latest.current.arguments),
+        pendingArgument.current,
+      ])
+    )
+      return false;
+
+    setArgumentEntry("");
+
+    return true;
+  }
+
+  function removeArgument(index: number) {
+    changeArguments(
+      parseArguments(latest.current.arguments).filter(
+        (_, item) => item !== index,
+      ),
+    );
+  }
+
   function applyMetadata(metadata: PlaygroundMetadata) {
     const current = latest.current;
     let markdown = current.markdown;
+
     if (generationEligible.current && !markdown) {
       // CommonMark backslash escapes cover ASCII punctuation, including HTML/entities.
       markdown = [
@@ -113,27 +184,35 @@ export function usePlaygroundEditor(
         .filter(Boolean)
         .join("\n\n");
     }
+
     generationEligible.current = false;
     latest.current = { ...current, ...metadata, markdown };
     setValues(latest.current);
   }
+
   function identify(record: Playground) {
     generationEligible.current = false;
     setSaved(record);
     const path = `/playgrounds/${record.id}/edit`;
-    if (window.location.pathname === "/playgrounds/new")
-      window.history.replaceState(null, "", path);
+
+    if (window.location.pathname === "/playgrounds/new") {
+      // Keep this editor and its live execution mounted through the first save.
+      window.history.replaceState(window.history.state, "", path);
+    }
   }
+
   /** Applies saved normalization only where the author has not made newer edits. */
   function accept(record: Playground, snapshot: PlaygroundContent) {
     identify(record);
     const current = latest.current;
     const next = { ...current };
+
     for (const field of Object.keys(snapshot) as (keyof PlaygroundContent)[]) {
       if (same(current[field], snapshot[field])) {
         Object.assign(next, { [field]: record[field] });
       }
     }
+
     latest.current = next;
     setValues(next);
   }
@@ -142,6 +221,7 @@ export function usePlaygroundEditor(
   async function save() {
     if (saveBlocked || pending.current || !isLoaded || conflicted || !dirty)
       return;
+
     if (userId !== accountId) {
       setProblem({
         type: "about:blank",
@@ -152,22 +232,33 @@ export function usePlaygroundEditor(
           ? "Return to the original account before saving. Your edits are still here."
           : "Sign in in another tab, then return and save again.",
       });
+
       return;
     }
+
+    // Save includes text still in the add field, just as metadata Apply includes a pending tag.
+    if (pendingArgument.current !== "" && !addArgument()) return;
+
     const snapshot = contentOf(latest.current);
     const errors = metadataErrors(snapshot);
+
     if (errors.tags)
       errors.tags =
         "Use up to five distinct tags of 2–30 letters, digits, underscores, or hyphens.";
+
     if (Array.from(snapshot.markdown).length > 50_000)
       errors.markdown = "Use at most 50,000 characters.";
-    for (const [field, limit] of [
-      ["source", 65_536],
-      ["stdin", 16_384],
-    ] as const) {
-      if (new TextEncoder().encode(snapshot[field]).length > limit)
-        errors[field] = `Use at most ${limit.toLocaleString()} UTF-8 bytes.`;
+
+    if (new TextEncoder().encode(snapshot.source).length > 65_536)
+      errors.source = "Use at most 65,536 UTF-8 bytes.";
+
+    try {
+      parseArguments(snapshot.arguments);
+    } catch (error) {
+      errors.arguments =
+        error instanceof Error ? error.message : "Invalid arguments.";
     }
+
     if (Object.keys(errors).length) {
       setProblem({
         type: "about:blank",
@@ -177,12 +268,15 @@ export function usePlaygroundEditor(
         detail: "Check the fields before saving.",
         errors,
       });
+
       return;
     }
+
     pending.current = true;
     const run = ++operation.current;
     setActivity("saving");
     setProblem(null);
+
     try {
       if (saved) {
         const result = await updatePlayground(
@@ -190,32 +284,42 @@ export function usePlaygroundEditor(
           { ...snapshot, version: saved.version },
           accountId,
         );
+
         if (!active.current || run !== operation.current) return;
+
         if (result.ok) accept(result.data, snapshot);
         else reportProblem(result.problem);
+
         return;
       }
+
       // Reuse both identity and content after a lost response to avoid a second draft.
       creation.current ??= {
         requestId: crypto.randomUUID(),
         content: snapshot,
       };
+
       const attempt = creation.current;
       const result = await createPlayground(
         { ...attempt.content, request_id: attempt.requestId },
         accountId,
       );
+
       if (!active.current || run !== operation.current) return;
+
       if (!result.ok) {
         setProblem(result.problem);
+
         if (
           result.problem.status >= 400 &&
           result.problem.status < 500 &&
           result.problem.status !== 410
         )
           creation.current = null;
+
         return;
       }
+
       if (result.status === 200 && result.data.version > 1) {
         identify(result.data);
         reportProblem({
@@ -226,16 +330,21 @@ export function usePlaygroundEditor(
           detail:
             "The recovered draft changed in another tab. Copy your edits or reload its saved version.",
         });
+
         return;
       }
+
       accept(result.data, attempt.content);
+
       if (result.status === 200 && !same(snapshot, attempt.content)) {
         const updated = await updatePlayground(
           result.data.id,
           { ...snapshot, version: 1 },
           accountId,
         );
+
         if (!active.current || run !== operation.current) return;
+
         if (updated.ok) accept(updated.data, snapshot);
         else reportProblem(updated.problem);
       }
@@ -257,20 +366,26 @@ export function usePlaygroundEditor(
       ))
     )
       return;
+
     if (pending.current || !active.current) return;
+
     pending.current = true;
     setActivity("saving");
     const run = ++operation.current;
     const result = await getPlayground(saved.id);
+
     if (!active.current || run !== operation.current) return;
+
     if (result.ok) {
       const content = contentOf(result.data);
       latest.current = content;
       setValues(content);
+      setArgumentEntry("");
       setSaved(result.data);
       setProblem(null);
       setConflicted(false);
     } else setProblem(result.problem);
+
     pending.current = false;
     setActivity(null);
   }
@@ -278,30 +393,38 @@ export function usePlaygroundEditor(
   /** Deletes the saved version after confirmation, retaining local edits on failure. */
   async function remove(unappliedEdits: boolean) {
     if (!canDelete || pending.current) return false;
+
     if (
       !(await confirm(
         `Permanently delete this playground?${dirty || unappliedEdits ? " Unsaved edits will also be discarded." : ""}${saved?.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
       ))
     )
       return false;
+
     if (!active.current || pending.current || !saved) return false;
+
     setDeleteError(null);
     setActivity("deleting");
     pending.current = true;
     const run = ++operation.current;
     const result = await deletePlayground(saved.id, saved.version);
+
     if (!active.current || run !== operation.current) return false;
+
     pending.current = false;
     setActivity(null);
+
     if (!result.ok) {
       setDeleteError(result.problem.detail);
       reportProblem(result.problem);
     }
+
     return result.ok;
   }
 
   const canDelete =
     Boolean(saved) && !busy && !deleting && !accountChanged && !conflicted;
+
   const canSave =
     !busy &&
     !deleting &&
@@ -311,10 +434,23 @@ export function usePlaygroundEditor(
     !accountChanged &&
     !conflicted;
 
+  const argumentValues = parseArguments(values.arguments);
+  const argumentText =
+    argumentEntry !== ""
+      ? formatArguments([...argumentValues, argumentEntry])
+      : values.arguments;
+
   return {
     confirmation,
     values,
     setField,
+    argumentEntry,
+    argumentText,
+    setArgumentEntry,
+    argumentValues,
+    argumentBytes: new TextEncoder().encode(argumentText).length,
+    addArgument,
+    removeArgument,
     applyMetadata,
     saved,
     dirty,

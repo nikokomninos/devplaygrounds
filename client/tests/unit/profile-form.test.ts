@@ -12,9 +12,11 @@ test("saves JSON and preserves validation, session, and outage errors", async ()
     headers: { "Content-Type": "application/json" },
     body: '{"bio":"Hello"}',
   });
+
   fetch.mockResolvedValue(
     Response.json({ bio: ["Too long."] }, { status: 400 }),
   );
+
   expect((await save()).errors.bio).toBe("Too long.");
   fetch.mockResolvedValue(Response.json({}, { status: 401 }));
   expect((await save()).signedOut).toBe(true);

@@ -1,0 +1,16 @@
+[Unit]
+Description=Private playground execution worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/devplaygrounds/worker.env
+ExecStart=/usr/local/bin/playground-compile --serve
+Restart=always
+RestartSec=2
+KillMode=control-group
+TimeoutStopSec=2
+
+[Install]
+WantedBy=multi-user.target

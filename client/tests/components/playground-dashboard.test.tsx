@@ -17,25 +17,30 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
       data={{ items: [playground], page: 0, size: 10, totalElements: 1 }}
     />,
   );
+
   expect(screen.getByRole("link", { name: "Binary search" })).toHaveAttribute(
     "href",
     `/playgrounds/${playground.id}/edit`,
   );
+
   expect(screen.getByText("C++23")).toBeVisible();
   expect(screen.getByText("Find an item in a sorted list.")).toBeVisible();
   expect(screen.getByRole("link", { name: "Drafts" })).toHaveAttribute(
     "href",
     expect.stringContaining("status=DRAFT"),
   );
+
   expect(screen.getByLabelText("Playgrounds per page")).toHaveValue("10");
   await user.click(screen.getByRole("button", { name: "Playground actions" }));
   expect(
     screen.queryByRole("button", { name: "Copy link" }),
   ).not.toBeInTheDocument();
+
   await user.click(screen.getByRole("menuitem", { name: "Delete" }));
   expect(screen.getByRole("alertdialog")).toHaveTextContent(
     "Delete “Binary search” permanently?",
   );
+
   await user.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   expect(fetch).toHaveBeenCalledWith(
@@ -54,20 +59,24 @@ test("a stale deletion refreshes the card and requires another confirmation", as
         { status: 409 },
       ),
     );
+
   vi.stubGlobal("fetch", fetch);
   render(
     <PlaygroundDashboard
       data={{ items: [playground], page: 0, size: 10, totalElements: 1 }}
     />,
   );
+
   await userEvent.click(
     screen.getByRole("button", { name: "Playground actions" }),
   );
+
   await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
   await userEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "confirm deletion again",
   );
+
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
@@ -78,12 +87,14 @@ test("expansion reads current full source on demand, refreshes newer cards, and 
     .mockResolvedValueOnce(
       Response.json({ ...playground, source: "latest source", version: 2 }),
     );
+
   vi.stubGlobal("fetch", fetch);
   render(
     <PlaygroundDashboard
       data={{ items: [playground], page: 0, size: 10, totalElements: 1 }}
     />,
   );
+
   expect(screen.getByLabelText("Code preview")).toHaveTextContent("int main()");
   expect(fetch).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Expand code" }));
@@ -92,6 +103,7 @@ test("expansion reads current full source on demand, refreshes newer cards, and 
   expect(await screen.findByLabelText("Full source code")).toHaveTextContent(
     "latest source",
   );
+
   expect(router.refresh).toHaveBeenCalled();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
@@ -107,19 +119,23 @@ test("closing a pending code viewer ignores its late response", async () => {
         }),
     ),
   );
+
   render(
     <PlaygroundDashboard
       data={{ items: [playground], page: 0, size: 10, totalElements: 1 }}
     />,
   );
+
   await userEvent.click(screen.getByRole("button", { name: "Expand code" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Close Saved source" }),
   );
+
   finish(Response.json({ ...playground, source: "late source", version: 2 }));
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
+
   expect(screen.queryByText("late source")).not.toBeInTheDocument();
 });
 
@@ -132,18 +148,22 @@ test("card action menus close when navigation hides the dashboard", async () => 
       />
     </Activity>
   );
+
   const view = render(scene("visible"));
   await userEvent.click(
     screen.getByRole("button", { name: "Playground actions" }),
   );
+
   await waitFor(() =>
     expect(screen.getByRole("menuitem", { name: "Edit" })).toBeVisible(),
   );
+
   view.rerender(scene("hidden"));
   view.rerender(scene("visible"));
   await waitFor(() =>
     expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
   );
+
   expect(
     screen.getByRole("button", { name: "Playground actions" }),
   ).toHaveAttribute("aria-expanded", "false");
@@ -156,6 +176,7 @@ test("loading and error results retain dashboard controls", () => {
       loading
     />,
   );
+
   expect(screen.getByLabelText("Playgrounds per page")).toBeVisible();
   expect(screen.getByRole("navigation", { name: "Pagination" })).toBeVisible();
   view.rerender(
@@ -164,6 +185,7 @@ test("loading and error results retain dashboard controls", () => {
       error="Offline"
     />,
   );
+
   expect(screen.getByRole("alert")).toHaveTextContent("Offline");
   expect(screen.getByRole("link", { name: "Drafts" })).toBeVisible();
 });

@@ -10,11 +10,13 @@ interface TabsTriggerProps extends React.ComponentProps<
 > {
   className?: string;
 }
+
 interface TabsListProps extends React.ComponentProps<
   typeof TabsPrimitive.List
 > {
   className?: string;
 }
+
 interface TabsContentProps extends React.ComponentProps<
   typeof TabsPrimitive.Content
 > {

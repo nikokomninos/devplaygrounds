@@ -43,11 +43,17 @@ function updatedLabel(value: string) {
     0,
     Math.floor((Date.now() - Date.parse(value)) / 60_000),
   );
+
   if (minutes < 1) return "just now";
+
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+
   const hours = Math.floor(minutes / 60);
+
   if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+
   const days = Math.floor(hours / 24);
+
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
@@ -71,38 +77,48 @@ export default function PlaygroundCard({
     },
     [],
   );
+
   function closeViewer() {
     request.current += 1;
     setViewerOpen(false);
   }
+
   async function expand() {
     const current = ++request.current;
     setViewerOpen(true);
     setSource(null);
     setSourceProblem(null);
     const result = await getPlayground(playground.id);
+
     if (current !== request.current) return;
+
     if (result.ok) {
       setSource(result.data);
+
       if (result.data.version > playground.version) onChange();
     } else setSourceProblem(result.problem);
   }
+
   async function remove() {
     setOpen(false);
+
     if (
       !(await confirm(
         `Delete “${playground.title || "Untitled playground"}” permanently?${playground.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
       ))
     )
       return;
+
     setBusy(true);
     const result = await deletePlayground(playground.id, playground.version);
     setBusy(false);
+
     if (result.ok) onChange();
     else if (result.problem.code === "version_conflict") {
       setError(
         "This playground changed. Review the refreshed card and confirm deletion again.",
       );
+
       onChange();
     } else setError(result.problem.detail);
   }

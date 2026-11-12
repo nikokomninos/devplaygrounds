@@ -12,7 +12,7 @@ const content = {
   language: "cpp" as const,
   markdown: "",
   source: "",
-  stdin: "",
+  arguments: "",
   tags: [],
 };
 
@@ -22,16 +22,19 @@ test("create retains caller request identity, updates send version, deletes acce
     .mockResolvedValue(
       Response.json({ id: "id", version: 1 }, { status: 201 }),
     );
+
   vi.stubGlobal("fetch", fetch);
   const result = await createPlayground({
     ...content,
     request_id: "stable-request",
   });
+
   expect(result).toMatchObject({ ok: true, status: 201, data: { version: 1 } });
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
     ...content,
     request_id: "stable-request",
   });
+
   await updatePlayground("id", { ...content, version: 1 });
   expect(fetch.mock.calls[1][1].method).toBe("PUT");
   fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
@@ -39,6 +42,7 @@ test("create retains caller request identity, updates send version, deletes acce
     ok: true,
     status: 204,
   });
+
   expect(fetch.mock.calls[2][0]).toBe("/api/playgrounds/id?version=2");
 });
 
@@ -60,10 +64,12 @@ test("validation, authentication, conflicts, deleted retries, and quota errors s
       detail: "Useful explanation",
       errors: { tags: { 0: ["Invalid tag."] } },
     };
+
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json(problem, { status })),
     );
+
     expect(
       await createPlayground({ ...content, request_id: "stable" }),
     ).toEqual({ ok: false, problem });
@@ -75,10 +81,12 @@ test("malformed responses and network failures produce usable errors", async () 
     "fetch",
     vi.fn().mockResolvedValue(new Response("bad gateway", { status: 502 })),
   );
+
   expect(await getPlayground("id")).toMatchObject({
     ok: false,
     problem: { status: 502 },
   });
+
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
   expect(await getPlayground("id")).toMatchObject({
     ok: false,

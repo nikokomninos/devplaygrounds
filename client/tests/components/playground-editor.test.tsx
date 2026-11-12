@@ -12,11 +12,13 @@ import { Activity } from "react";
 import PlaygroundEditor from "@/components/Playgrounds/PlaygroundEditor";
 import NavigationGuard from "@/components/Common/NavigationGuard";
 import { playground } from "../fixtures/playgrounds";
+import { parseArguments } from "@/lib/arguments";
 
 const { auth, router } = vi.hoisted(() => ({
   auth: { isLoaded: true, userId: "author" as string | null },
   router: { push: vi.fn(), refresh: vi.fn(), bfcacheId: "first" },
 }));
+
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => auth }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("next/dynamic", () => ({
@@ -43,6 +45,7 @@ beforeEach(() => {
   router.bfcacheId = "first";
   window.history.replaceState(null, "", "/playgrounds/new");
 });
+
 function mount(initial: typeof playground | null = playground) {
   return render(
     <NavigationGuard>
@@ -56,27 +59,120 @@ async function openMetadata() {
   if (!screen.queryByRole("dialog"))
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
 }
+
 async function applyMetadata() {
   await userEvent.click(screen.getByRole("button", { name: "Apply" }));
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
 }
+
 async function changeTitle(title: string) {
   await openMetadata();
   await userEvent.clear(screen.getByLabelText("Title"));
   await userEvent.type(screen.getByLabelText("Title"), title);
   await applyMetadata();
 }
+
 async function cancelMetadata() {
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
+
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
 }
+
+test("argument chips preserve literal values, order, duplicates, and pending text on Save", async () => {
+  const fetch = vi.fn();
+  fetch.mockImplementation(async (_url, options) =>
+    Response.json({ ...playground, ...JSON.parse(options.body), version: 2 }),
+  );
+
+  vi.stubGlobal("fetch", fetch);
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  const input = screen.getByRole("textbox", { name: "Add argument" });
+
+  for (const value of ["--name", "Ada Lovelace", "--name", 'a"b\\c']) {
+    fireEvent.change(input, { target: { value } });
+    await userEvent.click(screen.getByRole("button", { name: "Add argument" }));
+  }
+
+  expect(
+    within(screen.getByRole("list", { name: "Arguments" })).getAllByRole(
+      "listitem",
+    ),
+  ).toHaveLength(4);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Remove argument 3: --name" }),
+  );
+  fireEvent.change(input, { target: { value: "$HOME" } });
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
+  expect(
+    parseArguments(JSON.parse(fetch.mock.lastCall![1].body).arguments),
+  ).toEqual(["--name", "Ada Lovelace", 'a"b\\c', "$HOME"]);
+  expect(input).toHaveValue("");
+  expect(screen.queryByText(/Separate arguments with/)).not.toBeInTheDocument();
+});
+
+test("argument entry preserves limits and supports explicit empty arguments", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add argument" }));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Remove argument 1: (empty)" }),
+    ).toBeVisible(),
+  );
+  const input = screen.getByRole("textbox", { name: "Add argument" });
+  fireEvent.change(input, { target: { value: "x".repeat(4096) } });
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(screen.getByText("Use at most 4,096 UTF-8 bytes.")).toBeVisible();
+  expect(input).toHaveValue("x".repeat(4096));
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("argument chips reopen saved quoting and preserve entry typed during a save", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    ),
+  );
+  mount({ ...playground, arguments: "'Ada Lovelace' '' --name" });
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  expect(
+    screen.getByRole("button", { name: "Remove argument 1: Ada Lovelace" }),
+  ).toBeInTheDocument();
+  const input = screen.getByRole("textbox", { name: "Add argument" });
+  fireEvent.change(input, { target: { value: "submitted" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(input).toHaveValue("");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.change(input, { target: { value: "later" } });
+  await act(async () =>
+    finish(
+      Response.json({
+        ...playground,
+        arguments: '"Ada Lovelace" "" "--name" "submitted"',
+        version: 2,
+      }),
+    ),
+  );
+  expect(input).toHaveValue("later");
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+});
 
 test("pending saves keep fields editable and preserve edits typed after submission", async () => {
   let finish!: (response: Response) => void;
@@ -86,6 +182,7 @@ test("pending saves keep fields editable and preserve edits typed after submissi
         finish = resolve;
       }),
   );
+
   vi.stubGlobal("fetch", fetch);
   mount();
   await changeTitle("Submitted");
@@ -97,9 +194,11 @@ test("pending saves keep fields editable and preserve edits typed after submissi
   await act(async () =>
     finish(Response.json({ ...playground, title: "Submitted", version: 2 })),
   );
+
   expect(
     screen.getByRole("heading", { name: "Submitted later" }),
   ).toBeVisible();
+
   expect(screen.getByText("Unsaved changes")).toBeVisible();
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
@@ -115,6 +214,7 @@ test("first save changes the URL without losing newer documentation edits", asyn
         }),
     ),
   );
+
   mount(null);
   await cancelMetadata();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -122,6 +222,7 @@ test("first save changes the URL without losing newer documentation edits", asyn
     screen.getByLabelText("Markdown documentation"),
     "Newer text",
   );
+
   await act(async () =>
     finish(
       Response.json(
@@ -138,10 +239,12 @@ test("first save changes the URL without losing newer documentation edits", asyn
       ),
     ),
   );
+
   expect(window.location.pathname).toBe(`/playgrounds/${playground.id}/edit`);
   expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
     "Newer text",
   );
+
   expect(screen.getByText("Unsaved changes")).toBeVisible();
 });
 
@@ -154,6 +257,7 @@ test("conflicts preserve edits and require confirmation before reloading", async
         { status: 409 },
       ),
     );
+
   vi.stubGlobal("fetch", fetch);
   mount();
   await changeTitle("Binary search local");
@@ -161,23 +265,29 @@ test("conflicts preserve edits and require confirmation before reloading", async
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Changed in another tab.",
   );
+
   expect(
     screen.getByRole("heading", { name: "Binary search local" }),
   ).toBeVisible();
+
   await userEvent.click(
     screen.getByRole("button", { name: "Reload saved version" }),
   );
+
   expect(fetch).toHaveBeenCalledTimes(1);
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
+
   fetch.mockResolvedValue(
     Response.json({ ...playground, title: "Server copy", version: 2 }),
   );
+
   await userEvent.click(
     screen.getByRole("button", { name: "Reload saved version" }),
   );
+
   await userEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() =>
     expect(screen.getByRole("heading", { name: "Server copy" })).toBeVisible(),
@@ -205,6 +315,7 @@ test("retry after a lost create response reuses identity before saving newer con
         version: 2,
       }),
     );
+
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await changeTitle("Original");
@@ -220,6 +331,7 @@ test("retry after a lost create response reuses identity before saving newer con
     title: "Newer",
     version: 1,
   });
+
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled(),
   );
@@ -229,6 +341,7 @@ test("recovering a draft changed in another tab never automatically overwrites i
   const fetch = vi
     .fn()
     .mockResolvedValue(Response.json({ ...playground, version: 2 }));
+
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await changeTitle("Local work");
@@ -236,6 +349,7 @@ test("recovering a draft changed in another tab never automatically overwrites i
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "changed in another tab",
   );
+
   expect(screen.getByRole("heading", { name: "Local work" })).toBeVisible();
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -254,6 +368,7 @@ test("a late create response cannot rewrite the destination URL after leaving", 
         }),
     ),
   );
+
   const view = mount(null);
   await cancelMetadata();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -268,12 +383,14 @@ test("a fresh new-playground navigation starts a blank editor rather than a pres
     "fetch",
     vi.fn().mockResolvedValue(Response.json(playground, { status: 201 })),
   );
+
   const view = mount(null);
   await changeTitle("First draft");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
     expect(window.location.pathname).toContain(playground.id),
   );
+
   router.bfcacheId = "second";
   window.history.replaceState(null, "", "/playgrounds/new");
   view.rerender(
@@ -281,6 +398,7 @@ test("a fresh new-playground navigation starts a blank editor rather than a pres
       <PlaygroundEditor initial={null} accountId="author" />
     </NavigationGuard>,
   );
+
   expect(screen.getByLabelText("Title")).toHaveValue("");
   await cancelMetadata();
   expect(screen.getByRole("heading", { name: "New playground" })).toBeVisible();
@@ -291,6 +409,7 @@ test("failed conflict reload never unlocks saving over the recovered version", a
     .fn()
     .mockResolvedValueOnce(Response.json({ ...playground, version: 2 }))
     .mockRejectedValueOnce(new Error("offline"));
+
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await changeTitle("Local work");
@@ -298,14 +417,17 @@ test("failed conflict reload never unlocks saving over the recovered version", a
   await userEvent.click(
     await screen.findByRole("button", { name: "Reload saved version" }),
   );
+
   await userEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() =>
     expect(screen.getByRole("alert")).toHaveTextContent("connection"),
   );
+
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   expect(
     screen.getByRole("button", { name: "Reload saved version" }),
   ).toBeEnabled();
+
   await userEvent.keyboard("{Control>}s{/Control}");
   expect(fetch).toHaveBeenCalledTimes(2);
 });
@@ -321,6 +443,7 @@ test("Activity hiding invalidates pending work and does not restore a stuck savi
         }),
     ),
   );
+
   const scene = (mode: "visible" | "hidden") => (
     <NavigationGuard>
       <Activity mode={mode}>
@@ -328,6 +451,7 @@ test("Activity hiding invalidates pending work and does not restore a stuck savi
       </Activity>
     </NavigationGuard>
   );
+
   const view = render(scene("visible"));
   await changeTitle("Local draft");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -353,12 +477,14 @@ test("expired sessions keep edits and offer sign-in in another tab", async () =>
         ),
       ),
   );
+
   mount();
   await changeTitle("Binary search local");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(
     await screen.findByRole("link", { name: "Sign in in another tab" }),
   ).toHaveAttribute("target", "_blank");
+
   expect(
     screen.getByRole("heading", { name: "Binary search local" }),
   ).toBeVisible();
@@ -383,18 +509,22 @@ test("preview keeps code visible, omits images and raw HTML, and blocks unsafe l
         "# Heading\n\n[safe](https://example.com) [unsafe](javascript:alert)\n\n![image](https://example.com/image.png)\n\n<script>alert(1)</script>\n\n| Col |\n| --- |\n| Value |",
     },
   });
+
   await userEvent.click(screen.getByRole("tab", { name: "Preview" }));
   await waitFor(() =>
     expect(screen.getByRole("heading", { name: "Heading" })).toBeVisible(),
   );
+
   expect(screen.getByLabelText("C++ source code")).toBeVisible();
   expect(screen.getByRole("link", { name: "safe" })).toHaveAttribute(
     "rel",
     "noopener noreferrer",
   );
+
   expect(
     screen.queryByRole("link", { name: "unsafe" }),
   ).not.toBeInTheDocument();
+
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(document.querySelector("script")).toBeNull();
   expect(screen.getByRole("table")).toBeVisible();
@@ -416,10 +546,12 @@ test("UTF-8 byte limits are validated before sending a save", async () => {
   fireEvent.change(screen.getByLabelText("C++ source code"), {
     target: { value: "é".repeat(32_769) },
   });
+
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Check the fields",
   );
+
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -447,6 +579,7 @@ test("server validation allows corrected first-save content and normalization cl
         { status: 201 },
       ),
     );
+
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await changeTitle("Original");
@@ -459,6 +592,7 @@ test("server validation allows corrected first-save content and normalization cl
     screen.getByLabelText("Add tag"),
     "Binary Search{Enter}",
   );
+
   await applyMetadata();
   await userEvent.keyboard("{Control>}s{/Control}");
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
@@ -466,9 +600,11 @@ test("server validation allows corrected first-save content and normalization cl
     title: "Fixed",
     tags: ["binary_search"],
   });
+
   await waitFor(() =>
     expect(screen.getByRole("heading", { name: "Fixed" })).toBeVisible(),
   );
+
   await openMetadata();
   await waitFor(() =>
     expect(
@@ -484,6 +620,7 @@ test("deletion requires confirmation and leaves for the dashboard only on succes
   expect(
     screen.queryByRole("button", { name: "Delete" }),
   ).not.toBeInTheDocument();
+
   await openMetadata();
   await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(fetch).not.toHaveBeenCalled();
@@ -491,6 +628,7 @@ test("deletion requires confirmation and leaves for the dashboard only on succes
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
+
   await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   await userEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/dashboard"));
@@ -516,13 +654,16 @@ test.each([
     fireEvent.change(screen.getByLabelText("Title"), {
       target: { value: title },
     });
+
     fireEvent.change(screen.getByLabelText("Description"), {
       target: { value: description },
     });
+
     await applyMetadata();
     expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
       expected,
     );
+
     expect(fetch).not.toHaveBeenCalled();
     await changeTitle("Later title");
     expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
@@ -537,9 +678,11 @@ test("typing then clearing documentation prevents generation, including saved dr
   fireEvent.change(screen.getByLabelText("Markdown documentation"), {
     target: { value: "authored" },
   });
+
   fireEvent.change(screen.getByLabelText("Markdown documentation"), {
     target: { value: "" },
   });
+
   await changeTitle("No generation");
   expect(screen.getByLabelText("Markdown documentation")).toHaveValue("");
 });
@@ -556,6 +699,7 @@ test("unapplied dialog edits block shortcuts, warn on unload, and Cancel retains
   expect(
     window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
   ).toBe(false);
+
   await cancelMetadata();
   expect(screen.getByRole("heading", { name: "Binary search" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -577,6 +721,7 @@ test("multiline metadata stays a literal paragraph in the rendered preview", asy
   fireEvent.change(screen.getByLabelText("Description"), {
     target: { value: "before\n\n    literal code" },
   });
+
   await applyMetadata();
   await userEvent.click(screen.getByRole("tab", { name: "Preview" }));
   await waitFor(() =>
@@ -584,6 +729,7 @@ test("multiline metadata stays a literal paragraph in the rendered preview", asy
       screen.getByText("before literal code", { selector: "p" }),
     ).toBeVisible(),
   );
+
   expect(
     screen.getByText("before literal code", { selector: "p" }).tagName,
   ).toBe("P");
@@ -597,6 +743,7 @@ test("first-save responses preserve metadata and generated documentation applied
         finish = resolve;
       }),
   );
+
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await cancelMetadata();
@@ -606,15 +753,19 @@ test("first-save responses preserve metadata and generated documentation applied
   expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
     "# Applied while saving",
   );
+
   await act(async () =>
     finish(Response.json({ ...playground, ...submitted }, { status: 201 })),
   );
+
   expect(
     screen.getByRole("heading", { name: "Applied while saving" }),
   ).toBeVisible();
+
   expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
     "# Applied while saving",
   );
+
   expect(screen.getByText("Unsaved changes")).toBeVisible();
 });
 
@@ -638,6 +789,7 @@ test("Settings deletion warns about unapplied edits and shows conflicts without 
         ),
       ),
   );
+
   mount();
   await openMetadata();
   await userEvent.type(screen.getByLabelText("Title"), " unapplied");
@@ -645,15 +797,18 @@ test("Settings deletion warns about unapplied edits and shows conflicts without 
   expect(screen.getByRole("alertdialog")).toHaveTextContent(
     "Unsaved edits will also be discarded",
   );
+
   await userEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
+
   expect(
     within(
       screen.getByRole("dialog", { name: "Playground settings" }),
     ).getByRole("alert"),
   ).toHaveTextContent("Changed in another tab.");
+
   expect(screen.getByLabelText("Title")).toHaveValue("Binary search unapplied");
   expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
 });
@@ -663,6 +818,7 @@ test("generated documentation preserves whitespace-only inline code", async () =
   fireEvent.change(screen.getByLabelText("Title"), {
     target: { value: "`  `" },
   });
+
   await applyMetadata();
   expect(screen.getByLabelText("Markdown documentation")).toHaveValue("# `  `");
 });
@@ -674,6 +830,7 @@ test("dirty work guards links outside the React navigation tree", async () => {
   link.href = "/dashboard";
   link.textContent = "External menu destination";
   document.body.append(link);
+
   try {
     await userEvent.click(link);
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
@@ -692,6 +849,7 @@ test("pending deletion blocks saves and a hidden editor ignores its late respons
         finish = resolve;
       }),
   );
+
   vi.stubGlobal("fetch", fetch);
   const scene = (mode: "visible" | "hidden") => (
     <NavigationGuard>
@@ -700,6 +858,7 @@ test("pending deletion blocks saves and a hidden editor ignores its late respons
       </Activity>
     </NavigationGuard>
   );
+
   const view = render(scene("visible"));
   await changeTitle("Local edit");
   await openMetadata();

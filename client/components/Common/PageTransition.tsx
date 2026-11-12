@@ -8,6 +8,7 @@ interface PageTransitionProps {
 
 export default function PageTransition({ children }: PageTransitionProps) {
   const pathname = usePathname();
+
   return (
     <ViewTransition
       key={pathname}

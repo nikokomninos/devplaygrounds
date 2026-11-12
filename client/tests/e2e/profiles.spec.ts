@@ -8,25 +8,32 @@ test("public profiles show escaped content in order and hide owner actions", asy
   await expect(
     page.getByRole("heading", { name: "Browser Test", exact: true }),
   ).toBeVisible();
+
   await expect(
     page.getByText(`@${publicUsername}`, { exact: true }),
   ).toBeVisible();
+
   await expect(
     page.getByText("Hello <script>world</script>", { exact: true }),
   ).toBeVisible();
+
   await expect(page.getByRole("link", { name: "Edit profile" })).toHaveCount(0);
   const avatar = await page
     .getByRole("img", { name: `${publicUsername}'s avatar` })
     .boundingBox();
+
   const heading = await page
     .getByRole("heading", { name: "Browser Test", exact: true })
     .boundingBox();
+
   const bio = await page
     .getByText("Hello <script>world</script>", { exact: true })
     .boundingBox();
+
   const playgrounds = await page
     .getByRole("heading", { name: "Playgrounds", exact: true })
     .boundingBox();
+
   expect(avatar!.x).toBeLessThan(heading!.x);
   expect(heading!.y).toBeLessThan(bio!.y);
   expect(bio!.y).toBeLessThan(playgrounds!.y);

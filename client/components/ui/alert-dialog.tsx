@@ -77,6 +77,7 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogOverlayProps) {
 
 function AlertDialogContent({ className, ...props }: AlertDialogContentProps) {
   const reduce = useReducedMotion();
+
   return (
     <AlertDialogPortal forceMount>
       <AlertDialogOverlay />
@@ -155,6 +156,7 @@ function AlertDialogCancel({ className, ...props }: AlertDialogCancelProps) {
     />
   );
 }
+
 export {
   AlertDialog,
   AlertDialogPortal,

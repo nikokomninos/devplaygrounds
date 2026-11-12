@@ -9,10 +9,12 @@ test("desktop navigation stays in place while Clerk initializes", async ({
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
+
   await page.route("**/clerk.browser.js*", async (route) => {
     await gate;
     await route.continue();
   });
+
   await page.goto("/", { waitUntil: "commit" });
   const theme = page.getByRole("button", { name: "Choose theme" });
   await expect(theme).toBeVisible();
@@ -21,6 +23,7 @@ test("desktop navigation stays in place while Clerk initializes", async ({
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
   ).toBeVisible();
+
   await page.waitForFunction("window.Clerk?.loaded === true");
   const after = await theme.boundingBox();
   expect(after!.x).toBeCloseTo(before!.x, 0);
@@ -35,16 +38,19 @@ test("mobile navigation keeps its position through auth initialization", async (
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
+
   await page.route("**/clerk.browser.js*", async (route) => {
     await gate;
     await route.continue();
   });
+
   await page.goto("/", { waitUntil: "commit" });
   const toggle = page.getByRole("button", { name: "Open navigation" });
   await expect(toggle).toBeVisible();
   expect(
     (await page.getByRole("navigation").first().boundingBox())!.height,
   ).toBe(42);
+
   const before = await toggle.boundingBox();
   release();
   await page.waitForFunction("window.Clerk?.loaded === true");
@@ -55,6 +61,7 @@ test("mobile navigation keeps its position through auth initialization", async (
   await expect(
     page.getByRole("button", { name: "Close navigation" }),
   ).toBeVisible();
+
   await expect(
     page.getByRole("link", { name: "Sign In", exact: true }),
   ).toBeVisible();
@@ -72,6 +79,7 @@ test("desktop navigation uses compact controls and a structural bottom border", 
   expect(
     (await page.getByRole("navigation").first().boundingBox())!.height,
   ).toBe(48);
+
   expect(
     await page
       .getByRole("navigation")
@@ -104,11 +112,13 @@ test("navigation opens on hover and keeps FAQ available without a filled hover s
     size: getComputedStyle(element).fontSize,
     weight: getComputedStyle(element).fontWeight,
   });
+
   expect(await faq.evaluate(typography)).toEqual(
     await page
       .getByRole("button", { name: "About", exact: true })
       .evaluate(typography),
   );
+
   expect(
     await faq.evaluate((element) => getComputedStyle(element).backgroundColor),
   ).toBe("rgba(0, 0, 0, 0)");
@@ -126,6 +136,7 @@ test("theme trigger stays highlighted and clickable while its menu is open", asy
       (element) => getComputedStyle(element).backgroundColor,
     ),
   ).not.toBe("rgba(0, 0, 0, 0)");
+
   await trigger.hover();
   expect(
     await trigger.evaluate((element) => {
@@ -134,12 +145,14 @@ test("theme trigger stays highlighted and clickable while its menu is open", asy
         box.x + box.width / 2,
         box.y + box.height / 2,
       );
+
       return (
         hit?.closest("button") === element &&
         getComputedStyle(hit).cursor === "pointer"
       );
     }),
   ).toBe(true);
+
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(

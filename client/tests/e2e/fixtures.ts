@@ -34,6 +34,7 @@ export const test = base.extend<{ publicUsername: string }>({
     await django(
       `from api.models import User; User.objects.create(clerk_user_id='${username}', username='${username}', display_name='Browser Test', bio='Hello <script>world</script>')`,
     );
+
     try {
       await provide(username);
     } finally {
@@ -43,4 +44,5 @@ export const test = base.extend<{ publicUsername: string }>({
     }
   },
 });
+
 export { expect };

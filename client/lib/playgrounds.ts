@@ -5,7 +5,7 @@ export interface PlaygroundContent {
   language: "cpp";
   markdown: string;
   source: string;
-  stdin: string;
+  arguments: string;
   tags: string[];
 }
 
@@ -26,15 +26,20 @@ export function normalizeTags(tags: string[]) {
 /** Checks metadata for both local Apply and Save; the server validates it again. */
 export function metadataErrors(metadata: PlaygroundMetadata) {
   const errors: Record<string, string> = {};
+
   if (Array.from(metadata.title.trim()).length > 120)
     errors.title = "Use at most 120 characters.";
+
   if (Array.from(metadata.description.trim()).length > 500)
     errors.description = "Use at most 500 characters.";
+
   const tags = normalizeTags(metadata.tags);
+
   if (tags.some((tag) => !/^[a-z0-9_-]{2,30}$/.test(tag)))
     errors.tags =
       "Tags must use 2–30 letters, digits, underscores, or hyphens. Spaces become underscores.";
   else if (tags.length > 5) errors.tags = "Use at most five tags.";
+
   return errors;
 }
 
@@ -92,9 +97,13 @@ export type ApiResult<T> =
 
 export function playgroundQuery(query: PlaygroundQuery = {}) {
   const params = new URLSearchParams();
+
   if (query.status) params.set("status", query.status);
+
   if (query.page !== undefined) params.set("page", String(query.page));
+
   if (query.size !== undefined) params.set("size", String(query.size));
+
   return params.toString();
 }
 
@@ -103,8 +112,11 @@ export function fieldError(
   field: string,
 ): string | undefined {
   const value = errors?.[field];
+
   if (typeof value === "string") return value;
+
   if (Array.isArray(value)) return value.join(" ");
+
   if (value)
     return Object.keys(value)
       .map((key) => fieldError(value, key))

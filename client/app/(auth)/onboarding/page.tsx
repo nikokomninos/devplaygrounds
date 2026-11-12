@@ -6,7 +6,9 @@ import { requireProfile } from "@/lib/server/profiles";
 
 async function Onboarding() {
   const profile = await requireProfile("/onboarding");
+
   if (profile.onboarding_complete) redirect("/dashboard");
+
   return <OnboardingForm />;
 }
 

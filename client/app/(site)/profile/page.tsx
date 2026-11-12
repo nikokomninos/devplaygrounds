@@ -5,6 +5,7 @@ import { requireOnboardedProfile } from "@/lib/server/profiles";
 
 async function MyProfile() {
   const profile = await requireOnboardedProfile("/profile");
+
   return redirect(`/users/${profile.username}`);
 }
 

@@ -29,6 +29,7 @@ export default function AuthControls({
       className={`inline-block animate-pulse rounded-md bg-muted motion-reduce:animate-none ${mobile ? "size-10" : "size-7"}`}
     />
   );
+
   return (
     <div
       className={

@@ -14,13 +14,19 @@ async function EditPlayground({ params }: EditPlaygroundPageProps) {
   const { id } = await params;
   await requireOnboardedProfile(`/playgrounds/${encodeURIComponent(id)}/edit`);
   const result = await getPlayground(id);
+
   if (!result.ok) {
     if (result.problem.status === 404) notFound();
+
     if (result.problem.status === 401) redirect("/sign-in");
+
     throw new Error("Unable to load this playground. Try again.");
   }
+
   const { userId } = await auth();
+
   if (!userId) redirect("/sign-in");
+
   return <PlaygroundEditor key={id} initial={result.data} accountId={userId} />;
 }
 

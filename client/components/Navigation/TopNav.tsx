@@ -6,11 +6,13 @@ import AuthControls from "./AuthControls";
 
 async function DashboardNavigation({ mobile = false }: { mobile?: boolean }) {
   const { userId } = await auth();
+
   return <DashboardLink mobile={mobile} initialSignedIn={Boolean(userId)} />;
 }
 
 async function AccountNavigation({ mobile = false }: { mobile?: boolean }) {
   const { userId } = await auth();
+
   return <AuthControls mobile={mobile} initialSignedIn={Boolean(userId)} />;
 }
 

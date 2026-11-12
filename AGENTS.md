@@ -21,6 +21,10 @@ down into sub-steps and providing code snippets.
 - Keep meaningful data types and named props interfaces. Avoid redundant declarations, unnecessary assertions, and types that merely rename others.
 - Keep changes focused. Do not introduce generic utilities or configuration for hypothetical future needs.
 
+## Code spacing
+
+- Use a single blank line between logical steps across client, server, and worker code, including tests. Separate guard clauses, control-flow blocks, returns, and multiline operations from surrounding statements; add a blank line between an operation and its error check. Keep closely related declarations and assignments together, and leave blank lines empty.
+
 ## Frontend code style
 
 - Define every component's props in a corresponding named interface (`ComponentNameProps`), rather than an inline object type or type alias. However, if there is only one prop being passed, you may ignore creating an interface.

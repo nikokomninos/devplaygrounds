@@ -1,0 +1,68 @@
+# Interactive Linux execution
+
+Ticket 02 adds `playground-compile --session` alongside the compile-only command. Provision the dedicated Linux VM with `provision.sh` before using it. The VM is local tooling; no browser or public listener is enabled by this ticket.
+
+The first JSON line on stdin contains `source` and an `arguments` array. Later lines contain `type: input` with base64 `data`, `type: resize` with `rows`/`cols`, or `type: stop`. EOF cancels execution. Input chunks are limited to 4 KiB and queues are bounded; input flooding terminates the session rather than blocking supervision.
+
+Output JSON lines contain `diagnostics` or `output` events with base64 bytes, a `running` event with `runtime_seconds: 120`, and a terminal `result` with an outcome. Preserve the bytes rather than interpreting them as HTML. Compiler and runtime output share a 64 KiB limit. Input echo is ordinary terminal output; no independent stdin transcript is recorded.
+
+Each session is a transient systemd service with its own 64 MiB tmpfs workspace. Compilation uses the existing GCC/nsjail profile. Runtime lowers the aggregate memory bound to 256 MiB and the service task limit to 16; the runtime namespace has an additional bounded scratch tmpfs. Separate child cgroups count sandbox CPU without charging the Go coordinator. Compiler CPU is limited to 10 seconds, runtime CPU to 2 seconds, and runtime wall time to 120 seconds. Sampling is every 20 ms, with bounded output writes of at most 100 ms; scheduling may cause small enforcement overshoot.
+
+The trusted C terminal launcher makes the program a child of namespace PID 1 and places its process group in the terminal foreground. This preserves both default Ctrl+C termination and custom interrupt handlers without interrupting nsjail's supervisor. It launches the compiled executable directly, never a shell. A fresh PTY restores terminal settings between sessions.
+
+Stop and failures kill the sandbox namespace; systemd kills all remaining service descendants. `ExecStopPost` unmounts and removes source/binary workspace even if the Go coordinator is killed. The outer command forwards the final outcome only after cleanup has completed. The service has an independent 145-second lifetime bound if supervision disappears. Slow output consumers receive a bounded write timeout and trigger termination; they cannot freeze CPU/Stop checks.
+
+Run from the copied worker directory inside Linux as root:
+
+```sh
+sudo systemctl stop playground-worker
+SANDBOX_INTEGRATION=1 go test -count=1 -v -timeout 60s ./...
+SANDBOX_WALL_TEST=1 go test -run TestSessionWallDeadline -count=1 -v -timeout 135s
+```
+
+Privileged tests rebuild the installed worker and terminal launcher from the current sources first. Run the full-wall test separately: session cleanup assertions assume the integration suite owns the active test sessions. Tests cover interactive prompt/arguments, interrupt handlers and default interrupts, EOF, raw input, resize, cursor bytes, CPU with open/closed terminal descriptors, output flooding, network denial, process/memory/scratch bounds, Stop, coordinator SIGKILL, and an unread output pipe. Ordinary macOS tests skip Linux integration explicitly.
+
+Stop the application worker and wait for any live sessions to finish before these tests; they assert the VM has no leftover sessions. The final isolated suite passed with `go test -race` in 21.625 seconds. A prior run sharing the VM reported overlapping workspaces, so shared-host cleanup assertions are not a valid verification setup.
+
+The two-minute wall test passed at 120.12 seconds. The Linux suite also passes the durable claim/control/report bridge and a regression with 1,150 tiny output writes. AWS and full reconnect controls remain later tickets.
+
+## Draft execution service
+
+For the already provisioned local setup, run `./scripts/dev-up.sh` from the repository root to start Compose, apply migrations, start the Lima VM, and start its worker. Run `./scripts/dev-down.sh` to stop both Compose and the VM while preserving database volumes and the VM disk. Both scripts also work when invoked from another directory. They find Lima on PATH or at the existing local installation path. Initial VM provisioning and secret setup remain separate steps below.
+
+`playground-compile --serve` listens only on VM loopback port 8801. `jobs.go` claims one Django job at a time through `/internal/worker/jobs/claim`, then exchanges lease-checked controls and reports. It has no database credentials. The loopback session handler reuses the proven supervisor rather than launching user programs itself. Failed API calls stop local work; programs are never retried automatically.
+
+Create `/etc/devplaygrounds/worker.env` in the VM with:
+
+```sh
+EXECUTION_WORKER_KEY_FILE=/etc/devplaygrounds/worker.key
+EXECUTION_API_URL=http://host.lima.internal:8080
+```
+
+Install the separately supplied worker key as a root-owned mode-600 file at that path. Django reads the same key from its `EXECUTION_WORKER_KEY_FILE`; the development Compose mount takes the host key-file path from the root `.env`. Never put the key in frontend environment variables or source control. Add `host.lima.internal` to development `DJANGO_ALLOWED_HOSTS` so VM requests can reach Django.
+
+```sh
+sudo install -m644 playground-worker.service /etc/systemd/system/playground-worker.service
+sudo systemctl daemon-reload
+sudo systemctl start playground-worker
+```
+
+The service unit requires the environment/key files first. It is intentionally not enabled automatically by provisioning. Stop it with `sudo systemctl stop playground-worker`; stop the VM with `limactl stop devplaygrounds-execution`.
+
+The browser uses xterm.js 6 and the fit addon. Next forwards authenticated four-second SSE output streams to Django and POST requests for input/resize/Stop. Django rereads bounded job state every 200 ms without holding a transaction while streaming. Each new stream rechecks Clerk/account/editor access; an eight-second client timeout handles stalled connections. Stream/input errors request Stop and attempt bounded status confirmation. Full reconnect/restart controls belong to tickets 08–09.
+
+Source and parsed arguments are immutable job snapshots, including unsaved drafts and pending argument entry. Results are requester/editor private. Input commands have increasing sequence numbers and are removed on worker acknowledgement or termination; only terminal echo can remain in retained output. Compiler diagnostics render as text outside the terminal. Clipboard/title OSC sequences and link activation are blocked.
+
+Only unpublished adjacent output bytes are coalesced. Published event indices remain stable for replay. Combined compiler/runtime bytes stay capped at 64 KiB. Transport retains at most 4,096 events including a reserved final outcome; exceeding this control/event budget stops execution with output-limit feedback after cleanup. Input chunks are at most 4 KiB, total delivered input 64 KiB, with bounded browser/API/worker queues. Slow consumers cannot block the sandbox supervisor.
+
+## Admission and recovery
+
+PostgreSQL serializes admission and claims. Limits are eight outstanding jobs globally, one per account, three per connection peer, ten accepted jobs per account per minute, and thirty per peer per minute. Account/peer rejection returns 429; global capacity returns 503. Forwarded IP headers are ignored: local users behind the Next BFF share its conservative peer bucket. Configure a verified proxy boundary before using client IPs in deployment.
+
+Queued jobs expire after 30 seconds; disconnected sessions request termination after ten seconds without status traffic. The runtime countdown begins on the first program-running event and never restarts. Stop remains pending until the worker confirms cleanup. A 180-second fixed claim lease exceeds the independent 145-second systemd service bound, so an interrupted worker cannot overlap its replacement. Expired reports cannot revive recovered jobs.
+
+The Compose `execution-reconciler` service runs `python manage.py reconcile_executions --watch` every second, independently of browsers and the Go worker. Claims/status requests also reconcile deadlines. Run migrations before starting this service. A production deployment must keep `/internal/worker/` off public ingress, use a private authenticated connection, and run the reconciler alongside Django; public ingress and AWS deployment are ticket 12.
+
+## Verification
+
+`server/api/tests/test_executions.py` exercises authorization, immutable claims, single-slot/account admission races, cancel-versus-claim, repeated Stop, stale reports, deadlines, input acknowledgement, capacity and forwarded-IP spoofing against PostgreSQL. Browser workflow tests are in `client/tests/e2e/executions.spec.ts`; enable them with `EXECUTION_INTEGRATION=1` and a disposable onboarded `PLAYWRIGHT_AUTH_STATE`. A plain passing/skipped Playwright run does not establish authenticated execution.
