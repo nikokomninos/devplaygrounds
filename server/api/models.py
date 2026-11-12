@@ -102,7 +102,10 @@ class ExecutionJob(models.Model):
         FAILED = "FAILED"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    requester = models.ForeignKey(User, on_delete=models.CASCADE, related_name="executions")
+    requester = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.CASCADE, related_name="executions"
+    )
+    anonymous_visitor = models.UUIDField(null=True, blank=True)
     editor_session = models.UUIDField()
     playground = models.ForeignKey(Playground, null=True, blank=True, on_delete=models.SET_NULL)
     source = models.TextField()
@@ -128,9 +131,25 @@ class ExecutionJob(models.Model):
     last_seen_at = models.DateTimeField(default=timezone.now)
     toolchain = models.CharField(max_length=64, default="gcc-14.2.0-c++23-linux-arm64")
 
+    @property
+    def owner_identity(self):
+        if self.requester_id is not None:
+            return str(self.requester_id)
+
+        return f"anon:{self.anonymous_visitor}"
+
     class Meta:
         indexes = [models.Index(fields=["state", "created_at"], name="execution_queue_order")]
         constraints = [models.UniqueConstraint(
             fields=["requester"], condition=models.Q(state__in=["QUEUED", "RUNNING"]),
             name="execution_one_outstanding",
+        ), models.UniqueConstraint(
+            fields=["anonymous_visitor"], condition=models.Q(state__in=["QUEUED", "RUNNING"]),
+            name="execution_one_anonymous_outstanding",
+        ), models.CheckConstraint(
+            condition=(
+                models.Q(requester__isnull=False, anonymous_visitor__isnull=True)
+                | models.Q(requester__isnull=True, anonymous_visitor__isnull=False)
+            ),
+            name="execution_requester_identity",
         )]

@@ -13,20 +13,21 @@ from uuid import UUID, uuid4
 from django.conf import settings
 from django.core import signing
 from django.db import transaction
+from django.db.models import Q
 from django.core.serializers.json import DjangoJSONEncoder
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from asgiref.sync import sync_to_async
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, AuthenticationFailed, ValidationError
+from rest_framework.exceptions import APIException, AuthenticationFailed, NotAuthenticated, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from api.models import ExecutionJob, ExecutionQueue, Playground
 from api.arguments import parse_arguments
 from api.playground_serializers import UTF8TextField, TextField
-from api.views.playgrounds import PlaygroundAPIView, ProblemAPIView
+from api.views.playgrounds import ProblemAPIView
 
 
 ACTIVE = [ExecutionJob.State.QUEUED, ExecutionJob.State.RUNNING]
@@ -104,9 +105,62 @@ def editor_identity(request):
         raise ValidationError({"editor_session": "A valid editor session is required."}) from None
 
 
-class ExecutionSubmitView(PlaygroundAPIView):
+class ExecutionAPIView(ProblemAPIView):
+    permission_classes = [AllowAny]
+
+    def requester(self, request, *, create=False):
+        if request.user is not None:
+            return {"requester": request.user, "anonymous_visitor": None}
+
+        try:
+            visitor = UUID(signing.loads(request.COOKIES.get("execution_visitor", ""), salt="execution-visitor"))
+        except (signing.BadSignature, ValueError, TypeError):
+            if not create:
+                raise NotFound() from None
+
+            visitor = uuid4()
+
+        return {"requester": None, "anonymous_visitor": visitor}
+
+
+class ExecutionIdentityView(ExecutionAPIView):
+    """Initializes visitor ownership before an anonymous editor submits any work."""
+
     def post(self, request):
+        response = Response(status=204)
+
+        if request.user is not None:
+            return response
+
+        try:
+            self.requester(request)
+        except NotFound:
+            requester = self.requester(request, create=True)
+            response.set_cookie(
+                "execution_visitor", signing.dumps(str(requester["anonymous_visitor"]), salt="execution-visitor"),
+                httponly=True, secure=not settings.DEBUG, samesite="Lax", path="/api/executions",
+            )
+
+        return response
+
+
+class ExecutionSubmitView(ExecutionAPIView):
+    def post(self, request):
+        if request.user is None and (not isinstance(request.data, dict) or not request.data.get("playground_id")):
+            raise NotAuthenticated("A published playground is required for anonymous execution.")
+
+        if (
+            request.user is not None and not request.user.username
+            and (not isinstance(request.data, dict) or not request.data.get("playground_id"))
+        ):
+            raise PermissionDenied("Complete onboarding before running private playgrounds.", code="onboarding_required")
+
         editor = editor_identity(request)
+        try:
+            requester = self.requester(request)
+        except NotFound:
+            raise NotAuthenticated("Initialize an execution visitor before submitting a run.") from None
+
         serializer = ExecutionSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
@@ -119,7 +173,12 @@ class ExecutionSubmitView(PlaygroundAPIView):
         with transaction.atomic():
             if playground_id:
                 # Match draft deletion's lock order before locking related jobs.
-                get_object_or_404(Playground.objects.select_for_update(), pk=playground_id, author=request.user)
+                access = Q(status=Playground.Status.PUBLISHED)
+
+                if request.user is not None and request.user.username:
+                    access |= Q(author=request.user)
+
+                get_object_or_404(Playground.objects.select_for_update().filter(access), pk=playground_id)
 
             ExecutionQueue.objects.select_for_update().get_or_create(pk=1)
             now = timezone.now()
@@ -130,7 +189,7 @@ class ExecutionSubmitView(PlaygroundAPIView):
 
             outstanding = ExecutionJob.objects.filter(state__in=ACTIVE)
 
-            if outstanding.filter(requester=request.user).exists():
+            if outstanding.filter(**requester).exists():
                 raise ExecutionLimited()
 
             if outstanding.count() >= 8:
@@ -138,17 +197,17 @@ class ExecutionSubmitView(PlaygroundAPIView):
 
             recent = ExecutionJob.objects.filter(created_at__gte=now-timedelta(minutes=1))
 
-            if outstanding.filter(peer_ip=peer).count() >= 3 or recent.filter(peer_ip=peer).count() >= 30 or recent.filter(requester=request.user).count() >= 10:
+            if outstanding.filter(peer_ip=peer).count() >= 3 or recent.filter(peer_ip=peer).count() >= 30 or recent.filter(**requester).count() >= 10:
                 raise ExecutionLimited()
 
-            job = ExecutionJob.objects.create(requester=request.user, editor_session=editor, playground_id=playground_id, peer_ip=peer, created_at=now, last_seen_at=now, **values)
+            job = ExecutionJob.objects.create(**requester, editor_session=editor, playground_id=playground_id, peer_ip=peer, created_at=now, last_seen_at=now, **values)
 
         return Response(public_job(job), status=202, headers={"Location": f"/api/executions/{job.id}"})
 
 
-class ExecutionDetailView(PlaygroundAPIView):
+class ExecutionDetailView(ExecutionAPIView):
     def owned(self, request, job_id):
-        return get_object_or_404(ExecutionJob.objects.select_for_update(), pk=job_id, requester=request.user, editor_session=editor_identity(request))
+        return get_object_or_404(ExecutionJob.objects.select_for_update(), pk=job_id, **self.requester(request), editor_session=editor_identity(request))
 
     def get(self, request, job_id):
         with transaction.atomic():
@@ -274,7 +333,7 @@ class ExecutionTerminalTicketView(ExecutionDetailView):
             if job.state not in ACTIVE or job.cancel_requested:
                 raise ExecutionConflict()
 
-            ticket = signing.dumps({"job": str(job.id), "owner": str(job.requester_id), "editor": str(job.editor_session)}, salt="execution-terminal")
+            ticket = signing.dumps({"job": str(job.id), "owner": job.owner_identity, "editor": str(job.editor_session)}, salt="execution-terminal")
 
         return Response({"ticket": ticket})
 
@@ -334,7 +393,7 @@ class WorkerClaimView(WorkerAPIView):
             job.lease_expires_at = now+timedelta(seconds=180)
             job.save()
 
-            return Response({"id": str(job.id), "lease": str(job.lease), "lease_expires_at": job.lease_expires_at, "owner": str(job.requester_id), "editor": str(job.editor_session), "source": job.source, "arguments": job.arguments, "rows": job.rows, "cols": job.cols})
+            return Response({"id": str(job.id), "lease": str(job.lease), "lease_expires_at": job.lease_expires_at, "owner": job.owner_identity, "editor": str(job.editor_session), "source": job.source, "arguments": job.arguments, "rows": job.rows, "cols": job.cols})
 
 
 class WorkerControlView(WorkerAPIView):

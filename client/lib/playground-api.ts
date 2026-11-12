@@ -104,3 +104,17 @@ export function deletePlayground(id: string, version: number) {
 export function getPlayground(id: string) {
   return request<Playground>(`/api/me/playgrounds/${encodeURIComponent(id)}`);
 }
+
+export function setPublication(
+  id: string,
+  version: number,
+  publish: boolean,
+  accountId: string,
+) {
+  return request<Playground>(
+    `/api/playgrounds/${encodeURIComponent(id)}/${publish ? "publish" : "unpublish"}`,
+    "POST",
+    { version },
+    accountId,
+  );
+}

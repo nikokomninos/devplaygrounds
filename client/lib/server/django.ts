@@ -1,4 +1,4 @@
-/** Forwards authenticated requests to Django, enforcing mutation origin and account checks. */
+/** Forwards API requests with origin, account, and private execution-cookie checks. */
 import "server-only";
 
 import { auth } from "@clerk/nextjs/server";
@@ -19,6 +19,8 @@ export async function forwardToDjango(
   request?: Request,
 ) {
   const headers = { "Cache-Control": "no-store" };
+  const execution =
+    path === "/api/executions" || path.startsWith("/api/executions/");
 
   function failure(
     status: 401 | 403 | 415 | 502,
@@ -93,7 +95,8 @@ export async function forwardToDjango(
       const expectedAccount = request?.headers.get("X-Playground-Account");
       token = await getToken();
 
-      if (!token) return failure(401, "Sign in required.", "not_authenticated");
+      if (!token && !execution)
+        return failure(401, "Sign in required.", "not_authenticated");
 
       if (expectedAccount && userId !== expectedAccount) {
         return failure(
@@ -104,11 +107,20 @@ export async function forwardToDjango(
       }
     }
 
+    const visitorCookie = execution
+      ? request?.headers
+          .get("Cookie")
+          ?.split(";")
+          .map((cookie) => cookie.trim())
+          .find((cookie) => cookie.startsWith("execution_visitor="))
+      : undefined;
+
     const response = await fetch(`${process.env.API_URL}${path}`, {
       method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "Content-Type": "application/json",
+        ...(visitorCookie ? { Cookie: visitorCookie } : {}),
         ...(request?.headers.get("X-Execution-Session")
           ? {
               "X-Execution-Session": request.headers.get(
@@ -126,6 +138,9 @@ export async function forwardToDjango(
     });
 
     const challenge = response.headers.get("WWW-Authenticate");
+    const visitorSetCookie = execution
+      ? response.headers.get("Set-Cookie")
+      : null;
 
     return new Response(response.body, {
       status: response.status,
@@ -134,6 +149,7 @@ export async function forwardToDjango(
         "Content-Type":
           response.headers.get("Content-Type") ?? "application/json",
         ...(challenge ? { "WWW-Authenticate": challenge } : {}),
+        ...(visitorSetCookie ? { "Set-Cookie": visitorSetCookie } : {}),
       },
     });
   } catch {

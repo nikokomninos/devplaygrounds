@@ -10,7 +10,7 @@ import "@xterm/xterm/css/xterm.css";
 
 interface ExecutionTerminalProps {
   argumentsControl: ReactNode;
-  accountId: string;
+  accountId: string | null;
   source: string;
   arguments: string;
   playgroundId?: string;
@@ -98,7 +98,7 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
       headers: {
         "Content-Type": "application/json",
         "X-Execution-Session": identity.current,
-        "X-Playground-Account": props.accountId,
+        ...(props.accountId ? { "X-Playground-Account": props.accountId } : {}),
       },
       ...(value ? { body: JSON.stringify(value) } : {}),
       signal:
@@ -549,6 +549,16 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
       setStopping(false);
       setOpened(true);
       const term = await loadTerminal();
+
+      if (!props.accountId) {
+        // Serialize first-visit cookies across tabs before admitting a run.
+        await navigator.locks.request("execution-visitor", () =>
+          request("/identity", {}),
+        );
+      }
+
+      if (!active.current) return;
+
       const response = await request("", {
         ...captured,
         playground_id: props.playgroundId,

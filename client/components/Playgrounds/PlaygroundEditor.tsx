@@ -117,6 +117,36 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
                 : "Saved"}
           </span>
           <Button onClick={() => setMetadataOpen(true)}>Settings</Button>
+          {editor.saved?.status === "PUBLISHED" ? (
+            <>
+              <a
+                href={`/playgrounds/${editor.saved.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm underline transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+              >
+                View public
+              </a>
+              <Button
+                onClick={() => void editor.changePublication(false)}
+                disabled={!editor.canChangePublication}
+              >
+                Unpublish
+              </Button>
+            </>
+          ) : (
+            <Button
+              onClick={() => void editor.changePublication(true)}
+              disabled={
+                !editor.canChangePublication || editor.dirty || metadataDirty
+              }
+              title={
+                editor.dirty ? "Save your changes before publishing" : undefined
+              }
+            >
+              Publish
+            </Button>
+          )}
           <Button
             variant="constructive"
             onClick={() => void editor.save()}

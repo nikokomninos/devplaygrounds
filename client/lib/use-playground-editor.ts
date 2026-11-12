@@ -18,6 +18,7 @@ import {
   deletePlayground,
   getPlayground,
   updatePlayground,
+  setPublication,
 } from "./playground-api";
 
 const starterContent: PlaygroundContent = {
@@ -356,6 +357,44 @@ export function usePlaygroundEditor(
     }
   }
 
+  /** Changes visibility without replacing local edits made during the request. */
+  async function changePublication(publish: boolean) {
+    if (
+      !saved ||
+      pending.current ||
+      saveBlocked ||
+      !isLoaded ||
+      userId !== accountId ||
+      conflicted ||
+      (publish && dirty)
+    )
+      return;
+
+    pending.current = true;
+    setActivity("saving");
+    setProblem(null);
+    const run = ++operation.current;
+
+    try {
+      const result = await setPublication(
+        saved.id,
+        saved.version,
+        publish,
+        accountId,
+      );
+
+      if (!active.current || run !== operation.current) return;
+
+      if (result.ok) setSaved(result.data);
+      else reportProblem(result.problem);
+    } finally {
+      if (active.current && run === operation.current) {
+        pending.current = false;
+        setActivity(null);
+      }
+    }
+  }
+
   /** Replaces local edits only after confirmation and a successful reload. */
   async function reload() {
     if (
@@ -462,6 +501,15 @@ export function usePlaygroundEditor(
     accountChanged,
     canSave,
     canDelete,
+    changePublication,
+    canChangePublication:
+      Boolean(saved) &&
+      !busy &&
+      !deleting &&
+      !saveBlocked &&
+      isLoaded &&
+      userId === accountId &&
+      !conflicted,
     deleting,
     deleteError,
     remove,

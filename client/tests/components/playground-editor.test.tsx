@@ -928,3 +928,75 @@ test("draft documentation starts in Preview mode", () => {
     screen.queryByLabelText("Markdown documentation"),
   ).not.toBeInTheDocument();
 });
+
+test("publishing requires saved edits and unpublishing retains local changes", async () => {
+  const fetch = vi.fn(async (url: string) =>
+    Response.json({
+      ...playground,
+      status: url.endsWith("/unpublish") ? "DRAFT" : "PUBLISHED",
+      version: url.endsWith("/unpublish") ? 3 : 2,
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+  await screen.findByRole("link", { name: "View public" });
+  expect(fetch.mock.calls[0][0]).toBe(
+    `/api/playgrounds/${playground.id}/publish`,
+  );
+  fireEvent.change(screen.getByLabelText("C++ source code"), {
+    target: { value: "local experiment" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Unpublish" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled(),
+  );
+  expect(screen.getByLabelText("C++ source code")).toHaveValue(
+    "local experiment",
+  );
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+});
+
+test("Publish cannot expose unsaved source or an unsaved new playground", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const mounted = mount();
+  fireEvent.change(screen.getByLabelText("C++ source code"), {
+    target: { value: "unsaved" },
+  });
+  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  expect(fetch).not.toHaveBeenCalled();
+  mounted.unmount();
+  mount(null);
+  await cancelMetadata();
+  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+});
+
+test("publication validation errors preserve saved visibility and local content", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json(
+        {
+          status: 400,
+          code: "validation_error",
+          detail: "Check the submitted fields.",
+          errors: { markdown: ["Documentation is required for publication."] },
+        },
+        { status: 400 },
+      ),
+    ),
+  );
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+  expect(
+    await screen.findByText("Documentation is required for publication."),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+  expect(
+    screen.queryByRole("link", { name: "View public" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText("C++ source code")).toHaveValue(
+    playground.source,
+  );
+});

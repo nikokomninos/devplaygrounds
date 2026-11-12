@@ -1,0 +1,282 @@
+import { test, expect } from "@playwright/test";
+
+const publicId = process.env.PLAYWRIGHT_PUBLIC_PLAYGROUND_ID;
+const username = process.env.PLAYWRIGHT_PUBLIC_PLAYGROUND_USERNAME;
+
+test.describe("public playground readers", () => {
+  test.skip(
+    !publicId || !username,
+    "Provide a disposable published playground ID and author username.",
+  );
+
+  for (const mobile of [false, true]) {
+    for (const theme of ["Light", "Dark"]) {
+      test(`temporary experiments on ${mobile ? "mobile" : "desktop"} in ${theme.toLowerCase()} theme`, async ({
+        page,
+      }) => {
+        if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+
+        await page.goto(`/playgrounds/${publicId}`);
+        if (mobile) {
+          await page.getByRole("button", { name: "Open navigation" }).click();
+          await page
+            .getByRole("button", { name: "Theme", exact: true })
+            .click();
+          await page.getByRole("button", { name: theme, exact: true }).click();
+        } else {
+          await page.getByRole("button", { name: "Choose theme" }).click();
+          await page
+            .getByRole("menuitem", { name: theme, exact: true })
+            .click();
+        }
+        await expect(page.getByTestId("playground-workspace")).toBeVisible();
+        await expect(
+          page.getByRole("region", { name: "Documentation", exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("tab", { name: "Write", exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("button", { name: "Save", exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("button", { name: "Settings", exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("link", { name: "Edit", exact: true }),
+        ).toHaveCount(0);
+        const editor = page.getByRole("textbox", { name: "C++ source code" });
+        await expect(editor).toBeVisible();
+        const loaded = await page.locator(".view-lines").innerText();
+        await editor.focus();
+        await page.keyboard.press("Control+a");
+        await page.keyboard.insertText("// temporary reader experiment");
+        await expect(page.locator(".view-lines")).toContainText(
+          "temporary reader experiment",
+        );
+        await page
+          .getByRole("button", { name: "Arguments", exact: true })
+          .click();
+        const argumentsInput = page.getByRole("textbox", {
+          name: "Command-line arguments",
+        });
+        const originalArguments = await argumentsInput.inputValue();
+        await argumentsInput.fill('"temporary argument"');
+        await page.getByRole("button", { name: "Reset", exact: true }).click();
+        await expect(argumentsInput).toHaveValue(originalArguments);
+        await expect
+          .poll(() => page.locator(".view-lines").innerText())
+          .toBe(loaded);
+        await editor.focus();
+        await page.keyboard.press("Control+a");
+        await page.keyboard.insertText("// discarded on reload");
+        await page.reload();
+        await expect
+          .poll(() => page.locator(".view-lines").innerText())
+          .toBe(loaded);
+        await expect(
+          page.getByRole("button", { name: "Run", exact: true }),
+        ).toBeEnabled();
+        await page.locator(`a[href="/users/${username}"]`).click();
+        await expect(page).toHaveURL(new RegExp(`/users/${username}$`));
+        await expect(
+          page.locator(`a[href="/playgrounds/${publicId}"]`),
+        ).toBeVisible();
+      });
+    }
+  }
+});
+
+test.describe("author publication", () => {
+  test.skip(
+    !process.env.PLAYWRIGHT_AUTH_STATE,
+    "Provide an onboarded disposable Clerk session.",
+  );
+  test.use({ storageState: process.env.PLAYWRIGHT_AUTH_STATE });
+
+  test("publish saved content, reject dirty publication, and unpublish without saving local edits", async ({
+    page,
+    browser,
+  }) => {
+    await page.goto("/dashboard");
+    const created = await page.request.post("/api/playgrounds", {
+      data: {
+        request_id: crypto.randomUUID(),
+        title: "Publishing acceptance",
+        description: "A complete public example.",
+        markdown: "# Publishing acceptance\n\nDocumentation.",
+        source: "int main() {}\n",
+      },
+    });
+    expect(created.status()).toBe(201);
+    const saved = await created.json();
+    const reader = await browser.newContext();
+
+    try {
+      await page.goto(`/playgrounds/${saved.id}/edit`);
+      const editor = page.getByRole("textbox", { name: "C++ source code" });
+      await editor.focus();
+      await page.keyboard.press("Control+a");
+      await page.keyboard.insertText("int main() { return 1; }\n");
+      await expect(
+        page.getByRole("button", { name: "Publish", exact: true }),
+      ).toBeDisabled();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await expect(
+        page.getByRole("link", { name: "View public", exact: true }),
+      ).toHaveAttribute("href", `/playgrounds/${saved.id}`);
+      await expect(page).toHaveURL(
+        new RegExp(`/playgrounds/${saved.id}/edit$`),
+      );
+      const visitor = await reader.newPage();
+      await visitor.goto(`/playgrounds/${saved.id}`);
+      await expect(
+        visitor.getByRole("heading", {
+          name: "Publishing acceptance",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await editor.focus();
+      await page.keyboard.press("Control+a");
+      await page.keyboard.insertText("// unsaved private work");
+      await page
+        .getByRole("button", { name: "Unpublish", exact: true })
+        .click();
+      await expect(
+        page.getByRole("button", { name: "Publish", exact: true }),
+      ).toBeDisabled();
+      await expect(page.locator(".view-lines")).toContainText(
+        "unsaved private work",
+      );
+      await visitor.reload();
+      await expect(
+        visitor.getByText("Page not found", { exact: true }),
+      ).toBeVisible();
+      const persisted = await page.request.get(
+        `/api/me/playgrounds/${saved.id}`,
+      );
+      expect(await persisted.json()).toMatchObject({
+        status: "DRAFT",
+        source: "int main() { return 1; }\n",
+      });
+    } finally {
+      await reader.close();
+      const response = await page.request.get(
+        `/api/me/playgrounds/${saved.id}`,
+      );
+
+      if (response.ok()) {
+        const current = await response.json();
+        await page.request.delete(
+          `/api/playgrounds/${saved.id}?version=${current.version}`,
+        );
+      }
+    }
+  });
+});
+
+test("anonymous readers run temporary code and keep output private", async ({
+  page,
+  browser,
+}) => {
+  test.skip(
+    !publicId || process.env.EXECUTION_INTEGRATION !== "1",
+    "Requires a published fixture and provisioned execution worker.",
+  );
+  test.setTimeout(90000);
+  await page.goto(`/playgrounds/${publicId}`);
+  const editor = page.getByRole("textbox", { name: "C++ source code" });
+  await editor.focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText(
+    '#include <iostream>\nint main(int argc, char** argv) { std::cout << "ANON_OK:" << (argc > 1 ? argv[1] : "none") << std::endl; }',
+  );
+  await page.getByRole("button", { name: "Arguments", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Command-line arguments" })
+    .fill('"reader argument"');
+  const submission = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/executions") &&
+      response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  const accepted = await submission;
+  expect(accepted.status()).toBe(202);
+  const run = await accepted.json();
+  const session = accepted.request().headers()["x-execution-session"];
+  const other = await browser.newContext();
+
+  try {
+    const denied = await other.request.get(`/api/executions/${run.id}`, {
+      headers: { "X-Execution-Session": session },
+    });
+    expect(denied.status()).toBe(404);
+    await expect(page.getByLabel("Execution terminal")).toContainText(
+      "ANON_OK:reader argument",
+      { timeout: 60000 },
+    );
+    await expect(
+      page.getByText("Finished successfully.", { exact: true }),
+    ).toBeVisible({ timeout: 60000 });
+    await page.reload();
+    await expect(page.locator(".view-lines")).not.toContainText("ANON_OK");
+  } finally {
+    await other.close();
+  }
+});
+
+test("fresh anonymous tabs share one outstanding-run limit and keep run access", async ({
+  page,
+  context,
+}) => {
+  test.skip(!publicId, "Requires a disposable published playground.");
+  const second = await context.newPage();
+  const pages = [page, second];
+  await Promise.all(
+    pages.map(async (tab) => {
+      await tab.goto(`/playgrounds/${publicId}`);
+      await tab.getByRole("textbox", { name: "C++ source code" }).focus();
+      await tab.keyboard.press("Control+a");
+      await tab.keyboard.insertText(
+        "#include <unistd.h>\nint main(){char c;read(0,&c,1);}",
+      );
+    }),
+  );
+  const submissions = pages.map((tab) =>
+    tab.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/executions") &&
+        response.request().method() === "POST",
+    ),
+  );
+  await Promise.all(
+    pages.map((tab) =>
+      tab.getByRole("button", { name: "Run", exact: true }).click(),
+    ),
+  );
+  const responses = await Promise.all(submissions);
+  expect(responses.map((response) => response.status()).sort()).toEqual([
+    202, 429,
+  ]);
+  const accepted = responses.find((response) => response.status() === 202)!;
+  const run = await accepted.json();
+  const headers = {
+    "X-Execution-Session": accepted.request().headers()["x-execution-session"],
+  };
+
+  try {
+    const accessible = await context.request.get(`/api/executions/${run.id}`, {
+      headers,
+    });
+    expect(accessible.status()).toBe(200);
+  } finally {
+    await context.request.post(`/api/executions/${run.id}`, {
+      headers,
+      data: { type: "stop" },
+    });
+    await second.close();
+  }
+});

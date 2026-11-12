@@ -98,3 +98,47 @@ class ConcurrentPlaygroundTests(TransactionTestCase):
         self.assertEqual([code for code, _ in results], [201, 201])
         self.assertEqual(results[0][1]["tags"], ["another_tag", "shared_tag"])
         self.assertEqual(results[1][1]["tags"], ["another_tag", "shared_tag"])
+
+    def test_publish_racing_save_never_publishes_unreviewed_content(self):
+        saved = self.client.post("/api/playgrounds", draft_payload(), format="json").json()
+        path = f"/api/playgrounds/{saved['id']}"
+        content = draft_payload(version=1, title="Concurrent change")
+        content.pop("request_id")
+        results = self.submit_together([
+            (self.user.pk, "post", path + "/publish", {"version": 1}),
+            (self.user.pk, "put", path, content),
+        ])
+
+        self.assertEqual(sorted(code for code, _ in results), [200, 409])
+        reopened = self.client.get(f"/api/me/playgrounds/{saved['id']}").json()
+        published = APIClient().get(path)
+
+        if results[0][0] == 200:
+            self.assertEqual(published.status_code, 200)
+            self.assertEqual(published.json()["title"], saved["title"])
+            self.assertEqual(reopened["status"], "PUBLISHED")
+        else:
+            self.assertEqual(published.status_code, 404)
+            self.assertEqual(reopened["title"], "Concurrent change")
+            self.assertEqual(reopened["status"], "DRAFT")
+
+        self.assertEqual(reopened["version"], 2)
+
+    def test_publish_racing_delete_never_resurrects_deleted_content(self):
+        saved = self.client.post("/api/playgrounds", draft_payload(), format="json").json()
+        path = f"/api/playgrounds/{saved['id']}"
+        results = self.submit_together([
+            (self.user.pk, "post", path + "/publish", {"version": 1}),
+            (self.user.pk, "delete", path + "?version=1", None),
+        ])
+        codes = sorted(code for code, _ in results)
+
+        self.assertIn(codes, ([200, 409], [204, 404]))
+        public = APIClient().get(path)
+
+        if codes == [200, 409]:
+            self.assertEqual(public.status_code, 200)
+            self.assertEqual(public.json()["version"], 2)
+        else:
+            self.assertEqual(public.status_code, 404)
+            self.assertEqual(self.client.get(f"/api/me/playgrounds/{saved['id']}").status_code, 404)

@@ -1,10 +1,11 @@
-"""Handles author-owned drafts, creation retries, and version-checked mutations."""
+"""Handles private authoring, publication, and version-checked mutations."""
 
 from http import HTTPStatus
 from uuid import UUID
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
@@ -20,6 +21,7 @@ from api.playground_serializers import (
     PlaygroundSerializer,
     PlaygroundSummarySerializer,
     PlaygroundUpdateSerializer,
+    validate_published_content,
 )
 
 
@@ -177,6 +179,34 @@ class PlaygroundDetailView(PlaygroundAPIView):
 
 
 class PlaygroundMutationView(PlaygroundAPIView):
+    def get_authenticators(self):
+        if self.request.method == "GET":
+            return []
+
+        return super().get_authenticators()
+
+    def check_permissions(self, request):
+        if request.method != "GET":
+            super().check_permissions(request)
+
+    def get(self, request, playground_id):
+        try:
+            identifier = UUID(playground_id)
+        except ValueError:
+            raise NotFound() from None
+
+        playground = get_object_or_404(
+            Playground.objects.select_related("author").prefetch_related("tags"),
+            pk=identifier, status=Playground.Status.PUBLISHED,
+        )
+        content = PlaygroundSerializer(playground).data
+        content["author"] = {
+            "username": playground.author.username,
+            "display_name": playground.author.display_name,
+        }
+
+        return Response(content)
+
     def put(self, request, playground_id):
         with transaction.atomic():
             playground = get_playground(request.user, playground_id)
@@ -187,6 +217,9 @@ class PlaygroundMutationView(PlaygroundAPIView):
             # The locked version prevents overwriting changes saved in another tab.
             if content.pop("version") != playground.version:
                 raise VersionConflict()
+
+            if playground.status == Playground.Status.PUBLISHED:
+                validate_published_content(content)
 
             playground.version += 1
             save_content(playground, content)
@@ -205,3 +238,56 @@ class PlaygroundMutationView(PlaygroundAPIView):
             playground.delete()
 
         return Response(status=204)
+
+
+class PlaygroundPublicationView(PlaygroundAPIView):
+    """Changes saved content visibility without saving editor changes."""
+
+    publish = True
+
+    def post(self, request, playground_id):
+        with transaction.atomic():
+            playground = get_playground(request.user, playground_id)
+            serializer = PlaygroundDeleteSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+
+            if serializer.validated_data["version"] != playground.version:
+                raise VersionConflict()
+
+            status = Playground.Status.PUBLISHED if self.publish else Playground.Status.DRAFT
+
+            if self.publish:
+                validate_published_content({
+                    field: getattr(playground, field)
+                    for field in ("title", "description", "source", "markdown")
+                })
+
+            if playground.status != status:
+                playground.status = status
+                playground.published_at = timezone.now() if self.publish else None
+                playground.version += 1
+                playground.save()
+
+            return Response(PlaygroundSerializer(playground).data)
+
+
+class PublicPlaygroundListView(ProblemAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request, username):
+        author = get_object_or_404(User, username=username.lower())
+        serializer = PlaygroundListQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        params = serializer.validated_data
+        queryset = Playground.objects.filter(
+            author=author, status=Playground.Status.PUBLISHED,
+        ).prefetch_related("tags").order_by("-published_at", "-id")
+        start = params["page"] * params["size"]
+
+        return Response({
+            "items": PlaygroundSummarySerializer(queryset[start:start + params["size"]], many=True).data,
+            "page": params["page"],
+            "size": params["size"],
+            "totalElements": queryset.count(),
+        })

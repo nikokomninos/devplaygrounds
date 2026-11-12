@@ -72,3 +72,46 @@ test("server reads go directly to Django with the current token and preserve pri
     "http://backend/api/me/playgrounds/missing%2Fid",
   );
 });
+
+test("anonymous identity bootstrap forwards only its private cookie and returns the signed visitor cookie", async () => {
+  vi.stubEnv("API_URL", "http://backend");
+  auth.mockResolvedValue({ getToken: async () => null, userId: null });
+  const fetch = vi.fn().mockResolvedValue(
+    new Response(null, {
+      status: 204,
+      headers: {
+        "Set-Cookie":
+          "execution_visitor=signed; Path=/api/executions; HttpOnly; SameSite=Lax",
+      },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+
+  const response = await forwardToDjango(
+    "/api/executions/identity",
+    "POST",
+    new Request("http://localhost/api/executions/identity", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: "unrelated=secret; execution_visitor=signed",
+        "X-Execution-Session": "editor-session",
+        "X-Anonymous-Visitor": "forged",
+      },
+      body: "{}",
+    }),
+  );
+
+  expect(response.status).toBe(204);
+  expect(fetch.mock.calls[0][1].headers).toMatchObject({
+    Cookie: "execution_visitor=signed",
+    "X-Execution-Session": "editor-session",
+  });
+  expect(fetch.mock.calls[0][1].headers).not.toHaveProperty("Authorization");
+  expect(fetch.mock.calls[0][1].headers).not.toHaveProperty(
+    "X-Anonymous-Visitor",
+  );
+  expect(response.headers.get("Set-Cookie")).toContain(
+    "execution_visitor=signed",
+  );
+});

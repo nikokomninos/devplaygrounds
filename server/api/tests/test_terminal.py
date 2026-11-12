@@ -63,7 +63,27 @@ class TerminalTests(ExecutionAPIContext, TransactionTestCase):
 
     def test_authenticated_connection_relays_ordered_bytes_and_closes_worker_on_departure(self):
         job_id = self.submit()
-        self.claim()
+        owner = self.claim().json()["owner"]
+        self.assert_connection_relays(job_id, owner)
+
+    def test_anonymous_connection_relays_private_terminal_bytes(self):
+        from api.models import Playground
+
+        playground = Playground.objects.create(author=self.user, status=Playground.Status.PUBLISHED)
+        from rest_framework.test import APIClient
+
+        self.client = APIClient()
+        self.client.credentials(HTTP_X_EXECUTION_SESSION=self.editor)
+        self.assertEqual(self.client.post("/api/executions/identity", {}, format="json").status_code, 204)
+        response = self.client.post("/api/executions", {"source": "reader", "playground_id": str(playground.pk)}, format="json")
+
+        self.assertEqual(response.status_code, 202)
+        owner = self.claim().json()["owner"]
+
+        self.assertTrue(owner.startswith("anon:"))
+        self.assert_connection_relays(response.json()["id"], owner)
+
+    def assert_connection_relays(self, job_id, owner):
         ticket = self.client.post(f"/api/executions/{job_id}/terminal-ticket", {}, format="json").json()["ticket"]
         headers = {}
         inputs = []
@@ -104,7 +124,7 @@ class TerminalTests(ExecutionAPIContext, TransactionTestCase):
 
         async_to_sync(check)()
 
-        self.assertEqual(headers["x-execution-owner"], str(self.user.pk))
+        self.assertEqual(headers["x-execution-owner"], owner)
         self.assertEqual(headers["x-execution-session"], self.editor)
         self.assertEqual(headers["authorization"], "Bearer test-only-worker-key-for-api-contracts")
         self.assertEqual(inputs, [{"type": "input", "data": "eA=="}])

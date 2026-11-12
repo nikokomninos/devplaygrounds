@@ -52,6 +52,10 @@ export interface Playground extends PlaygroundContent {
   published_at: string | null;
 }
 
+export interface PublicPlayground extends Playground {
+  author: { username: string; display_name: string };
+}
+
 export interface PlaygroundSummary extends Pick<
   Playground,
   | "id"

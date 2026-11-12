@@ -26,8 +26,15 @@ def terminal_identity(ticket, job_id):
         if not isinstance(identity, dict) or identity.get("job") != job_id:
             raise ValueError("Invalid terminal identity")
 
+        owner = identity["owner"]
+
+        if owner.startswith("anon:"):
+            requester = {"anonymous_visitor": UUID(owner.removeprefix("anon:")), "requester__isnull": True}
+        else:
+            requester = {"requester_id": int(owner)}
+
         job = ExecutionJob.objects.filter(
-            pk=job_id, requester_id=identity["owner"], editor_session=identity["editor"],
+            pk=job_id, **requester, editor_session=identity["editor"],
             state=ExecutionJob.State.RUNNING, cancel_requested=False,
             lease_expires_at__gt=timezone.now(),
         ).first()

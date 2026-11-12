@@ -7,6 +7,18 @@ from api.models import Playground
 from api.arguments import parse_arguments
 
 
+def validate_published_content(content):
+    """Published examples must remain complete on publication and live saves."""
+    errors = {
+        field: "This field is required for publication."
+        for field in ("title", "description", "source", "markdown")
+        if not content[field].strip()
+    }
+
+    if errors:
+        raise serializers.ValidationError(errors)
+
+
 class TextField(serializers.CharField):
     def to_internal_value(self, data):
         if not isinstance(data, str):
