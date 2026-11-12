@@ -13,14 +13,10 @@ export default function MarkdownPreview({ value }: { value: string }) {
         disallowedElements={["img"]}
         urlTransform={(value) => {
           try {
-            const url = new URL(
-              value,
-              typeof window === "undefined"
-                ? "http://localhost/"
-                : window.location.origin + "/",
-            );
+            // Validate protocols without resolving relative links differently during SSR.
+            const url = new URL(value, "https://markdown.invalid/");
 
-            return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+            return ["http:", "https:"].includes(url.protocol) ? value : "";
           } catch {
             return "";
           }

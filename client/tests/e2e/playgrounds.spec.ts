@@ -106,6 +106,7 @@ test.describe("authenticated private drafts", () => {
         await page.getByLabel("Add tag").press("Enter");
         await page.getByRole("button", { name: "Apply", exact: true }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page.getByRole("tab", { name: "Write", exact: true }).click();
         await page
           .getByLabel("Markdown documentation")
           .fill("# Round trip\n\nSaved documentation.");

@@ -239,10 +239,7 @@ test("first save changes the URL without losing newer documentation edits", asyn
   mount(null);
   await cancelMetadata();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  await userEvent.type(
-    screen.getByLabelText("Markdown documentation"),
-    "Newer text",
-  );
+  await userEvent.type(await documentationEditor(), "Newer text");
 
   await act(async () =>
     finish(
@@ -262,9 +259,7 @@ test("first save changes the URL without losing newer documentation edits", asyn
   );
 
   expect(window.location.pathname).toBe(`/playgrounds/${playground.id}/edit`);
-  expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
-    "Newer text",
-  );
+  expect(await documentationEditor()).toHaveValue("Newer text");
 
   expect(screen.getByText("Unsaved changes")).toBeVisible();
 });
@@ -371,7 +366,9 @@ test("recovering a draft changed in another tab never automatically overwrites i
     "changed in another tab",
   );
 
-  expect(screen.getByRole("heading", { name: "Local work" })).toBeVisible();
+  expect(
+    screen.getAllByRole("heading", { name: "Local work" })[0],
+  ).toBeVisible();
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   await userEvent.keyboard("{Control>}s{/Control}");
@@ -482,7 +479,9 @@ test("Activity hiding invalidates pending work and does not restore a stuck savi
   expect(window.location.pathname).toBe("/dashboard");
   window.history.replaceState(null, "", "/playgrounds/new");
   view.rerender(scene("visible"));
-  expect(screen.getByRole("heading", { name: "Local draft" })).toBeVisible();
+  expect(
+    screen.getAllByRole("heading", { name: "Local draft" })[0],
+  ).toBeVisible();
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
@@ -524,7 +523,7 @@ test("switching accounts blocks save and preserves the original editor", async (
 
 test("preview keeps code visible, omits images and raw HTML, and blocks unsafe links", async () => {
   mount();
-  fireEvent.change(screen.getByLabelText("Markdown documentation"), {
+  fireEvent.change(await documentationEditor(), {
     target: {
       value:
         "# Heading\n\n[safe](https://example.com) [unsafe](javascript:alert)\n\n![image](https://example.com/image.png)\n\n<script>alert(1)</script>\n\n| Col |\n| --- |\n| Value |",
@@ -681,31 +680,27 @@ test.each([
     });
 
     await applyMetadata();
-    expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
-      expected,
-    );
+    expect(await documentationEditor()).toHaveValue(expected);
 
     expect(fetch).not.toHaveBeenCalled();
     await changeTitle("Later title");
-    expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
-      expected,
-    );
+    expect(await documentationEditor()).toHaveValue(expected);
   },
 );
 
 test("typing then clearing documentation prevents generation, including saved drafts", async () => {
   mount(null);
   await cancelMetadata();
-  fireEvent.change(screen.getByLabelText("Markdown documentation"), {
+  fireEvent.change(await documentationEditor(), {
     target: { value: "authored" },
   });
 
-  fireEvent.change(screen.getByLabelText("Markdown documentation"), {
+  fireEvent.change(await documentationEditor(), {
     target: { value: "" },
   });
 
   await changeTitle("No generation");
-  expect(screen.getByLabelText("Markdown documentation")).toHaveValue("");
+  expect(await documentationEditor()).toHaveValue("");
 });
 
 test("unapplied dialog edits block shortcuts, warn on unload, and Cancel retains applied content", async () => {
@@ -722,7 +717,9 @@ test("unapplied dialog edits block shortcuts, warn on unload, and Cancel retains
   ).toBe(false);
 
   await cancelMetadata();
-  expect(screen.getByRole("heading", { name: "Binary search" })).toBeVisible();
+  expect(
+    screen.getAllByRole("heading", { name: "Binary search" })[0],
+  ).toBeVisible();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   await waitFor(() =>
     expect(
@@ -734,7 +731,7 @@ test("unapplied dialog edits block shortcuts, warn on unload, and Cancel retains
 test("saved blank documentation never generates on metadata Apply", async () => {
   mount({ ...playground, markdown: "" });
   await changeTitle("Changed saved title");
-  expect(screen.getByLabelText("Markdown documentation")).toHaveValue("");
+  expect(await documentationEditor()).toHaveValue("");
 });
 
 test("multiline metadata stays a literal paragraph in the rendered preview", async () => {
@@ -771,9 +768,7 @@ test("first-save responses preserve metadata and generated documentation applied
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   const submitted = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
   await changeTitle("Applied while saving");
-  expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
-    "# Applied while saving",
-  );
+  expect(await documentationEditor()).toHaveValue("# Applied while saving");
 
   await act(async () =>
     finish(Response.json({ ...playground, ...submitted }, { status: 201 })),
@@ -783,9 +778,7 @@ test("first-save responses preserve metadata and generated documentation applied
     screen.getByRole("heading", { name: "Applied while saving" }),
   ).toBeVisible();
 
-  expect(screen.getByLabelText("Markdown documentation")).toHaveValue(
-    "# Applied while saving",
-  );
+  expect(await documentationEditor()).toHaveValue("# Applied while saving");
 
   expect(screen.getByText("Unsaved changes")).toBeVisible();
 });
@@ -841,7 +834,7 @@ test("generated documentation preserves whitespace-only inline code", async () =
   });
 
   await applyMetadata();
-  expect(screen.getByLabelText("Markdown documentation")).toHaveValue("# `  `");
+  expect(await documentationEditor()).toHaveValue("# `  `");
 });
 
 test("dirty work guards links outside the React navigation tree", async () => {
@@ -910,5 +903,28 @@ test("the collapsed Arguments label waits for expanded controls to leave", async
 
   expect(
     screen.queryByRole("textbox", { name: "Add argument" }),
+  ).not.toBeInTheDocument();
+});
+
+async function documentationEditor() {
+  if (!screen.queryByLabelText("Markdown documentation")) {
+    fireEvent.mouseDown(
+      screen.getByRole("tab", { name: "Write", hidden: true }),
+      { button: 0, ctrlKey: false },
+    );
+  }
+
+  return screen.findByLabelText("Markdown documentation");
+}
+
+test("draft documentation starts in Preview mode", () => {
+  mount();
+
+  expect(screen.getByRole("tab", { name: "Preview" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(
+    screen.queryByLabelText("Markdown documentation"),
   ).not.toBeInTheDocument();
 });

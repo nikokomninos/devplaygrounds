@@ -76,7 +76,7 @@ async function DashboardResults({ query }: { query: PlaygroundQuery }) {
 
 export default function DashboardPage(props: DashboardPageProps) {
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-10 md:px-12">
+    <div className="w-full px-4 py-10 md:px-8">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">
           Your playgrounds

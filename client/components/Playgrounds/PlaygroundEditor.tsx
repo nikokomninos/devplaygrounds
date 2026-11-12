@@ -41,7 +41,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
   const [metadataOpen, setMetadataOpen] = useState(initial === null);
   const [metadataDirty, setMetadataDirty] = useState(false);
   const editor = usePlaygroundEditor(initial, accountId, metadataOpen);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(true);
   const [argumentsOpen, setArgumentsOpen] = useState(false);
   const router = useRouter();
   const reduceMotion = useReducedMotion();
@@ -300,7 +300,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.15 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.075 }}
                       className="flex min-w-0 items-center overflow-hidden"
                     >
                       <div className="flex min-w-0 items-center gap-2 overflow-x-auto py-1 pr-2">
@@ -392,7 +392,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.15 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.075 }}
                       type="button"
                       aria-label="Arguments"
                       aria-expanded={argumentsOpen}

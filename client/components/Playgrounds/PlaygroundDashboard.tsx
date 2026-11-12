@@ -72,7 +72,7 @@ export default function PlaygroundDashboard({
           <LinkButton href={href(data.page)}>Try again</LinkButton>
         </div>
       ) : data.items.length ? (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {data.items.map((item) => (
             <PlaygroundCard
               key={item.id}

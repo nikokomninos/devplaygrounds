@@ -105,7 +105,7 @@ test.describe("draft execution with the Linux worker", () => {
           "Ada Lovelace:Grace",
         );
         await expect(
-          page.getByRole("textbox", { name: "Markdown documentation" }),
+          page.getByRole("region", { name: "Documentation", exact: true }),
         ).toBeVisible();
       } finally {
         if (id) {
