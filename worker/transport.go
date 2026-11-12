@@ -30,6 +30,10 @@ type workerSession struct {
 	pendingType       string
 	pending           []byte
 	overflow          bool
+	jobID             string
+	attached          bool
+	live              chan json.RawMessage
+	liveAbort         func()
 }
 
 func serveWorker() int {
@@ -80,6 +84,7 @@ func sessionHandler(key string) http.Handler {
 
 		if r.URL.Path == "/sessions" && r.Method == "POST" {
 			var start struct {
+				JobID     string   `json:"id"`
 				Source    string   `json:"source"`
 				Arguments []string `json:"arguments"`
 				Rows      uint16   `json:"rows"`
@@ -141,7 +146,7 @@ func sessionHandler(key string) http.Handler {
 				return
 			}
 
-			session := &workerSession{id: hex.EncodeToString(nonce[:]), owner: owner, editor: editor, input: in.(*os.File), lastSeen: time.Now()}
+			session := &workerSession{id: hex.EncodeToString(nonce[:]), jobID: start.JobID, owner: owner, editor: editor, input: in.(*os.File), lastSeen: time.Now()}
 			current = session
 
 			if err := session.send(start); err != nil {
@@ -161,6 +166,15 @@ func sessionHandler(key string) http.Handler {
 				for lines.Scan() {
 					session.mu.Lock()
 					session.record(lines.Bytes())
+					if session.live != nil {
+						select {
+						case session.live <- append(json.RawMessage(nil), lines.Bytes()...):
+						default:
+							session.overflow = true
+							session.liveAbort()
+							in.Close()
+						}
+					}
 					session.mu.Unlock()
 				}
 
@@ -169,6 +183,9 @@ func sessionHandler(key string) http.Handler {
 				session.mu.Lock()
 				session.flush()
 				session.done = true
+				if session.live != nil {
+					close(session.live)
+				}
 				session.mu.Unlock()
 			}()
 
@@ -203,6 +220,12 @@ func sessionHandler(key string) http.Handler {
 		registry.Lock()
 		session := current
 		registry.Unlock()
+
+		if session != nil && session.jobID != "" && r.URL.Path == "/sessions/"+session.jobID+"/terminal" && session.owner == owner && session.editor == editor {
+			serveTerminal(w, r, session)
+
+			return
+		}
 
 		if session == nil || r.URL.Path != "/sessions/"+session.id || session.owner != owner || session.editor != editor {
 			http.Error(w, "Not found", 404)

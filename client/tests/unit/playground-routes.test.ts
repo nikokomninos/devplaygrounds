@@ -293,6 +293,12 @@ test("Django catch-all runs only after authenticated dynamic routes", async () =
   const config = (await import("@/next.config")).default;
   const rewrites = await config.rewrites!();
   expect(rewrites).toEqual({
+    beforeFiles: [
+      {
+        source: "/ws/executions/:id",
+        destination: "http://backend/ws/executions/:id",
+      },
+    ],
     fallback: [
       { source: "/api/:path*", destination: "http://backend/api/:path*" },
     ],

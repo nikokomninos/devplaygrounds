@@ -3,7 +3,7 @@ from django.urls import path
 from api.views.onboarding import onboarding
 from api.views.profiles import me, public_profile
 from api.views.status import status
-from api.views.executions import ExecutionSubmitView, ExecutionDetailView, ExecutionEventsView
+from api.views.executions import ExecutionSubmitView, ExecutionDetailView, ExecutionEventsView, ExecutionTerminalTicketView
 from api.views.playgrounds import (
     LanguageView, PlaygroundCreateView, PlaygroundDetailView, PlaygroundListView, PlaygroundMutationView,
 )
@@ -14,6 +14,7 @@ urlpatterns = [
     path("executions", ExecutionSubmitView.as_view()),
     path("executions/<uuid:job_id>", ExecutionDetailView.as_view()),
     path("executions/<uuid:job_id>/events", ExecutionEventsView.as_view()),
+    path("executions/<uuid:job_id>/terminal-ticket", ExecutionTerminalTicketView.as_view()),
     path("languages", LanguageView.as_view(), name="languages"),
     path("languages/", LanguageView.as_view()),
     path("playgrounds", PlaygroundCreateView.as_view(), name="playground-create"),

@@ -7,6 +7,8 @@ dependencies = [
     "django==6.1.2",
     "djangorestframework>=3.18.3",
     "psycopg[binary]==3.3.6",
+    "uvicorn>=0.35",
+    "websockets>=15",
 ]
 
 [dependency-groups]

@@ -348,6 +348,7 @@ func sessionPhase(ctx context.Context, cmd *exec.Cmd, interactive bool, remainin
 	var reader io.ReadCloser
 	var terminal *os.File
 	input := make(chan []byte, 4)
+	inputBytes := 0
 
 	if interactive {
 		terminal, err = pty.StartWithSize(cmd, size)
@@ -486,6 +487,14 @@ func sessionPhase(ctx context.Context, cmd *exec.Cmd, interactive bool, remainin
 
 					if err != nil || len(data) > 4096 {
 						stop("CANCELLED")
+						continue
+					}
+
+					// Count every transport together; switching connections cannot reset the budget.
+					inputBytes += len(data)
+
+					if inputBytes > 65536 {
+						stop("INPUT_LIMIT")
 						continue
 					}
 

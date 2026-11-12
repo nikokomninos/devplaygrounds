@@ -4,6 +4,7 @@ import os
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
 EXECUTION_WORKER_KEY_FILE = os.environ.get("EXECUTION_WORKER_KEY_FILE", "")
+EXECUTION_WORKER_URL = os.environ.get("EXECUTION_WORKER_URL", "http://host.docker.internal:8801")
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")

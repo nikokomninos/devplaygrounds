@@ -1,5 +1,6 @@
 """Owns admission, requester access, controls, and lease-checked worker reports."""
 
+import asyncio
 import base64
 import binascii
 import hmac
@@ -10,11 +11,13 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from django.conf import settings
+from django.core import signing
 from django.db import transaction
 from django.core.serializers.json import DjangoJSONEncoder
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from asgiref.sync import sync_to_async
 from rest_framework import serializers
 from rest_framework.exceptions import APIException, AuthenticationFailed, ValidationError
 from rest_framework.permissions import AllowAny
@@ -227,18 +230,22 @@ class ExecutionEventsView(ExecutionDetailView):
         with transaction.atomic():
             self.owned(request, job_id)
 
-        def snapshots():
+        def snapshot():
+            with transaction.atomic():
+                job = self.owned(request, job_id)
+                now = timezone.now()
+                recover(job, now)
+                job.last_seen_at = now
+                job.save()
+
+                return json.dumps(public_job(job), cls=DjangoJSONEncoder), job.state not in ACTIVE
+
+        async def snapshots():
             deadline = time.monotonic() + 4
             previous = None
 
             while time.monotonic() < deadline:
-                with transaction.atomic():
-                    job = self.owned(request, job_id)
-                    now = timezone.now()
-                    recover(job, now)
-                    job.last_seen_at = now
-                    job.save()
-                    value = json.dumps(public_job(job), cls=DjangoJSONEncoder)
+                value, done = await sync_to_async(snapshot, thread_sensitive=True)()
 
                 # Never hold a database lock while waiting for a browser to read.
                 if value != previous:
@@ -247,12 +254,29 @@ class ExecutionEventsView(ExecutionDetailView):
                 else:
                     yield ": heartbeat\n\n"
 
-                if job.state not in ACTIVE:
+                if done:
                     return
 
-                time.sleep(0.2)
+                await asyncio.sleep(0.2)
 
         return StreamingHttpResponse(snapshots(), content_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+class ExecutionTerminalTicketView(ExecutionDetailView):
+    """Issues a short-lived connection capability after normal author/editor checks."""
+
+    def post(self, request, job_id):
+        with transaction.atomic():
+            job = self.owned(request, job_id)
+            recover(job, timezone.now())
+            job.save()
+
+            if job.state not in ACTIVE or job.cancel_requested:
+                raise ExecutionConflict()
+
+            ticket = signing.dumps({"job": str(job.id), "owner": str(job.requester_id), "editor": str(job.editor_session)}, salt="execution-terminal")
+
+        return Response({"ticket": ticket})
 
 
 class WorkerAPIView(ProblemAPIView):

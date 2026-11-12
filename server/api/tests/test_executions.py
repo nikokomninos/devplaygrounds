@@ -46,6 +46,20 @@ class ExecutionAPIContext:
 
 
 class ExecutionTests(ExecutionAPIContext, TestCase):
+    def test_terminal_ticket_is_bound_to_the_requesting_editor(self):
+        from django.core import signing
+
+        job_id = self.submit()
+        response = self.client.post(f"/api/executions/{job_id}/terminal-ticket", {}, format="json")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        payload = signing.loads(response.json()["ticket"], salt="execution-terminal", max_age=10)
+
+        self.assertEqual(payload, {"job": job_id, "owner": str(self.user.pk), "editor": self.editor})
+        self.client.credentials(HTTP_X_EXECUTION_SESSION=str(uuid4()))
+
+        self.assertEqual(self.client.post(f"/api/executions/{job_id}/terminal-ticket", {}, format="json").status_code, 404)
+
 
     def test_run_captures_unsaved_source_and_literal_arguments_without_saving_a_playground(self):
         response = self.client.post("/api/executions", {
@@ -123,7 +137,12 @@ class ExecutionTests(ExecutionAPIContext, TestCase):
         stream = self.client.get(path+"/events")
 
         self.assertEqual(stream["Content-Type"], "text/event-stream")
-        self.assertIn(b'"outcome": "CANCELLED"', b"".join(stream.streaming_content))
+        from asgiref.sync import async_to_sync
+
+        async def contents():
+            return b"".join([chunk async for chunk in stream.streaming_content])
+
+        self.assertIn(b'"outcome": "CANCELLED"', async_to_sync(contents)())
 
     def test_queue_expiry_and_lease_expiry_are_terminal_without_program_retries(self):
         now = timezone.now()

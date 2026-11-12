@@ -16,6 +16,83 @@ test.describe("draft execution with the Linux worker", () => {
     await page.keyboard.insertText(value);
   }
 
+  test("terminal echo stays responsive without per-keystroke HTTP requests", async ({
+    page,
+  }) => {
+    await page.goto("/playgrounds/new");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await source(
+      page,
+      "#include <unistd.h>\n#include <termios.h>\nint main(){termios t;tcgetattr(0,&t);t.c_lflag &= ~(ICANON|ECHO);tcsetattr(0,TCSANOW,&t);write(1,\"READY \",6);char c;while(read(0,&c,1)==1&&c!='~')write(1,&c,1);}",
+    );
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(
+      page.getByRole("region", { name: "Execution", exact: true }),
+    ).toContainText(/Running · \d+s remaining/);
+    await expect(page.getByLabel("Execution terminal")).toContainText("READY");
+    const postedInput: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        request.url().includes("/api/executions/") &&
+        request.postDataJSON()?.type === "input"
+      )
+        postedInput.push(request.url());
+    });
+    await page.evaluate(() => {
+      const input = document.querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Terminal input"]',
+      );
+      const rows = document.querySelector(".xterm-rows");
+
+      if (!input || !rows) throw new Error("Terminal not ready");
+
+      const samples: number[] = [];
+      input.dataset.echoSamples = "[]";
+      input.addEventListener("input", () => {
+        const start = performance.now();
+        const before = rows.textContent;
+        const observer = new MutationObserver(() => {
+          if (rows.textContent === before) return;
+
+          samples.push(performance.now() - start);
+          input.dataset.echoSamples = JSON.stringify(samples);
+          observer.disconnect();
+        });
+        observer.observe(rows, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+        });
+      });
+    });
+    const terminal = page.getByRole("textbox", { name: "Terminal input" });
+    await terminal.focus();
+
+    for (const [index, char] of [..."abcde"].entries()) {
+      await page.keyboard.type(char);
+      await expect
+        .poll(
+          async () =>
+            JSON.parse(
+              (await terminal.getAttribute("data-echo-samples")) ?? "[]",
+            ).length,
+        )
+        .toBe(index + 1);
+    }
+
+    const samples: number[] = JSON.parse(
+      (await terminal.getAttribute("data-echo-samples")) ?? "[]",
+    );
+    expect(samples.sort((left, right) => left - right)[2]).toBeLessThan(100);
+    expect(postedInput).toEqual([]);
+    await page.keyboard.type("~");
+    await expect(
+      page.getByText("Finished successfully.", { exact: true }),
+    ).toBeVisible();
+  });
+
   for (const saved of [false, true]) {
     test(`run ${saved ? "saved" : "unsaved"} code, retain snapshot, and use terminal input`, async ({
       page,

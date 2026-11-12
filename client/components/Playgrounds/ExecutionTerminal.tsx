@@ -24,6 +24,13 @@ interface TerminalEvent {
   cols?: number;
 }
 
+interface TerminalFrame {
+  type: "snapshot" | "event";
+  events?: TerminalEvent[];
+  event?: TerminalEvent;
+  done?: boolean;
+}
+
 interface ExecutionJob {
   id: string;
   state: string;
@@ -76,8 +83,10 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
   const forbidden = useRef(props.disabled);
   const seen = useRef(0);
   const replaying = useRef(false);
-  const queued = useRef(0);
-  const queue = useRef(Promise.resolve());
+  const socket = useRef<WebSocket | null>(null);
+  const liveStarted = useRef(false);
+  const connectionStarted = useRef(false);
+  const renderQueue = useRef(Promise.resolve());
   const stream = useRef<AbortController | null>(null);
   const decoder = useRef(new TextDecoder());
 
@@ -118,6 +127,9 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
     inputEnabled.current = false;
     setStopping(true);
 
+    if (socket.current?.readyState === WebSocket.OPEN)
+      socket.current.send(JSON.stringify({ type: "stop" }));
+
     if (id)
       void request(`/${id}`, { type: "stop" }).catch(() => {
         if (active.current && id === session.current) {
@@ -131,44 +143,31 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
   }
 
   function control(value: object) {
-    const id = session.current;
+    const connection = socket.current;
 
-    if (!id || !inputEnabled.current || forbidden.current) return;
+    if (
+      !inputEnabled.current ||
+      forbidden.current ||
+      connection?.readyState !== WebSocket.OPEN
+    )
+      return;
 
-    if (queued.current >= 8) {
+    if (connection.bufferedAmount > 16384) {
       setError("Terminal input is arriving too quickly. Stopping execution.");
       stop();
 
       return;
     }
 
-    queued.current += 1;
-    queue.current = queue.current
-      .then(async () => {
-        if (id === session.current && inputEnabled.current)
-          await request(`/${id}`, value);
-      })
-      .catch(() => {
-        if (active.current && id === session.current) {
-          setError(
-            "Terminal input could not be delivered. Stopping execution.",
-          );
-          stop();
-        }
-      })
-      .finally(() => {
-        queued.current -= 1;
-      });
+    connection.send(JSON.stringify(value));
   }
 
-  async function show(next: ExecutionJob) {
-    if (!active.current || next.id !== session.current || !terminal.current)
-      return;
-
+  async function writeEvents(events: TerminalEvent[], id: string) {
     replaying.current = true;
 
-    for (const event of next.events.slice(seen.current)) {
-      if (!active.current || !terminal.current) return;
+    for (const event of events) {
+      if (!active.current || id !== session.current || !terminal.current)
+        return;
 
       if (
         (event.type === "output" || event.type === "diagnostics") &&
@@ -187,11 +186,139 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
         }
       } else if (event.type === "resize" && event.rows && event.cols) {
         terminal.current.resize(event.cols, event.rows);
+      } else if (event.type === "running") {
+        inputEnabled.current = !stopRequested.current;
+      } else if (event.type === "result") {
+        inputEnabled.current = false;
       }
     }
 
     replaying.current = false;
-    seen.current = next.events.length;
+  }
+
+  async function connectTerminal(id: string) {
+    connectionStarted.current = true;
+    const response = await request(`/${id}/terminal-ticket`, {});
+    const { ticket }: { ticket: string } = await response.json();
+
+    if (!active.current || id !== session.current) return;
+
+    const url = new URL(`/ws/executions/${id}`, window.location.href);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    const connection = new WebSocket(url);
+    socket.current = connection;
+
+    await new Promise<void>((resolve, reject) => {
+      let finished = false;
+      let ready = false;
+      let buffered = 0;
+      const timeout = setTimeout(() => {
+        connection.close();
+        reject(new Error("The terminal connection timed out."));
+      }, 8000);
+
+      connection.onopen = () => connection.send(JSON.stringify({ ticket }));
+      connection.onmessage = (message) => {
+        if (!active.current || id !== session.current) return;
+
+        if (
+          typeof message.data !== "string" ||
+          message.data.length > 512 * 1024 ||
+          ++buffered > 64
+        ) {
+          connection.close();
+          reject(new Error("Terminal transport exceeded its limit."));
+
+          return;
+        }
+
+        let frame: TerminalFrame;
+
+        try {
+          frame = JSON.parse(message.data);
+
+          if (frame.type !== "snapshot" && frame.type !== "event")
+            throw new Error("Invalid terminal message.");
+
+          // Receipt, rather than rendering, confirms normal completion before close fires.
+          finished ||= Boolean(
+            frame.done ||
+            frame.event?.type === "result" ||
+            frame.events?.some((event) => event.type === "result"),
+          );
+        } catch (failure) {
+          reject(failure);
+          connection.close();
+
+          return;
+        }
+
+        renderQueue.current = renderQueue.current
+          .then(async () => {
+            if (!active.current || id !== session.current) return;
+
+            if (frame.type === "snapshot" && frame.events) {
+              liveStarted.current = true;
+              await writeEvents(frame.events.slice(seen.current), id);
+              seen.current = Math.max(seen.current, frame.events.length);
+              ready = true;
+              clearTimeout(timeout);
+              // Fit changes during compilation could not reach the running PTY yet.
+              if (terminal.current)
+                control({
+                  type: "resize",
+                  rows: terminal.current.rows,
+                  cols: terminal.current.cols,
+                });
+              resolve();
+            } else if (frame.type === "event" && frame.event) {
+              await writeEvents([frame.event], id);
+            } else {
+              throw new Error("Invalid terminal message.");
+            }
+          })
+          .catch((failure) => {
+            reject(failure);
+            connection.close();
+          })
+          .finally(() => {
+            buffered -= 1;
+          });
+      };
+      connection.onerror = () => connection.close();
+      connection.onclose = () => {
+        clearTimeout(timeout);
+
+        if (!ready && !finished)
+          reject(new Error("The terminal connection could not be opened."));
+
+        if (
+          active.current &&
+          id === session.current &&
+          pending.current &&
+          !finished
+        ) {
+          inputEnabled.current = false;
+          setError("Terminal connection interrupted. Stopping execution.");
+          stop();
+          stream.current?.abort();
+        }
+      };
+    });
+  }
+
+  async function show(next: ExecutionJob) {
+    if (!active.current || next.id !== session.current || !terminal.current)
+      return;
+
+    if (next.phase === "RUNNING" && !next.done && !connectionStarted.current)
+      await connectTerminal(next.id);
+
+    if (!liveStarted.current) {
+      await writeEvents(next.events.slice(seen.current), next.id);
+      seen.current = Math.max(seen.current, next.events.length);
+    }
+
     const started =
       next.phase === "RUNNING" &&
       !inputEnabled.current &&
@@ -218,7 +345,7 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
     }
   }
 
-  // Short streams reauthenticate regularly; input is a separate authenticated POST.
+  // Status streams reauthenticate regularly; live bytes bypass database polling.
   async function receive(id: string) {
     try {
       while (active.current && id === session.current) {
@@ -268,6 +395,7 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
           ? failure.message
           : "Terminal connection interrupted.",
       );
+      socket.current?.close();
       stop();
 
       // Confirm cleanup if the API recovers; never resubmit an interrupted program.
@@ -376,6 +504,7 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
       inputEnabled.current = false;
       departure();
       stream.current?.abort();
+      socket.current?.close();
       cleanupTerminal.current?.();
       terminal.current = null;
       window.removeEventListener("pagehide", departure);
@@ -411,6 +540,9 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
       if (new TextEncoder().encode(captured.source).length > 65536)
         throw new Error("Source must use at most 65,536 UTF-8 bytes.");
 
+      socket.current?.close();
+      connectionStarted.current = false;
+      liveStarted.current = false;
       pending.current = true;
       stopRequested.current = false;
       setBusy(true);
@@ -431,6 +563,7 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
         return;
       }
 
+      await renderQueue.current;
       session.current = accepted.id;
       seen.current = 0;
       decoder.current = new TextDecoder();

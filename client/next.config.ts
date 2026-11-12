@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
+      beforeFiles: [
+        {
+          source: "/ws/executions/:id",
+          destination: `${process.env.API_URL}/ws/executions/:id`,
+        },
+      ],
       fallback: [
         {
           source: "/api/:path*",
