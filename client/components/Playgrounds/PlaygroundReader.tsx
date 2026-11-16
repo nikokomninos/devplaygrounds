@@ -1,6 +1,8 @@
 "use client";
 
 /** Keeps reader experiments separate from the author's saved example. */
+import { AnimatePresence } from "motion/react";
+import Dialog from "@/components/Common/Dialog";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -9,7 +11,8 @@ import Link from "next/link";
 import LinkButton from "@/components/Common/LinkButton";
 import Spinner from "@/components/Common/Spinner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import ArgumentControls from "./ArgumentControls";
+import { formatArguments, parseArguments } from "@/lib/arguments";
 import type { PublicPlayground } from "@/lib/playgrounds";
 import MetadataText from "./MetadataText";
 import MarkdownPreview from "./MarkdownPreview";
@@ -35,57 +38,120 @@ export default function PlaygroundReader(props: PlaygroundReaderProps) {
 function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
   const [source, setSource] = useState(playground.source);
   const [args, setArgs] = useState(playground.arguments);
-  const [argumentsOpen, setArgumentsOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [argumentEntry, setArgumentEntry] = useState("");
+  const [argumentError, setArgumentError] = useState("");
+  const argumentValues = parseArguments(args);
+  const argumentText =
+    argumentEntry !== ""
+      ? formatArguments([...argumentValues, argumentEntry])
+      : args;
+
+  function addArgument() {
+    const next = formatArguments([...argumentValues, argumentEntry]);
+
+    try {
+      parseArguments(next);
+      setArgs(next);
+      setArgumentEntry("");
+      setArgumentError("");
+    } catch (error) {
+      setArgumentError(
+        error instanceof Error ? error.message : "Invalid arguments.",
+      );
+    }
+  }
+
   const { userId } = useAuth();
 
   return (
     <div className="flex w-full flex-col gap-4 px-4 py-4 md:h-[calc(100dvh-3rem)] md:min-h-0 md:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-medium">
+        <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-3">
+          <h1 className="max-w-[25%] min-w-0 shrink-0 truncate text-lg font-medium md:max-w-[30%]">
             <MetadataText value={playground.title} />
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            By{" "}
+          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+            ·
+          </span>
+          <p className="max-w-[20%] min-w-0 shrink-0 truncate text-sm text-muted-foreground md:max-w-[25%]">
             <Link
               href={`/users/${encodeURIComponent(playground.author.username)}`}
-              className="text-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+              className="text-muted-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
             >
               {playground.author.display_name || playground.author.username}
             </Link>
           </p>
+          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+            ·
+          </span>
+          <button
+            type="button"
+            onClick={() => setDescriptionOpen(true)}
+            aria-label="Read full description"
+            className="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+          >
+            <MetadataText value={playground.description} />
+          </button>
+          {playground.tags.length > 0 && (
+            <>
+              <span
+                aria-hidden="true"
+                className="shrink-0 text-muted-foreground"
+              >
+                ·
+              </span>
+              <ul
+                aria-label="Tags"
+                className="flex max-w-[25%] min-w-0 items-center gap-2 overflow-x-auto md:max-w-[35%]"
+              >
+                {playground.tags.map((tag) => (
+                  <li
+                    key={tag}
+                    className="shrink-0 rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground"
+                  >
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {isAuthor && (
-            <LinkButton href={`/playgrounds/${playground.id}/edit`}>
+            <LinkButton
+              variant="default"
+              href={`/playgrounds/${playground.id}/edit`}
+            >
               Edit
             </LinkButton>
           )}
           <Button
+            variant="destructive"
             onClick={() => {
               setSource(playground.source);
               setArgs(playground.arguments);
+              setArgumentEntry("");
+              setArgumentError("");
             }}
           >
             Reset
           </Button>
         </div>
       </header>
-      <p className="text-sm">
-        <MetadataText value={playground.description} />
-      </p>
-      {playground.tags.length > 0 && (
-        <ul aria-label="Tags" className="flex flex-wrap gap-2">
-          {playground.tags.map((tag) => (
-            <li
-              key={tag}
-              className="rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground"
-            >
-              {tag}
-            </li>
-          ))}
-        </ul>
-      )}
+      <AnimatePresence>
+        {descriptionOpen && (
+          <Dialog
+            title="Description"
+            onDismiss={() => setDescriptionOpen(false)}
+          >
+            <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
+              <MetadataText value={playground.description} />
+            </p>
+          </Dialog>
+        )}
+      </AnimatePresence>
+
       <div
         className="grid min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-card text-card-foreground md:grid-cols-2"
         data-testid="playground-workspace"
@@ -121,29 +187,35 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
           <ExecutionTerminal
             accountId={userId ?? null}
             source={source}
-            arguments={args}
+            arguments={argumentText}
             playgroundId={playground.id}
             disabled={false}
             argumentsControl={
-              <div className="ml-auto flex min-h-8 max-w-[70%] min-w-0 items-center justify-end gap-2">
-                {argumentsOpen && (
-                  <Input
-                    aria-label="Command-line arguments"
-                    className="min-w-0 font-mono"
-                    value={args}
-                    onChange={(event) => setArgs(event.target.value)}
-                  />
-                )}
-                <button
-                  type="button"
-                  aria-label="Arguments"
-                  aria-expanded={argumentsOpen}
-                  onClick={() => setArgumentsOpen(!argumentsOpen)}
-                  className="flex min-h-7 shrink-0 cursor-pointer items-center gap-1 text-xs transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11"
-                >
-                  {argumentsOpen ? "−" : "Arguments +"}
-                </button>
-              </div>
+              <ArgumentControls
+                values={argumentValues}
+                entry={argumentEntry}
+                bytes={new TextEncoder().encode(argumentText).length}
+                onEntryChange={setArgumentEntry}
+                onAdd={addArgument}
+                onRemove={(index) => {
+                  setArgs(
+                    formatArguments(
+                      argumentValues.filter(
+                        (_, position) => position !== index,
+                      ),
+                    ),
+                  );
+                  setArgumentError("");
+                }}
+                invalid={Boolean(argumentError)}
+                error={
+                  argumentError ? (
+                    <p role="alert" className="text-xs">
+                      {argumentError}
+                    </p>
+                  ) : null
+                }
+              />
             }
           />
         </section>

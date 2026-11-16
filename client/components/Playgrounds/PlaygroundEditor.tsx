@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
+import ArgumentControls from "./ArgumentControls";
+import LinkButton from "@/components/Common/LinkButton";
 import Spinner from "@/components/Common/Spinner";
 import { useNavigationGuard } from "@/components/Common/NavigationGuard";
 import { fieldError } from "@/lib/playgrounds";
@@ -42,7 +43,6 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
   const [metadataDirty, setMetadataDirty] = useState(false);
   const editor = usePlaygroundEditor(initial, accountId, metadataOpen);
   const [preview, setPreview] = useState(true);
-  const [argumentsOpen, setArgumentsOpen] = useState(false);
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const { setDirty, allowNavigation } = useNavigationGuard();
@@ -119,14 +119,14 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           <Button onClick={() => setMetadataOpen(true)}>Settings</Button>
           {editor.saved?.status === "PUBLISHED" ? (
             <>
-              <a
+              <LinkButton
+                variant="default"
                 href={`/playgrounds/${editor.saved.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm underline transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
               >
-                View public
-              </a>
+                View Public
+              </LinkButton>
               <Button
                 onClick={() => void editor.changePublication(false)}
                 disabled={!editor.canChangePublication}
@@ -313,7 +313,6 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             />
           </div>
           {fieldMessage("source")}
-          {!argumentsOpen && fieldMessage("arguments")}
           <ExecutionTerminal
             accountId={accountId}
             source={editor.values.source}
@@ -321,122 +320,16 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             playgroundId={editor.saved?.id}
             disabled={editor.accountChanged}
             argumentsControl={
-              <div className="ml-auto flex min-h-8 max-w-[70%] min-w-0 items-center justify-end">
-                <AnimatePresence initial={false} mode="wait">
-                  {argumentsOpen ? (
-                    <motion.div
-                      key="expanded"
-                      id="command-line-arguments"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.075 }}
-                      className="flex min-w-0 items-center overflow-hidden"
-                    >
-                      <div className="flex min-w-0 items-center gap-2 overflow-x-auto py-1 pr-2">
-                        <ul
-                          aria-label="Arguments"
-                          className="flex shrink-0 items-center gap-2"
-                        >
-                          {editor.argumentValues.map((value, index) => (
-                            <li
-                              key={index}
-                              className="flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 text-xs text-secondary-foreground"
-                            >
-                              <span className="flex min-w-0 items-baseline gap-1.5">
-                                <span
-                                  aria-hidden="true"
-                                  className="shrink-0 text-[10px] text-muted-foreground tabular-nums"
-                                >
-                                  {index + 1}
-                                </span>
-                                <span
-                                  className="max-w-32 truncate whitespace-pre"
-                                  title={value}
-                                >
-                                  {value || "(empty)"}
-                                </span>
-                              </span>
-                              <button
-                                type="button"
-                                aria-label={`Remove argument ${index + 1}: ${value || "(empty)"}`}
-                                className="inline-flex h-6 w-4 shrink-0 cursor-pointer items-center justify-center p-0 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                                onClick={() => editor.removeArgument(index)}
-                              >
-                                ×
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <Input
-                            aria-label="Add argument"
-                            aria-describedby="arguments-limit"
-                            aria-invalid={Boolean(
-                              editor.problem?.errors?.arguments,
-                            )}
-                            className="w-20 font-mono"
-                            value={editor.argumentEntry}
-                            onChange={(event) =>
-                              editor.setArgumentEntry(event.target.value)
-                            }
-                            onKeyDown={(event) => {
-                              if (
-                                event.key === "Enter" &&
-                                !event.nativeEvent.isComposing
-                              ) {
-                                event.preventDefault();
-                                editor.addArgument();
-                              }
-                            }}
-                          />
-                          <Button
-                            aria-label="Add argument"
-                            onClick={editor.addArgument}
-                          >
-                            Add
-                          </Button>
-                        </div>
-                        <p id="arguments-limit" className="sr-only">
-                          {editor.argumentBytes.toLocaleString()} / 4,096 bytes
-                          · up to 64 arguments
-                        </p>
-                        {fieldMessage("arguments")}
-                      </div>
-
-                      <button
-                        type="button"
-                        aria-label="Arguments"
-                        aria-expanded={argumentsOpen}
-                        aria-controls="command-line-arguments"
-                        title={`${editor.argumentBytes.toLocaleString()} / 4,096 bytes · up to 64 arguments`}
-                        onClick={() => setArgumentsOpen(!argumentsOpen)}
-                        className="flex min-h-7 shrink-0 cursor-pointer items-center gap-1 text-xs transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11"
-                      >
-                        <span aria-hidden="true">−</span>
-                      </button>
-                    </motion.div>
-                  ) : (
-                    <motion.button
-                      key="collapsed"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.075 }}
-                      type="button"
-                      aria-label="Arguments"
-                      aria-expanded={argumentsOpen}
-                      aria-controls="command-line-arguments"
-                      title={`${editor.argumentBytes.toLocaleString()} / 4,096 bytes · up to 64 arguments`}
-                      onClick={() => setArgumentsOpen(!argumentsOpen)}
-                      className="flex min-h-7 shrink-0 cursor-pointer items-center gap-1 text-xs transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11"
-                    >
-                      <span>Arguments</span>
-                      <span aria-hidden="true">+</span>
-                    </motion.button>
-                  )}
-                </AnimatePresence>
-              </div>
+              <ArgumentControls
+                values={editor.argumentValues}
+                entry={editor.argumentEntry}
+                bytes={editor.argumentBytes}
+                onEntryChange={editor.setArgumentEntry}
+                onAdd={editor.addArgument}
+                onRemove={editor.removeArgument}
+                invalid={Boolean(editor.problem?.errors?.arguments)}
+                error={fieldMessage("arguments")}
+              />
             }
           />
         </section>

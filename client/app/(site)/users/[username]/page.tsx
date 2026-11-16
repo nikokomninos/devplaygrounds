@@ -1,6 +1,4 @@
-import Link from "next/link";
-import MetadataText from "@/components/Playgrounds/MetadataText";
-import SourcePreview from "@/components/Playgrounds/SourcePreview";
+import PlaygroundCard from "@/components/Playgrounds/PlaygroundCard";
 import { listPublicPlaygrounds } from "@/lib/server/playgrounds";
 import Spinner from "@/components/Common/Spinner";
 import { Suspense } from "react";
@@ -44,7 +42,9 @@ async function Profile({ params, searchParams }: PublicProfilePageProps) {
           )}
         </div>
         {currentUser?.username === profile.username && (
-          <LinkButton href="/settings/profile">Edit profile</LinkButton>
+          <LinkButton href="/settings/profile" variant="default">
+            Edit profile
+          </LinkButton>
         )}
       </header>
       {profile.bio && (
@@ -66,28 +66,12 @@ async function Profile({ params, searchParams }: PublicProfilePageProps) {
         ) : (
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             {playgrounds.items.map((playground) => (
-              <article
+              <PlaygroundCard
                 key={playground.id}
-                className="min-w-0 rounded-md border border-border bg-card p-5 text-card-foreground"
-              >
-                <h3 className="text-lg font-medium break-words">
-                  <Link
-                    href={`/playgrounds/${playground.id}`}
-                    className="transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-                  >
-                    <MetadataText value={playground.title} />
-                  </Link>
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed">
-                  <MetadataText value={playground.description} />
-                </p>
-                <pre
-                  aria-label="Code preview"
-                  className="mt-4 max-h-30 overflow-hidden rounded-sm border border-border bg-muted p-3 font-mono text-xs text-foreground"
-                >
-                  <SourcePreview source={playground.source_preview} />
-                </pre>
-              </article>
+                playground={playground}
+                publicView
+                canManage={currentUser?.username === profile.username}
+              />
             ))}
           </div>
         )}

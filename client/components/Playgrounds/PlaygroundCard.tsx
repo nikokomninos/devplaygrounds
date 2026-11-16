@@ -4,9 +4,17 @@ import { useConfirmation } from "@/components/Common/use-confirmation";
 
 import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import SourcePreview from "./SourcePreview";
 import { Icon } from "@iconify/react/offline";
 import cppIcon from "@iconify-icons/tabler/brand-cpp";
+import maximizeIcon from "@iconify-icons/tabler/arrows-maximize";
+import {
+  Tooltip,
+  TooltipProvider,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
 import dotsIcon from "@iconify-icons/tabler/dots";
 import { AnimatePresence } from "motion/react";
 import {
@@ -16,17 +24,14 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import {
-  Tooltip,
-  TooltipProvider,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
-import maximizeIcon from "@iconify-icons/tabler/arrows-maximize";
 import { Button } from "@/components/ui/button";
 import Dialog from "@/components/Common/Dialog";
 import Spinner from "@/components/Common/Spinner";
-import { deletePlayground, getPlayground } from "@/lib/playground-api";
+import {
+  deletePlayground,
+  getPlayground,
+  getPublicPlayground,
+} from "@/lib/playground-api";
 import type {
   PlaygroundSummary,
   Playground,
@@ -35,7 +40,9 @@ import type {
 
 interface PlaygroundCardProps {
   playground: PlaygroundSummary;
-  onChange: () => void;
+  onChange?: () => void;
+  publicView?: boolean;
+  canManage?: boolean;
 }
 
 function updatedLabel(value: string) {
@@ -60,20 +67,43 @@ function updatedLabel(value: string) {
 export default function PlaygroundCard({
   playground,
   onChange,
+  publicView = false,
+  canManage = true,
 }: PlaygroundCardProps) {
+  const router = useRouter();
+  const refresh = onChange ?? router.refresh;
+  const Title = publicView ? "h3" : "h2";
   const { confirm, confirmation } = useConfirmation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [viewerOpen, setViewerOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [descriptionClamped, setDescriptionClamped] = useState(false);
+  const description = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const element = description.current;
+
+    if (!element) return;
+
+    const measure = () =>
+      setDescriptionClamped(element.scrollHeight > element.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [playground.description]);
   const [source, setSource] = useState<Playground | null>(null);
   const [sourceProblem, setSourceProblem] = useState<ApiProblem | null>(null);
   const request = useRef(0);
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(
     () => () => {
       request.current += 1;
       setOpen(false);
       setViewerOpen(false);
+      setDescriptionOpen(false);
     },
     [],
   );
@@ -81,21 +111,25 @@ export default function PlaygroundCard({
   function closeViewer() {
     request.current += 1;
     setViewerOpen(false);
+    actionsTrigger.current?.focus();
   }
 
   async function expand() {
     const current = ++request.current;
+    setOpen(false);
     setViewerOpen(true);
     setSource(null);
     setSourceProblem(null);
-    const result = await getPlayground(playground.id);
+    const result = await (publicView
+      ? getPublicPlayground(playground.id)
+      : getPlayground(playground.id));
 
     if (current !== request.current) return;
 
     if (result.ok) {
       setSource(result.data);
 
-      if (result.data.version > playground.version) onChange();
+      if (result.data.version > playground.version) refresh();
     } else setSourceProblem(result.problem);
   }
 
@@ -113,87 +147,141 @@ export default function PlaygroundCard({
     const result = await deletePlayground(playground.id, playground.version);
     setBusy(false);
 
-    if (result.ok) onChange();
+    if (result.ok) refresh();
     else if (result.problem.code === "version_conflict") {
       setError(
         "This playground changed. Review the refreshed card and confirm deletion again.",
       );
 
-      onChange();
+      refresh();
     } else setError(result.problem.detail);
   }
 
   return (
-    <article className="flex min-w-0 flex-col rounded-md border border-border bg-card p-5 text-card-foreground">
+    <article className="relative flex min-w-0 flex-col rounded-md border border-border bg-card p-5 text-card-foreground">
+      {publicView && (
+        <Link
+          href={`/playgrounds/${playground.id}`}
+          aria-label={playground.title || "Untitled playground"}
+          className="absolute inset-0 z-10 rounded-md focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+        />
+      )}
       {confirmation}
       <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-sm">
+        <span className="relative z-20 flex cursor-text items-center gap-2 text-sm select-text">
           <Icon icon={cppIcon} width={24} height={24} aria-hidden="true" />
           C++23
         </span>
-        <div className="flex items-center gap-2">
-          <span className="rounded-sm border border-border px-2 py-1 text-xs">
-            {playground.status === "DRAFT" ? "Draft" : "Published"}
-          </span>
-          <DropdownMenu open={open} onOpenChange={setOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Playground actions"
-                disabled={busy}
-              >
-                {busy ? (
-                  <Spinner size={4} label="Deleting playground" />
-                ) : (
-                  <Icon icon={dotsIcon} width={16} height={16} />
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild onSelect={() => setOpen(false)}>
-                <Link
-                  href={`/playgrounds/${playground.id}/edit`}
-                  onClick={() => setOpen(false)}
+        <div className="relative z-20 flex items-center gap-2">
+          {!publicView && (
+            <span className="rounded-sm border border-border px-2 py-1 text-xs">
+              {playground.status === "DRAFT" ? "Draft" : "Published"}
+            </span>
+          )}
+          {canManage && (
+            <DropdownMenu open={open} onOpenChange={setOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  ref={actionsTrigger}
+                  aria-label="Playground actions"
+                  disabled={busy}
                 >
-                  Edit
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void remove()}>
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  {busy ? (
+                    <Spinner size={4} label="Deleting playground" />
+                  ) : (
+                    <Icon icon={dotsIcon} width={16} height={16} />
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild onSelect={() => setOpen(false)}>
+                  <Link
+                    href={`/playgrounds/${playground.id}/edit`}
+                    onClick={() => setOpen(false)}
+                  >
+                    Edit
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void expand()}>
+                  View saved source
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void remove()}>
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
-      <h2 className="text-lg font-medium break-words">
-        <Link
-          href={`/playgrounds/${playground.id}/edit`}
-          className="transition-opacity duration-150 hover:opacity-85 focus-visible:underline motion-reduce:transition-none"
-        >
+      <Title
+        className={`pointer-events-none text-lg font-medium break-words ${publicView && canManage ? "pr-7" : ""}`}
+      >
+        <span className="pointer-events-auto relative z-20 cursor-text select-text">
           <MetadataText value={playground.title || "Untitled playground"} />
-        </Link>
-      </h2>
-      <p className="mt-2 line-clamp-2 text-sm leading-relaxed">
-        <MetadataText value={playground.description} />
-      </p>
-      {playground.tags.length > 0 && (
-        <ul aria-label="Tags" className="mt-4 flex flex-wrap gap-2">
-          {playground.tags.map((tag) => (
-            <li
-              key={tag}
-              className="max-w-full rounded-full bg-secondary px-2 py-1 text-xs break-all text-secondary-foreground"
+        </span>
+      </Title>
+      <div className="mt-2">
+        <p
+          ref={description}
+          className={`pointer-events-none line-clamp-2 min-h-10 text-sm leading-5 ${playground.description.trim() ? "" : "text-muted-foreground"}`}
+        >
+          <span className="pointer-events-auto relative z-20 cursor-text select-text">
+            {playground.description.trim() ? (
+              <MetadataText value={playground.description} />
+            ) : (
+              "No description"
+            )}
+          </span>
+        </p>
+        <div className="h-5">
+          {descriptionClamped && (
+            <button
+              type="button"
+              onClick={() => setDescriptionOpen(true)}
+              className="relative z-20 cursor-pointer text-xs text-muted-foreground underline transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
             >
-              {tag}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="relative mt-4 rounded-sm border border-border bg-muted p-3 text-foreground">
+              Read more
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="mt-4 min-h-6">
+        {playground.tags.length > 0 ? (
+          <ul aria-label="Tags" className="flex flex-wrap gap-2">
+            {playground.tags.map((tag) => (
+              <li
+                key={tag}
+                className="relative z-20 max-w-full cursor-text rounded-full bg-secondary px-2 py-1 text-xs break-all text-secondary-foreground select-text"
+              >
+                {tag}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="relative z-20 cursor-text text-xs text-muted-foreground select-text">
+            No tags
+          </span>
+        )}
+      </div>
+      <AnimatePresence>
+        {descriptionOpen && (
+          <Dialog
+            title="Description"
+            onDismiss={() => setDescriptionOpen(false)}
+          >
+            <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
+              <MetadataText value={playground.description} />
+            </p>
+          </Dialog>
+        )}
+      </AnimatePresence>
+      <div className="relative z-20 mt-4 rounded-sm border border-border bg-muted p-3 text-foreground">
         <pre
           aria-label="Code preview"
-          className="h-30 overflow-hidden pr-7 font-mono text-xs leading-5"
+          className={`${publicView ? "max-h-30" : "h-30 leading-5"} overflow-hidden pr-7 font-mono text-xs`}
         >
           <SourcePreview
             source={playground.source_preview || "// Empty source"}
@@ -249,12 +337,14 @@ export default function PlaygroundCard({
           </Dialog>
         )}
       </AnimatePresence>
-      <p className="mt-auto pt-5 text-xs text-muted-foreground">
-        Updated{" "}
-        <time dateTime={playground.updated_at} suppressHydrationWarning>
-          {updatedLabel(playground.updated_at)}
-        </time>
-      </p>
+      {!publicView && (
+        <p className="mt-auto pt-5 text-xs text-muted-foreground">
+          Updated{" "}
+          <time dateTime={playground.updated_at} suppressHydrationWarning>
+            {updatedLabel(playground.updated_at)}
+          </time>
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-sm">
           {error}

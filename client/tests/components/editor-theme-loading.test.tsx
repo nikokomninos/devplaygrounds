@@ -38,9 +38,9 @@ async function mount() {
 }
 
 test("failed theme loading can be retried without replacing content", async () => {
-  load.mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce("vague");
+  load.mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce("nord");
   await mount();
-  await userEvent.selectOptions(screen.getByLabelText("Editor theme"), "vague");
+  await userEvent.selectOptions(screen.getByLabelText("Editor theme"), "nord");
   await userEvent.click(
     screen.getByRole("button", { name: "Close Editor settings" }),
   );
@@ -51,7 +51,7 @@ test("failed theme loading can be retried without replacing content", async () =
 
   await screen.findByText(/Theme could not load/);
   await userEvent.click(screen.getByRole("button", { name: "Retry theme" }));
-  await waitFor(() => expect(setTheme).toHaveBeenCalledWith("vague"));
+  await waitFor(() => expect(setTheme).toHaveBeenCalledWith("nord"));
 });
 
 test("late theme results cannot override a newer selection", async () => {
@@ -66,7 +66,7 @@ test("late theme results cannot override a newer selection", async () => {
     .mockResolvedValueOnce("dracula");
 
   await mount();
-  await userEvent.selectOptions(screen.getByLabelText("Editor theme"), "vague");
+  await userEvent.selectOptions(screen.getByLabelText("Editor theme"), "nord");
   await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
   await userEvent.selectOptions(
     screen.getByLabelText("Editor theme"),
@@ -74,6 +74,6 @@ test("late theme results cannot override a newer selection", async () => {
   );
 
   await waitFor(() => expect(setTheme).toHaveBeenCalledWith("dracula"));
-  await act(async () => finish("vague"));
-  expect(setTheme).not.toHaveBeenCalledWith("vague");
+  await act(async () => finish("nord"));
+  expect(setTheme).not.toHaveBeenCalledWith("nord");
 });

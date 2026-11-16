@@ -58,10 +58,18 @@ test.describe("public playground readers", () => {
           .getByRole("button", { name: "Arguments", exact: true })
           .click();
         const argumentsInput = page.getByRole("textbox", {
-          name: "Command-line arguments",
+          name: "Add argument",
         });
         const originalArguments = await argumentsInput.inputValue();
-        await argumentsInput.fill('"temporary argument"');
+        await argumentsInput.fill("temporary argument");
+        await page
+          .getByRole("button", { name: "Add argument", exact: true })
+          .click();
+        await expect(
+          page.getByRole("button", {
+            name: "Remove argument 1: temporary argument",
+          }),
+        ).toBeVisible();
         await page.getByRole("button", { name: "Reset", exact: true }).click();
         await expect(argumentsInput).toHaveValue(originalArguments);
         await expect
@@ -82,6 +90,18 @@ test.describe("public playground readers", () => {
         await expect(
           page.locator(`a[href="/playgrounds/${publicId}"]`),
         ).toBeVisible();
+        const card = page
+          .getByRole("article")
+          .filter({ has: page.locator(`a[href="/playgrounds/${publicId}"]`) });
+        await card.getByRole("heading").locator("span").first().click();
+        await expect(page).toHaveURL(new RegExp(`/users/${username}$`));
+        await card.getByLabel("Code preview").click();
+        await expect(page).toHaveURL(new RegExp(`/users/${username}$`));
+        await card.getByRole("button", { name: "Expand code" }).click();
+        await expect(page.getByLabel("Full source code")).toBeVisible();
+        await page.getByRole("button", { name: "Close Saved source" }).click();
+        await card.click({ position: { x: 10, y: 10 } });
+        await expect(page).toHaveURL(new RegExp(`/playgrounds/${publicId}$`));
       });
     }
   }
@@ -125,7 +145,7 @@ test.describe("author publication", () => {
       await expect(page.getByText("Saved", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(
-        page.getByRole("link", { name: "View public", exact: true }),
+        page.getByRole("link", { name: "View Public", exact: true }),
       ).toHaveAttribute("href", `/playgrounds/${saved.id}`);
       await expect(page).toHaveURL(
         new RegExp(`/playgrounds/${saved.id}/edit$`),
@@ -195,8 +215,9 @@ test("anonymous readers run temporary code and keep output private", async ({
   );
   await page.getByRole("button", { name: "Arguments", exact: true }).click();
   await page
-    .getByRole("textbox", { name: "Command-line arguments" })
-    .fill('"reader argument"');
+    .getByRole("textbox", { name: "Add argument" })
+    .fill("reader argument");
+  await page.getByRole("button", { name: "Add argument", exact: true }).click();
   const submission = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/executions") &&

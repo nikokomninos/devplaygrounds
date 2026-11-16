@@ -235,11 +235,11 @@ test.describe("authenticated private drafts", () => {
           .click();
 
         await expect(
-          page.getByRole("link", { name: title + " updated", exact: true }),
+          page.getByRole("heading", { name: title + " updated", exact: true }),
         ).toBeVisible();
 
         const card = page.getByRole("article").filter({
-          has: page.getByRole("link", {
+          has: page.getByRole("heading", {
             name: title + " updated",
             exact: true,
           }),
@@ -250,7 +250,8 @@ test.describe("authenticated private drafts", () => {
           "int main()",
         );
 
-        await card.getByRole("button", { name: "Expand code" }).click();
+        await card.getByRole("button", { name: "Playground actions" }).click();
+        await page.getByRole("menuitem", { name: "View saved source" }).click();
         await expect(page.getByLabel("Full source code")).toContainText(
           "int main() { return 0; }",
         );
@@ -263,14 +264,13 @@ test.describe("authenticated private drafts", () => {
         await page.getByRole("button", { name: "Close Saved source" }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(
-          card.getByRole("button", { name: "Expand code" }),
+          card.getByRole("button", { name: "Playground actions" }),
         ).toBeFocused();
 
         const afterExpand = await card.boundingBox();
         expect(afterExpand!.height).toBeCloseTo(beforeExpand!.height, 0);
-        await page
-          .getByRole("link", { name: title + " updated", exact: true })
-          .click();
+        await card.getByRole("button", { name: "Playground actions" }).click();
+        await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
 
         await page
           .getByRole("button", { name: "Settings", exact: true })
@@ -283,7 +283,7 @@ test.describe("authenticated private drafts", () => {
 
         await expect(page).toHaveURL(/\/dashboard/);
         await expect(
-          page.getByRole("link", { name: title + " updated", exact: true }),
+          page.getByRole("heading", { name: title + " updated", exact: true }),
         ).toHaveCount(0);
 
         expect(errors).toEqual([]);

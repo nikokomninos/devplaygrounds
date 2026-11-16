@@ -41,6 +41,10 @@ vi.mock("next/dynamic", () => ({
 }));
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "open",
+    vi.fn(() => null),
+  );
   auth.userId = "author";
   router.bfcacheId = "first";
   window.history.replaceState(null, "", "/playgrounds/new");
@@ -930,6 +934,12 @@ test("draft documentation starts in Preview mode", () => {
 });
 
 test("publishing requires saved edits and unpublishing retains local changes", async () => {
+  const replace = vi.fn();
+  const close = vi.fn();
+  vi.stubGlobal(
+    "open",
+    vi.fn(() => ({ opener: window, location: { replace }, close })),
+  );
   const fetch = vi.fn(async (url: string) =>
     Response.json({
       ...playground,
@@ -940,7 +950,9 @@ test("publishing requires saved edits and unpublishing retains local changes", a
   vi.stubGlobal("fetch", fetch);
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Publish" }));
-  await screen.findByRole("link", { name: "View public" });
+  await screen.findByRole("link", { name: "View Public" });
+  expect(replace).toHaveBeenCalledWith(`/playgrounds/${playground.id}`);
+  expect(close).not.toHaveBeenCalled();
   expect(fetch.mock.calls[0][0]).toBe(
     `/api/playgrounds/${playground.id}/publish`,
   );
@@ -973,6 +985,12 @@ test("Publish cannot expose unsaved source or an unsaved new playground", async 
 });
 
 test("publication validation errors preserve saved visibility and local content", async () => {
+  const close = vi.fn();
+  const replace = vi.fn();
+  vi.stubGlobal(
+    "open",
+    vi.fn(() => ({ opener: window, location: { replace }, close })),
+  );
   vi.stubGlobal(
     "fetch",
     vi.fn(async () =>
@@ -993,8 +1011,10 @@ test("publication validation errors preserve saved visibility and local content"
     await screen.findByText("Documentation is required for publication."),
   ).toBeVisible();
   expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+  expect(close).toHaveBeenCalledOnce();
+  expect(replace).not.toHaveBeenCalled();
   expect(
-    screen.queryByRole("link", { name: "View public" }),
+    screen.queryByRole("link", { name: "View Public" }),
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText("C++ source code")).toHaveValue(
     playground.source,

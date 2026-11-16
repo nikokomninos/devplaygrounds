@@ -370,6 +370,12 @@ export function usePlaygroundEditor(
     )
       return;
 
+    // Reserve the tab during the click so asynchronous publication is not popup-blocked.
+    const publicTab = publish ? window.open("about:blank", "_blank") : null;
+
+    if (publicTab) publicTab.opener = null;
+
+    let opened = false;
     pending.current = true;
     setActivity("saving");
     setProblem(null);
@@ -385,9 +391,17 @@ export function usePlaygroundEditor(
 
       if (!active.current || run !== operation.current) return;
 
-      if (result.ok) setSaved(result.data);
-      else reportProblem(result.problem);
+      if (result.ok) {
+        setSaved(result.data);
+
+        if (publicTab) {
+          publicTab.location.replace(`/playgrounds/${result.data.id}`);
+          opened = true;
+        }
+      } else reportProblem(result.problem);
     } finally {
+      if (publicTab && !opened) publicTab.close();
+
       if (active.current && run === operation.current) {
         pending.current = false;
         setActivity(null);

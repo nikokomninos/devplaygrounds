@@ -1,8 +1,19 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
+import PlaygroundCard from "@/components/Playgrounds/PlaygroundCard";
 import PlaygroundDashboard from "@/components/Playgrounds/PlaygroundDashboard";
 import { playground } from "../fixtures/playgrounds";
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -18,10 +29,10 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
     />,
   );
 
-  expect(screen.getByRole("link", { name: "Binary search" })).toHaveAttribute(
-    "href",
-    `/playgrounds/${playground.id}/edit`,
-  );
+  expect(
+    screen.queryByRole("link", { name: "Binary search" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Binary search" })).toBeVisible();
 
   expect(screen.getByText("C++23")).toBeVisible();
   expect(screen.getByText("Find an item in a sorted list.")).toBeVisible();
@@ -97,7 +108,12 @@ test("expansion reads current full source on demand, refreshes newer cards, and 
 
   expect(screen.getByLabelText("Code preview")).toHaveTextContent("int main()");
   expect(fetch).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Expand code" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Playground actions" }),
+  );
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "View saved source" }),
+  );
   expect(await screen.findByRole("alert")).toHaveTextContent("connection");
   await userEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByLabelText("Full source code")).toHaveTextContent(
@@ -126,7 +142,12 @@ test("closing a pending code viewer ignores its late response", async () => {
     />,
   );
 
-  await userEvent.click(screen.getByRole("button", { name: "Expand code" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Playground actions" }),
+  );
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "View saved source" }),
+  );
   await userEvent.click(
     screen.getByRole("button", { name: "Close Saved source" }),
   );
@@ -188,4 +209,79 @@ test("loading and error results retain dashboard controls", () => {
 
   expect(screen.getByRole("alert")).toHaveTextContent("Offline");
   expect(screen.getByRole("link", { name: "Drafts" })).toBeVisible();
+});
+
+test("public profile cards link the entire surface and only expose author controls to owners", async () => {
+  const view = render(
+    <PlaygroundCard
+      playground={{ ...playground, status: "PUBLISHED" }}
+      publicView
+      canManage={false}
+    />,
+  );
+  expect(screen.getByText("C++23")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Binary search" })).toHaveAttribute(
+    "href",
+    `/playgrounds/${playground.id}`,
+  );
+  expect(
+    screen.queryByRole("button", { name: "Playground actions" }),
+  ).not.toBeInTheDocument();
+  view.rerender(
+    <PlaygroundCard
+      playground={{ ...playground, status: "PUBLISHED" }}
+      publicView
+      canManage
+    />,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Playground actions" }),
+  );
+  expect(screen.getByRole("menuitem", { name: "Edit" })).toHaveAttribute(
+    "href",
+    `/playgrounds/${playground.id}/edit`,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toBeVisible(),
+  );
+  expect(
+    screen.getByRole("menuitem", { name: "View saved source" }),
+  ).toBeVisible();
+});
+
+test("public saved-source icon reads public content without author credentials", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json(playground));
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <PlaygroundCard
+      playground={{ ...playground, status: "PUBLISHED" }}
+      publicView
+      canManage={false}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Expand code" }));
+  expect(await screen.findByLabelText("Full source code")).toHaveTextContent(
+    "int main()",
+  );
+  expect(fetch).toHaveBeenCalledWith(
+    `/api/playgrounds/${playground.id}`,
+    expect.objectContaining({ method: "GET" }),
+  );
+});
+
+test("empty metadata reserves description and tag placeholders", () => {
+  render(
+    <PlaygroundCard
+      playground={{
+        ...playground,
+        description: "",
+        tags: [],
+      }}
+    />,
+  );
+  expect(screen.getByText("No description")).toBeVisible();
+  expect(screen.getByText("No tags")).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Read more" }),
+  ).not.toBeInTheDocument();
 });

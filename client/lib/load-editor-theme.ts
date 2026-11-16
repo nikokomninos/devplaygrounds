@@ -1,33 +1,12 @@
 import type * as Monaco from "monaco-editor";
 import { editorThemes } from "./editor-themes";
-// Palette adapted from vague-theme/vague.nvim (MIT); attribution in local theme notice.
-const vague = {
-  name: "vague",
-  type: "dark" as const,
-  colors: {
-    "editor.background": "#141415",
-    "editor.foreground": "#cdcdcd",
-    "editor.selectionBackground": "#333738",
-    "editor.lineHighlightBackground": "#252530",
-  },
-  tokenColors: [
-    { scope: ["keyword", "storage"], settings: { foreground: "#6e94b2" } },
-    { scope: "comment", settings: { foreground: "#606079" } },
-    { scope: "string", settings: { foreground: "#e8b589" } },
-    { scope: "constant.numeric", settings: { foreground: "#e0a363" } },
-    { scope: "entity.name.function", settings: { foreground: "#c48282" } },
-    { scope: "entity.name.type", settings: { foreground: "#9bb4bc" } },
-  ],
-};
 
 export async function loadEditorTheme(name: string, monaco: typeof Monaco) {
   if (!(name in editorThemes)) throw Error("Unknown editor theme");
 
   const { normalizeTheme, bundledThemes } = await import("shiki");
-  const theme =
-    name === "vague"
-      ? vague
-      : (await bundledThemes[name as keyof typeof bundledThemes]()).default;
+  const theme = (await bundledThemes[name as keyof typeof bundledThemes]())
+    .default;
 
   const resolved = normalizeTheme(theme);
   const expand = (value: string) =>

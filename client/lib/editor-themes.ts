@@ -14,5 +14,4 @@ export const editorThemes = {
   "rose-pine-dawn": "Rosé Pine Dawn",
   "rose-pine-moon": "Rosé Pine Moon",
   "tokyo-night": "Tokyo Night",
-  vague: "Vague",
 } as const;

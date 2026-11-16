@@ -118,3 +118,7 @@ export function setPublication(
     accountId,
   );
 }
+
+export function getPublicPlayground(id: string) {
+  return request<Playground>(`/api/playgrounds/${encodeURIComponent(id)}`);
+}
