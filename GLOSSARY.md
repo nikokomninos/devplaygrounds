@@ -32,6 +32,12 @@ The title, description, tags, and language that identify and describe a playgrou
 **Code preview**:
 A read-only excerpt of a playground's source code used to recognize or inspect the example while browsing.
 
+**Public discovery**:
+Finding published playgrounds and public profiles through browsing or search.
+
+**Search scope**:
+The content searched by a query: All, Title, Tags, or Users. Users includes public profiles whether or not they have published playgrounds.
+
 **Generated documentation**:
 Initial playground documentation derived from its title and description, before the author writes or edits the documentation.
 

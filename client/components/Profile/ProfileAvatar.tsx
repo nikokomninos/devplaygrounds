@@ -11,14 +11,22 @@ interface ProfileAvatarProps {
   username: string;
   imageUrl: string | null;
   isOwner: boolean;
+  size?: "compact" | "small" | "default";
 }
 
 export default function ProfileAvatar({
   username,
   imageUrl,
   isOwner,
+  size = "default",
 }: ProfileAvatarProps) {
   const { user } = useUser();
+  const avatarSize = {
+    compact: "size-6",
+    small: "size-12",
+    default: "size-24",
+  }[size];
+  const iconSize = { compact: 16, small: 24, default: 48 }[size];
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const [loadedImage, setLoadedImage] = useState<string | null>(null);
   const source =
@@ -26,14 +34,19 @@ export default function ProfileAvatar({
 
   return (
     <div
-      className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary text-secondary-foreground"
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary text-secondary-foreground ${avatarSize}`}
       role="img"
       aria-label={`${username}'s avatar`}
     >
       {source && failedImage !== source && loadedImage !== source ? (
-        <Spinner size={5} label="Loading avatar" />
+        <Spinner size={size === "compact" ? 3 : 5} label="Loading avatar" />
       ) : (
-        <Icon icon={userIcon} width={48} height={48} aria-hidden="true" />
+        <Icon
+          icon={userIcon}
+          width={iconSize}
+          height={iconSize}
+          aria-hidden="true"
+        />
       )}
       {source && failedImage !== source && (
         <Image

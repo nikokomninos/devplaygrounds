@@ -1,6 +1,8 @@
 import uuid
 
+from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db import models
+from django.db.models.functions import Upper
 from django.utils import timezone
 
 
@@ -12,6 +14,12 @@ class User(models.Model):
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            GinIndex(OpClass(Upper("username"), name="gin_trgm_ops"), name="user_username_search"),
+            GinIndex(OpClass(Upper("display_name"), name="gin_trgm_ops"), name="user_display_search"),
+        ]
+
     @property
     def is_authenticated(self):
         return True
@@ -19,6 +27,9 @@ class User(models.Model):
 
 class Tag(models.Model):
     name = models.CharField(max_length=30, unique=True)
+
+    class Meta:
+        indexes = [GinIndex(OpClass(Upper("name"), name="gin_trgm_ops"), name="tag_name_search")]
 
 
 class Playground(models.Model):
@@ -53,6 +64,12 @@ class Playground(models.Model):
     class Meta:
         ordering = ["-updated_at", "-id"]
         indexes = [
+            GinIndex(OpClass(Upper("title"), name="gin_trgm_ops"), name="playground_title_search"),
+            GinIndex(OpClass(Upper("description"), name="gin_trgm_ops"), name="playground_desc_search"),
+            GinIndex(OpClass(Upper("markdown"), name="gin_trgm_ops"), name="playground_docs_search"),
+            GinIndex(OpClass(Upper("source"), name="gin_trgm_ops"), name="playground_source_search"),
+            models.Index(fields=["status", "-published_at", "-id"], name="playground_publication_order"),
+            models.Index(fields=["status", "-updated_at", "-id"], name="playground_public_update"),
             models.Index(
                 fields=["author", "-updated_at", "-id"], name="playground_author_updated"
             ),

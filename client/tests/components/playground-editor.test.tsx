@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { Activity } from "react";
 import PlaygroundEditor from "@/components/Playgrounds/PlaygroundEditor";
+import NavigationSearch from "@/components/Navigation/NavigationSearch";
 import NavigationGuard from "@/components/Common/NavigationGuard";
 import { playground } from "../fixtures/playgrounds";
 import { parseArguments } from "@/lib/arguments";
@@ -20,7 +21,11 @@ const { auth, router } = vi.hoisted(() => ({
 }));
 
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => auth }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock("next/dynamic", () => ({
   default: () =>
     function EditorBoundary({
@@ -1019,4 +1024,29 @@ test("publication validation errors preserve saved visibility and local content"
   expect(screen.getByLabelText("C++ source code")).toHaveValue(
     playground.source,
   );
+});
+
+test("searching from a dirty draft asks before leaving and Cancel preserves edits", async () => {
+  render(
+    <NavigationGuard>
+      <NavigationSearch />
+      <PlaygroundEditor initial={playground} accountId="author" />
+    </NavigationGuard>,
+  );
+  await changeTitle("Unsaved search draft");
+  const search = screen.getAllByRole("textbox", {
+    name: "Search playgrounds and users",
+  })[0];
+  fireEvent.change(search, { target: { value: "binary" } });
+  fireEvent.submit(search.closest("form")!);
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    "unsaved changes",
+  );
+  await userEvent.click(screen.getByRole("button", { name: /^Cancel$/ }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+  expect(
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  ).toBe(false);
 });

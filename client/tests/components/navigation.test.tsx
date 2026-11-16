@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 function navigation(initialSignedIn: boolean | null) {
   return (
     <TopNavClient
+      search={null}
       dashboard={<DashboardLink initialSignedIn={initialSignedIn} />}
       account={<AuthControls initialSignedIn={initialSignedIn} />}
       mobileDashboard={

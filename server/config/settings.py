@@ -11,7 +11,7 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
-INSTALLED_APPS = ["rest_framework", "api"]
+INSTALLED_APPS = ["django.contrib.postgres", "rest_framework", "api"]
 
 CLERK_SECRET_KEY = os.environ.get("CLERK_SECRET_KEY", "")
 CLERK_JWT_KEY = os.environ.get("CLERK_JWT_KEY", "")

@@ -110,7 +110,12 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
                     key={tag}
                     className="shrink-0 rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground"
                   >
-                    {tag}
+                    <Link
+                      href={`/browse?tags=${encodeURIComponent(tag)}`}
+                      className="rounded-full transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                    >
+                      {tag}
+                    </Link>
                   </li>
                 ))}
               </ul>

@@ -11,12 +11,14 @@ import ThemeMenu from "./ThemeMenu";
 import TopNavDropdown from "./TopNavDropdown";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import MobileNavDropdown from "./MobileNavDropdown";
+import TopNavEntry from "./TopNavEntry";
 
 const navigation = [
   { label: "About", links: [{ label: "FAQ", href: "/faq" }] },
 ];
 
 interface TopNavClientProps {
+  search: ReactNode;
   dashboard: ReactNode;
   account: ReactNode;
   mobileDashboard: ReactNode;
@@ -24,6 +26,7 @@ interface TopNavClientProps {
 }
 
 export default function TopNavClient({
+  search,
   dashboard,
   account,
   mobileDashboard,
@@ -43,8 +46,12 @@ export default function TopNavClient({
       }}
     >
       <Logo />
+      <div className="ml-auto flex min-w-0 items-center gap-2 md:absolute md:left-1/2 md:w-[24%] md:-translate-x-1/2 lg:w-[32%]">
+        {search}
+      </div>
       <div className="hidden items-center gap-3 md:flex">
         <div className="flex items-center gap-1">
+          <TopNavEntry href="/browse">Browse</TopNavEntry>
           {dashboard}
           {navigation.map(({ label, links }) => (
             <TopNavDropdown key={label} label={label}>
@@ -97,6 +104,12 @@ export default function TopNavClient({
             }
           >
             <div className="mx-auto max-w-sm">
+              <Link
+                href="/browse"
+                className="flex min-h-11 items-center text-sm transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+              >
+                Browse
+              </Link>
               {mobileDashboard}
               {navigation.map(({ label, links }) => (
                 <MobileNavDropdown key={label} label={label}>

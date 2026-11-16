@@ -45,7 +45,7 @@ export default function PlaygroundDashboard({
           ))}
         </nav>
         <label className="flex items-center gap-2 text-sm">
-          Per page
+          Per Page
           <Select
             aria-label="Playgrounds per page"
             value={data.size}
@@ -89,7 +89,7 @@ export default function PlaygroundDashboard({
               : "No playgrounds here yet. Create one to get started."}
           </p>
           <LinkButton href="/playgrounds/new" variant="constructive">
-            New playground
+            New Playground
           </LinkButton>
         </div>
       )}

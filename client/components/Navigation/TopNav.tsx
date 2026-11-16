@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import TopNavClient from "./TopNavClient";
+import NavigationSearch from "./NavigationSearch";
 import DashboardLink from "./DashboardLink";
 import AuthControls from "./AuthControls";
 
@@ -19,6 +20,11 @@ async function AccountNavigation({ mobile = false }: { mobile?: boolean }) {
 export default function TopNav() {
   return (
     <TopNavClient
+      search={
+        <Suspense fallback={null}>
+          <NavigationSearch />
+        </Suspense>
+      }
       dashboard={
         <Suspense fallback={<DashboardLink initialSignedIn={null} />}>
           <DashboardNavigation />

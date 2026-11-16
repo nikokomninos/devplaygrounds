@@ -1,5 +1,6 @@
 from django.urls import path
 
+from api.views.discovery import DiscoveryView, DiscoveryTagsView
 from api.views.onboarding import onboarding
 from api.views.profiles import me, public_profile
 from api.views.status import status
@@ -12,6 +13,8 @@ from api.views.playgrounds import (
 app_name = "api"
 
 urlpatterns = [
+    path("discovery", DiscoveryView.as_view()),
+    path("discovery/tags", DiscoveryTagsView.as_view()),
     path("executions", ExecutionSubmitView.as_view()),
     path("executions/identity", ExecutionIdentityView.as_view()),
     path("executions/<uuid:job_id>", ExecutionDetailView.as_view()),

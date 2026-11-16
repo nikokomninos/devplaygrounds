@@ -4,6 +4,7 @@ import { useConfirmation } from "@/components/Common/use-confirmation";
 
 import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ProfileAvatar from "@/components/Profile/ProfileAvatar";
 import { useRouter } from "next/navigation";
 import SourcePreview from "./SourcePreview";
 import { Icon } from "@iconify/react/offline";
@@ -43,6 +44,14 @@ interface PlaygroundCardProps {
   onChange?: () => void;
   publicView?: boolean;
   canManage?: boolean;
+  author?: {
+    username: string;
+    display_name: string;
+    avatar_url: string | null;
+  };
+  dateLabel?: "Published" | "Updated";
+  dateValue?: string;
+  onTagClick?: (tag: string) => void;
 }
 
 function updatedLabel(value: string) {
@@ -69,6 +78,10 @@ export default function PlaygroundCard({
   onChange,
   publicView = false,
   canManage = true,
+  author,
+  dateLabel,
+  dateValue,
+  onTagClick,
 }: PlaygroundCardProps) {
   const router = useRouter();
   const refresh = onChange ?? router.refresh;
@@ -158,7 +171,9 @@ export default function PlaygroundCard({
   }
 
   return (
-    <article className="relative flex min-w-0 flex-col rounded-md border border-border bg-card p-5 text-card-foreground">
+    <article
+      className={`relative flex min-w-0 flex-col rounded-md border border-border bg-card p-5 text-card-foreground ${publicView ? "transition-colors duration-150 hover:bg-card/85 has-[:focus-visible]:bg-card/85 motion-reduce:transition-none" : ""}`}
+    >
       {publicView && (
         <Link
           href={`/playgrounds/${playground.id}`}
@@ -216,6 +231,21 @@ export default function PlaygroundCard({
           )}
         </div>
       </div>
+      {author && (
+        <Link
+          href={`/users/${encodeURIComponent(author.username)}`}
+          aria-label={`@${author.username}`}
+          className="relative z-20 mb-3 flex w-fit max-w-full items-center gap-2 rounded-sm text-sm transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+        >
+          <ProfileAvatar
+            username={author.username}
+            imageUrl={author.avatar_url}
+            isOwner={false}
+            size="compact"
+          />
+          <span className="truncate">@{author.username}</span>
+        </Link>
+      )}
       <Title
         className={`pointer-events-none text-lg font-medium break-words ${publicView && canManage ? "pr-7" : ""}`}
       >
@@ -256,7 +286,26 @@ export default function PlaygroundCard({
                 key={tag}
                 className="relative z-20 max-w-full cursor-text rounded-full bg-secondary px-2 py-1 text-xs break-all text-secondary-foreground select-text"
               >
-                {tag}
+                {publicView ? (
+                  onTagClick ? (
+                    <button
+                      type="button"
+                      onClick={() => onTagClick(tag)}
+                      className="cursor-pointer rounded-full transition-opacity duration-150 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
+                    >
+                      {tag}
+                    </button>
+                  ) : (
+                    <Link
+                      href={`/browse?tags=${encodeURIComponent(tag)}`}
+                      className="rounded-full transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                    >
+                      {tag}
+                    </Link>
+                  )
+                ) : (
+                  tag
+                )}
               </li>
             ))}
           </ul>
@@ -337,11 +386,14 @@ export default function PlaygroundCard({
           </Dialog>
         )}
       </AnimatePresence>
-      {!publicView && (
-        <p className="mt-auto pt-5 text-xs text-muted-foreground">
-          Updated{" "}
-          <time dateTime={playground.updated_at} suppressHydrationWarning>
-            {updatedLabel(playground.updated_at)}
+      {(!publicView || (dateLabel && dateValue)) && (
+        <p className="relative z-20 mt-auto pt-5 text-xs text-muted-foreground">
+          {dateLabel ?? "Updated"}{" "}
+          <time
+            dateTime={dateValue ?? playground.updated_at}
+            suppressHydrationWarning
+          >
+            {updatedLabel(dateValue ?? playground.updated_at)}
           </time>
         </p>
       )}

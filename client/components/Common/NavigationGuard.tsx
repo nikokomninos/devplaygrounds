@@ -17,6 +17,7 @@ import {
 const GuardContext = createContext<{
   setDirty: (dirty: boolean) => void;
   allowNavigation: () => void;
+  confirmNavigation: () => Promise<boolean>;
 } | null>(null);
 
 export function useNavigationGuard() {
@@ -40,9 +41,21 @@ export default function NavigationGuard({
     setDirty(false);
   }, []);
 
+  const confirmNavigation = useCallback(async () => {
+    if (!dirty) return true;
+
+    const accepted = await confirm(
+      "You have unsaved changes. Leave without saving?",
+    );
+
+    if (accepted) bypass.current = true;
+
+    return accepted;
+  }, [dirty, confirm]);
+
   const context = useMemo(
-    () => ({ setDirty, allowNavigation }),
-    [allowNavigation],
+    () => ({ setDirty, allowNavigation, confirmNavigation }),
+    [allowNavigation, confirmNavigation],
   );
 
   useEffect(() => {
@@ -126,21 +139,19 @@ export default function NavigationGuard({
         return;
       }
 
-      void confirm("You have unsaved changes. Leave without saving?").then(
-        (accepted) => {
-          if (!accepted) return;
+      void confirmNavigation().then((accepted) => {
+        if (!accepted) return;
 
-          bypass.current = true;
-          location.assign(destination.href);
-        },
-      );
+        bypass.current = true;
+        location.assign(destination.href);
+      });
     }
 
     // Includes links mounted by external menus outside this React tree.
     document.addEventListener("click", navigate, true);
 
     return () => document.removeEventListener("click", navigate, true);
-  }, [dirty, confirm]);
+  }, [dirty, confirmNavigation]);
 
   return (
     <GuardContext.Provider value={context}>
