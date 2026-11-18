@@ -11,6 +11,9 @@ permissions:
 jobs:
   frontend-checks:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'client'
 
     steps:
       - name: Checkout code
@@ -24,11 +27,10 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          package_json_file: client/package.json
+          package_json_file: 'package.json'
 
       - name: Install dependencies
         run: 'pnpm install --frozen-lockfile'
-        working-directory: client
 
       - name: Run frontend unit tests
         run: 'pnpm test'
