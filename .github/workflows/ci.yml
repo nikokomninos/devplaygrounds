@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: 'client'
+        working-directory: "client"
 
     steps:
       - name: Checkout code
@@ -22,28 +22,52 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: "24"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          package_json_file: 'client/package.json'
+          package_json_file: "client/package.json"
 
-      - name: Install dependencies
-        run: 'pnpm install --frozen-lockfile'
+      - name: Install frontend dependencies
+        run: "pnpm install --frozen-lockfile"
 
       - name: Run frontend unit tests
-        run: 'pnpm test'
+        run: "pnpm test"
 
       - name: Generate Next.js route types
-        run: 'pnpm exec next typegen'
+        run: "pnpm exec next typegen"
 
       - name: Check TypeScript types
-        run: 'pnpm exec tsc --noEmit'
+        run: "pnpm exec tsc --noEmit"
 
       - name: Linting
-        run: 'pnpm lint'
+        run: "pnpm lint"
 
       - name: Formatting
-        run: 'pnpm format:check'
+        run: "pnpm format:check"
 
+  backend-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "server"
+    env:
+      "DJANGO_SECRET_KEY": "ci-test-only"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v9
+        with:
+          version: '0.13.9'
+
+      - name: Install backend dependencies
+        run: 'uv sync --locked'

@@ -1,6 +1,6 @@
 FROM python:3.14-slim-bookworm AS development
 
-COPY --from=ghcr.io/astral-sh/uv:0.9.16 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
