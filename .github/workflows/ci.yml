@@ -35,6 +35,9 @@ jobs:
       - name: Run frontend unit tests
         run: 'pnpm test'
 
+      - name: Generate Next.js route types
+        run: 'pnpm exec next typegen'
+
       - name: Check TypeScript types
         run: 'pnpm exec tsc --noEmit'
 
