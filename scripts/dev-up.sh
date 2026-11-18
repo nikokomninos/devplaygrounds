@@ -16,7 +16,7 @@ fi
 vm_status=$("$limactl" list devplaygrounds-execution --format '{{.Status}}')
 
 if [[ -z "$vm_status" ]]; then
-  echo 'Provision the devplaygrounds-execution VM first; see worker/COMPILATION.md.' >&2
+  echo 'Provision the devplaygrounds-execution VM first; see docs/COMPILATION.md.' >&2
 
   exit 1
 fi
