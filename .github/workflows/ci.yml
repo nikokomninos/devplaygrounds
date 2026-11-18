@@ -22,7 +22,6 @@ jobs:
       - name: Setup pnpm & node
         uses: pnpm/setup@v1
         with:
-          version: 11
           runtime: node@24
           package-json-file: client/package.json
           install: false
