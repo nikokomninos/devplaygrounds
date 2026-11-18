@@ -180,7 +180,7 @@ function Pagination({ data, label, onPage, onSize }: PaginationProps) {
       <span className="text-sm text-muted-foreground">
         Page {data.page + 1} of{" "}
         {Math.max(1, Math.ceil(data.totalElements / data.size))} ·{" "}
-        {data.totalElements} results
+        {data.totalElements} {data.totalElements === 1 ? "result" : "results"}
       </span>
       <div className="flex gap-2">
         <Button
@@ -307,27 +307,40 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-12 md:px-12 md:py-16">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-          {query ? "Search Results" : "Browse"}
-        </h1>
-        {query && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            Results for “{query}”
-          </p>
-        )}
-      </header>
       <div
-        className={`grid gap-8 ${usersOnly ? "" : "md:grid-cols-[12rem_minmax(0,1fr)]"}`}
+        className={`grid gap-x-8 ${usersOnly ? "" : "md:grid-cols-[12rem_minmax(0,1fr)] md:grid-rows-[min-content_1fr]"}`}
       >
+        <header className={query && !usersOnly ? "mb-8 md:col-span-2" : "mb-8"}>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            {query ? "Search Results" : "Browse"}
+          </h1>
+          {query && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Results for “{query}”
+            </p>
+          )}
+        </header>
         {!usersOnly && (
           <aside aria-label="Discovery filters" className="hidden md:block">
             <Filters language={language} tags={tags} onApply={applyFilters} />
           </aside>
         )}
-        <div className="min-w-0">
+        <div
+          className={
+            query
+              ? "min-w-0"
+              : "min-w-0 md:col-start-2 md:row-span-2 md:row-start-1"
+          }
+        >
           {!usersOnly && (
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div
+              className={`mb-6 flex flex-wrap items-center justify-between gap-3 ${query ? "" : "md:min-h-9"}`}
+            >
+              {!query && (
+                <h2 className="hidden text-xl font-semibold md:block">
+                  Playgrounds
+                </h2>
+              )}
               <Button
                 variant="outline"
                 className="md:hidden"
@@ -484,10 +497,13 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
                   </section>
                 )}
                 {!usersOnly && (
-                  <section aria-labelledby="playgrounds-heading">
+                  <section aria-label="Playgrounds">
                     <h2
-                      id="playgrounds-heading"
-                      className="mb-4 text-xl font-semibold"
+                      className={
+                        query
+                          ? "mb-4 text-xl font-semibold"
+                          : "mb-4 text-xl font-semibold md:hidden"
+                      }
                     >
                       Playgrounds
                     </h2>
