@@ -35,3 +35,12 @@ jobs:
       - name: Run frontend unit tests
         run: 'pnpm test'
 
+      - name: Check TypeScript types
+        run: 'pnpm exec tsc --noEmit'
+
+      - name: Linting
+        run: 'pnpm lint'
+
+      - name: Formatting
+        run: 'pnpm format:check'
+
