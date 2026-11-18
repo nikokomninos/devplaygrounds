@@ -310,12 +310,12 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
       <div
         className={`grid gap-x-8 ${usersOnly ? "" : "md:grid-cols-[12rem_minmax(0,1fr)] md:grid-rows-[min-content_1fr]"}`}
       >
-        <header className={query && !usersOnly ? "mb-8 md:col-span-2" : "mb-8"}>
+        <header className="mb-8 min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
             {query ? "Search Results" : "Browse"}
           </h1>
           {query && (
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">
               Results for “{query}”
             </p>
           )}
@@ -327,20 +327,16 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
         )}
         <div
           className={
-            query
+            usersOnly
               ? "min-w-0"
               : "min-w-0 md:col-start-2 md:row-span-2 md:row-start-1"
           }
         >
           {!usersOnly && (
-            <div
-              className={`mb-6 flex flex-wrap items-center justify-between gap-3 ${query ? "" : "md:min-h-9"}`}
-            >
-              {!query && (
-                <h2 className="hidden text-xl font-semibold md:block">
-                  Playgrounds
-                </h2>
-              )}
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 md:min-h-9">
+              <h2 className="hidden text-xl font-semibold md:block">
+                {hasUsers ? "Users" : "Playgrounds"}
+              </h2>
               <Button
                 variant="outline"
                 className="md:hidden"
@@ -348,6 +344,14 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
               >
                 Filters{filterCount ? ` (${filterCount})` : ""}
               </Button>
+              {hasUsers && Boolean(data?.users.totalElements) && (
+                <Button
+                  className="hidden md:inline-flex"
+                  onClick={() => navigate({ scope: "users" })}
+                >
+                  View all users
+                </Button>
+              )}
               <label className="ml-auto flex items-center gap-2 text-sm">
                 Sort
                 <NativeSelect
@@ -412,11 +416,11 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
             data && (
               <>
                 {hasUsers && (
-                  <section aria-labelledby="users-heading" className="mb-10">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <h2 id="users-heading" className="text-xl font-semibold">
-                        Users
-                      </h2>
+                  <section aria-label="Users" className="mb-10">
+                    <div
+                      className={`mb-4 flex items-center justify-between gap-3 ${usersOnly ? "" : "md:hidden"}`}
+                    >
+                      <h2 className="text-xl font-semibold">Users</h2>
                       {!usersOnly && data.users.totalElements > 0 && (
                         <Button onClick={() => navigate({ scope: "users" })}>
                           View all users
@@ -500,7 +504,7 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
                   <section aria-label="Playgrounds">
                     <h2
                       className={
-                        query
+                        hasUsers
                           ? "mb-4 text-xl font-semibold"
                           : "mb-4 text-xl font-semibold md:hidden"
                       }
