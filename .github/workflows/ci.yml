@@ -17,13 +17,13 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
-      - name: Setup pnpm & node
-        uses: pnpm/setup@v1
+      - name: Setup pnpm and Node
+        uses: pnpm/setup@v3.2.0
         with:
           runtime: node@24
-          package-json-file: client/package.json
+          working-directory: client
           install: false
 
       - name: Install frontend dependencies
@@ -51,20 +51,61 @@ jobs:
         working-directory: server
     env:
       DJANGO_SECRET_KEY: ci-test-only
+      POSTGRES_DB: devplaygrounds
+      POSTGRES_USER: devplaygrounds
+      POSTGRES_PASSWORD: ci-db-only
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '5432'
+    services:
+      postgres:
+        image: postgres:18-bookworm
+        env:
+          POSTGRES_DB: devplaygrounds
+          POSTGRES_USER: devplaygrounds
+          POSTGRES_PASSWORD: ci-db-only
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U devplaygrounds -d devplaygrounds"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
-          python-version: 3.14
+          python-version: '3.14'
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: 0.13.9
 
       - name: Install backend dependencies
         run: uv sync --locked
+
+      - name: Run Django tests
+        run: uv run --locked python manage.py test api
+
+  worker-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: worker/go.mod
+          cache-dependency-path: worker/go.sum
+
+      - name: Run Go tests
+        run: go test ./...
