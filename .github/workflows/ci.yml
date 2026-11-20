@@ -91,7 +91,7 @@ jobs:
       - name: Run Django tests
         run: uv run --locked python manage.py test api
 
-  worker-tests:
+  worker-checks:
     runs-on: ubuntu-latest
     defaults:
       run:
