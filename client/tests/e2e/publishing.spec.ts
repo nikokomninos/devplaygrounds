@@ -145,6 +145,15 @@ test.describe("author publication", () => {
       await expect(page.getByText("Saved", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(
+        page.getByRole("alertdialog", { name: "Publish playground?" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Cancel", exact: true }),
+      ).toBeFocused();
+      await page
+        .getByRole("button", { name: "Publish playground", exact: true })
+        .click();
+      await expect(
         page.getByRole("link", { name: "View Public", exact: true }),
       ).toHaveAttribute("href", `/playgrounds/${saved.id}`);
       await expect(page).toHaveURL(

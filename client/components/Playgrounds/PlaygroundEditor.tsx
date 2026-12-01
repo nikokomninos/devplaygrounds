@@ -6,6 +6,16 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertDialogContent,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import ArgumentControls from "./ArgumentControls";
 import LinkButton from "@/components/Common/LinkButton";
@@ -39,6 +49,7 @@ export default function PlaygroundEditor(props: PlaygroundEditorProps) {
 }
 
 function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
+  const [publishOpen, setPublishOpen] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(initial === null);
   const [metadataDirty, setMetadataDirty] = useState(false);
   const editor = usePlaygroundEditor(initial, accountId, metadataOpen);
@@ -135,17 +146,52 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
               </Button>
             </>
           ) : (
-            <Button
-              onClick={() => void editor.changePublication(true)}
-              disabled={
-                !editor.canChangePublication || editor.dirty || metadataDirty
-              }
-              title={
-                editor.dirty ? "Save your changes before publishing" : undefined
-              }
-            >
-              Publish
-            </Button>
+            <AlertDialog open={publishOpen} onOpenChange={setPublishOpen}>
+              <AlertDialogTrigger asChild>
+                <Button
+                  disabled={
+                    !editor.canChangePublication ||
+                    editor.dirty ||
+                    metadataDirty
+                  }
+                  title={
+                    editor.dirty
+                      ? "Save your changes before publishing"
+                      : undefined
+                  }
+                >
+                  Publish
+                </Button>
+              </AlertDialogTrigger>
+              <AnimatePresence>
+                {publishOpen && (
+                  <AlertDialogContent>
+                    <AlertDialogTitle>Publish playground?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Anyone can view this playground and run their own edits.
+                      Future saves will immediately update the public
+                      playground.
+                    </AlertDialogDescription>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel variant="destructive">
+                        Cancel
+                      </AlertDialogCancel>
+                      <AlertDialogAction
+                        variant="constructive"
+                        disabled={
+                          !editor.canChangePublication ||
+                          editor.dirty ||
+                          metadataDirty
+                        }
+                        onClick={() => void editor.changePublication(true)}
+                      >
+                        Publish playground
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                )}
+              </AnimatePresence>
+            </AlertDialog>
           )}
           <Button
             variant="constructive"

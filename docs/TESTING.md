@@ -10,7 +10,7 @@ From `client/`:
 pnpm install --frozen-lockfile
 pnpm test                 # Vitest: utilities and component interactions
 pnpm test:watch           # Vitest watch mode
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium firefox
 pnpm test:e2e            # Playwright against the running local Docker stack
 pnpm test:all            # Both suites
 pnpm exec tsc --noEmit
@@ -23,6 +23,8 @@ Start the local stack with `docker compose -f docker-compose.dev.yml up -d` befo
 - `client/tests/components/`: React Testing Library and user-event; keep real React hooks and verify user-visible behavior.
 - `client/tests/e2e/`: Playwright; exercise Next.js server rendering and navigation in Chromium.
 - `client/tests/fixtures/`: shared data. `tests/setup.ts` handles DOM assertions and cleanup.
+
+The dialog animation regression runs Firefox to catch native animation resets that Chromium and component tests do not reproduce.
 
 Async Server Components are covered through Playwright rather than manually invoking their internal component trees. Keep `.test.ts(x)` for Vitest and `.spec.ts` for Playwright; the runners discover separate directories.
 
@@ -52,7 +54,7 @@ PLAYWRIGHT_AUTH_STATE=tests/.auth/user.json PLAYWRIGHT_OTHER_AUTH_STATE=tests/.a
 
 The draft component regressions cover editing during saves, lost first-save responses, conflict locks (including failed reloads), session/account changes, safe Markdown, navigation warnings, and late responses while React Activity hides the editor. Native Back/Forward interception and crash recovery are intentionally excluded.
 
-For CI, install Chromium with `pnpm exec playwright install --with-deps chromium`, start the development stack, then run the same suites. Supply a fresh test session to include authenticated browser coverage. Reports, screenshots, and traces are ignored by Git.
+For CI, install Chromium and Firefox with `pnpm exec playwright install --with-deps chromium firefox`, start the development stack, then run the same suites. Supply a fresh test session to include authenticated browser coverage. Reports, screenshots, and traces are ignored by Git.
 
 ## Backend
 

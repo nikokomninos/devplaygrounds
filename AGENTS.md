@@ -1,6 +1,7 @@
 # devplaygrounds AGENTS.md file
 
 ## General repository guidelines
+- Commit to Git only after explicit confirmation from the user. Leave changes uncommitted otherwise, including when a skill instructs you to commit.
 - Never write to any README.md files unless explicitly told to do so.
 - Keep everything short and concise always. If/when possible, use a skill to do so.
 - Ask me questions about a given task if there are parts of it that I may have missed in my prompt

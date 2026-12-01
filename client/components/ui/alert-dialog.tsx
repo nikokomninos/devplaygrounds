@@ -8,12 +8,13 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
 import { cn } from "@/lib/utils";
 
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants, type ButtonProps } from "@/components/ui/button";
 
 interface AlertDialogActionProps extends React.ComponentProps<
   typeof AlertDialogPrimitive.Action
 > {
   className?: string;
+  variant?: ButtonProps["variant"];
 }
 
 interface AlertDialogContentProps extends Omit<
@@ -46,6 +47,7 @@ interface AlertDialogCancelProps extends React.ComponentProps<
   typeof AlertDialogPrimitive.Cancel
 > {
   className?: string;
+  variant?: ButtonProps["variant"];
 }
 
 interface AlertDialogFooterProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -56,12 +58,15 @@ const FloatingContent = motion.create(AlertDialogPrimitive.Content);
 
 const Backdrop = motion.create(AlertDialogPrimitive.Overlay);
 const AlertDialog = AlertDialogPrimitive.Root;
+const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 
 const AlertDialogPortal = AlertDialogPrimitive.Portal;
 
 function AlertDialogOverlay({ className, ...props }: AlertDialogOverlayProps) {
   return (
     <Backdrop
+      // Keep Motion on its JS path: native modal animations restart in Firefox.
+      onUpdate={() => undefined}
       forceMount
       initial={{ opacity: 0 }}
       animate={{
@@ -82,6 +87,8 @@ function AlertDialogContent({ className, ...props }: AlertDialogContentProps) {
     <AlertDialogPortal forceMount>
       <AlertDialogOverlay />
       <FloatingContent
+        // Keep Motion on its JS path: native modal animations restart in Firefox.
+        onUpdate={() => undefined}
         forceMount
         initial={{ opacity: 0, scale: reduce ? 1 : 0.98 }}
         animate={{
@@ -95,7 +102,7 @@ function AlertDialogContent({ className, ...props }: AlertDialogContentProps) {
           transition: { duration: reduce ? 0 : 0.12, ease: "easeIn" },
         }}
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border border-border bg-popover p-6 text-popover-foreground shadow-lg duration-200 sm:rounded-md",
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border border-border bg-popover p-6 text-popover-foreground shadow-lg sm:rounded-md",
           className,
         )}
         {...props}
@@ -135,23 +142,27 @@ function AlertDialogDescription({
   );
 }
 
-function AlertDialogAction({ className, ...props }: AlertDialogActionProps) {
+function AlertDialogAction({
+  className,
+  variant,
+  ...props
+}: AlertDialogActionProps) {
   return (
     <AlertDialogPrimitive.Action
-      className={cn(buttonVariants(), className)}
+      className={cn(buttonVariants({ variant }), className)}
       {...props}
     />
   );
 }
 
-function AlertDialogCancel({ className, ...props }: AlertDialogCancelProps) {
+function AlertDialogCancel({
+  className,
+  variant = "outline",
+  ...props
+}: AlertDialogCancelProps) {
   return (
     <AlertDialogPrimitive.Cancel
-      className={cn(
-        buttonVariants({ variant: "outline" }),
-        "mt-2 sm:mt-0",
-        className,
-      )}
+      className={cn(buttonVariants({ variant }), "mt-2 sm:mt-0", className)}
       {...props}
     />
   );
@@ -159,6 +170,7 @@ function AlertDialogCancel({ className, ...props }: AlertDialogCancelProps) {
 
 export {
   AlertDialog,
+  AlertDialogTrigger,
   AlertDialogPortal,
   AlertDialogOverlay,
   AlertDialogContent,

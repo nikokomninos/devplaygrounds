@@ -40,6 +40,8 @@ const DialogPortal = DialogPrimitive.Portal;
 function DialogOverlay({ className, ...props }: DialogOverlayProps) {
   return (
     <Backdrop
+      // Keep Motion on its JS path: native modal animations restart in Firefox.
+      onUpdate={() => undefined}
       initial={{ opacity: 0 }}
       animate={{
         opacity: 1,
@@ -64,6 +66,8 @@ function DialogContent({
     <DialogPortal>
       <DialogOverlay />
       <Surface
+        // Keep Motion on its JS path: native modal animations restart in Firefox.
+        onUpdate={() => undefined}
         initial={{ opacity: 0, scale: reduce ? 1 : 0.98 }}
         animate={{
           opacity: 1,
@@ -76,7 +80,7 @@ function DialogContent({
           transition: { duration: reduce ? 0 : 0.12, ease: "easeIn" },
         }}
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-md border border-border bg-popover p-6 text-popover-foreground shadow-lg duration-200",
+          "fixed top-[50%] left-[50%] z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-md border border-border bg-popover p-6 text-popover-foreground shadow-lg",
           className,
         )}
         {...props}

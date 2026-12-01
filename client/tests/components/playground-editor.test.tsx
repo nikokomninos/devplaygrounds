@@ -938,6 +938,43 @@ test("draft documentation starts in Preview mode", () => {
   ).not.toBeInTheDocument();
 });
 
+test("publication asks for confirmation and Cancel or Escape preserves the draft", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  mount();
+  const publish = screen.getByRole("button", { name: "Publish" });
+
+  await userEvent.click(publish);
+
+  expect(
+    screen.getByRole("alertdialog", { name: "Publish playground?" }),
+  ).toHaveTextContent(
+    "Anyone can view this playground and run their own edits. Future saves will immediately update the public playground.",
+  );
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(window.open).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+  expect(publish).toHaveFocus();
+
+  await userEvent.click(publish);
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(publish).toHaveFocus();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(window.open).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("C++ source code")).toHaveValue(
+    playground.source,
+  );
+});
+
 test("publishing requires saved edits and unpublishing retains local changes", async () => {
   const replace = vi.fn();
   const close = vi.fn();
@@ -955,6 +992,9 @@ test("publishing requires saved edits and unpublishing retains local changes", a
   vi.stubGlobal("fetch", fetch);
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Publish playground" }),
+  );
   await screen.findByRole("link", { name: "View Public" });
   expect(replace).toHaveBeenCalledWith(`/playgrounds/${playground.id}`);
   expect(close).not.toHaveBeenCalled();
@@ -972,6 +1012,55 @@ test("publishing requires saved edits and unpublishing retains local changes", a
     "local experiment",
   );
   expect(screen.getByText("Unsaved changes")).toBeVisible();
+});
+
+test("republishing confirms again and duplicate clicks submit only one publication", async () => {
+  const replace = vi.fn();
+  vi.stubGlobal(
+    "open",
+    vi.fn(() => ({ opener: window, location: { replace }, close: vi.fn() })),
+  );
+  let resolvePublication!: (value: Response) => void;
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ ...playground, status: "DRAFT", version: 3 }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvePublication = resolve;
+        }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  mount({ ...playground, status: "PUBLISHED", version: 2 });
+
+  await userEvent.click(screen.getByRole("button", { name: "Unpublish" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Publish" }));
+
+  expect(
+    screen.getByRole("alertdialog", { name: "Publish playground?" }),
+  ).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(window.open).not.toHaveBeenCalled();
+
+  const confirm = screen.getByRole("button", { name: "Publish playground" });
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(window.open).toHaveBeenCalledOnce();
+
+  await act(async () =>
+    resolvePublication(
+      Response.json({ ...playground, status: "PUBLISHED", version: 4 }),
+    ),
+  );
+
+  expect(
+    await screen.findByRole("link", { name: "View Public" }),
+  ).toBeVisible();
+  expect(replace).toHaveBeenCalledWith(`/playgrounds/${playground.id}`);
 });
 
 test("Publish cannot expose unsaved source or an unsaved new playground", async () => {
@@ -1012,10 +1101,15 @@ test("publication validation errors preserve saved visibility and local content"
   );
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Publish playground" }),
+  );
   expect(
     await screen.findByText("Documentation is required for publication."),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled(),
+  );
   expect(close).toHaveBeenCalledOnce();
   expect(replace).not.toHaveBeenCalled();
   expect(
