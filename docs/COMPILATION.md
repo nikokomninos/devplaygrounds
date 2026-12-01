@@ -4,6 +4,8 @@ Ticket 01 compiles one C++23 source file and emits JSON; it does not execute the
 
 ## Local VM
 
+`worker/provision.sh` supports Ubuntu 24.04 ARM64 and AMD64 VMs with systemd and cgroup v2. The Proxmox demo uses Ubuntu Server AMD64. Provisioning installs the same pinned compiler and nsjail on both architectures, then runs the sandbox integration suite. Run the separate wall-deadline test from [SESSIONS.md](SESSIONS.md) afterward. AMD64 sandbox behavior must be verified on the target VM before public execution.
+
 The measured setup uses Lima 2.3.0 on Apple Silicon, Ubuntu 24.04 ARM64, and GCC 14.2.0 (`14.2.0-4ubuntu2~24.04.1`). nsjail is pinned to `d1d9af34c61daf834b843d58100a108c7cc2c574`, including its pinned kafel submodule. Install Lima from its official release or Homebrew, then run from the repository root:
 
 ```sh
@@ -18,7 +20,7 @@ Lima is currently installed locally at `/Users/nk/.local/opt/devplaygrounds-lima
 Re-run checks or compile a file (source goes through stdin, not argv):
 
 ```sh
-limactl shell --workdir=/tmp/playground-worker devplaygrounds-execution sudo env SANDBOX_INTEGRATION=1 go test -count=1 -v ./...
+limactl shell --workdir=/tmp/playground-worker devplaygrounds-execution sudo env CC=gcc-14 SANDBOX_INTEGRATION=1 go test -count=1 -v ./...
 limactl shell --workdir=/tmp devplaygrounds-execution sudo playground-compile < example.cpp
 limactl stop devplaygrounds-execution
 ```

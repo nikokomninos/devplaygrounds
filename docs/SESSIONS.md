@@ -16,11 +16,13 @@ Run from the copied worker directory inside Linux as root:
 
 ```sh
 sudo systemctl stop playground-worker
-SANDBOX_INTEGRATION=1 go test -count=1 -v -timeout 60s ./...
-SANDBOX_WALL_TEST=1 go test -run TestSessionWallDeadline -count=1 -v -timeout 135s
+CC=gcc-14 SANDBOX_INTEGRATION=1 go test -count=1 -v -timeout 60s ./...
+CC=gcc-14 SANDBOX_WALL_TEST=1 go test -run TestSessionWallDeadline -count=1 -v -timeout 135s
 ```
 
 Privileged tests rebuild the installed worker and terminal launcher from the current sources first. Run the full-wall test separately: session cleanup assertions assume the integration suite owns the active test sessions. Tests cover interactive prompt/arguments, interrupt handlers and default interrupts, EOF, raw input, resize, cursor bytes, CPU with open/closed terminal descriptors, output flooding, network denial, process/memory/scratch bounds, Stop, coordinator SIGKILL, and an unread output pipe. Ordinary macOS tests skip Linux integration explicitly.
+
+`CC=gcc-14` selects the installed compiler for Go's race-enabled worker build on a clean Ubuntu Server installation.
 
 Stop the application worker and wait for any live sessions to finish before these tests; they assert the VM has no leftover sessions. The final isolated suite passed with `go test -race` in 21.625 seconds. A prior run sharing the VM reported overlapping workspaces, so shared-host cleanup assertions are not a valid verification setup.
 
@@ -48,6 +50,10 @@ sudo systemctl start playground-worker
 ```
 
 The service unit requires the environment/key files first. It is intentionally not enabled automatically by provisioning. Stop it with `sudo systemctl stop playground-worker`; stop the VM with `limactl stop devplaygrounds-execution`.
+
+For the combined Proxmox deployment, set `EXECUTION_API_URL=http://127.0.0.1:8080` and `EXECUTION_WORKER_KEY_FILE=/etc/devplaygrounds/execution-worker-key` in `/etc/devplaygrounds/worker.env`. Protect the environment file with root ownership and mode 600. The shared worker key must be root-owned with group 10001 and mode 640 so the non-root Django container can read the Compose secret. Use the same host key path in `.env.production`. Install the service unit as above, then use `sudo systemctl enable --now playground-worker` after sandbox tests succeed. Run application migrations before starting Django and the reconciler. The worker waits for Django to become available before it can claim jobs.
+
+Proxmox AMD64 verification on November 30, 2026 passed the complete sandbox integration suite in 24.554 seconds and the separate wall-deadline test in 120.15 seconds. The successful-compilation test first reproduced a missing AMD64 dynamic-loader path. Both sandbox profiles now include read-only `/lib64` when present. The clean Ubuntu Server test run also required selecting `gcc-14` for the race-enabled worker build.
 
 The browser uses xterm.js 6 and the fit addon. Interactive input, resize, and output use one WebSocket: browser → Next's `/ws/executions/:id` rewrite → Django ASGI → the private Go worker. Django issues a ten-second signed connection ticket through the authenticated, account/editor-bound API. The ticket is sent in the first frame, never in a URL; the worker credential remains server-side. Django checks the configured Clerk origins, current job ownership, editor identity, cancellation, and lease before connecting. Go permits one attachment per execution and rejects takeover. There is no automatic reconnect or program retry.
 

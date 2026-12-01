@@ -226,6 +226,36 @@ test("an internal request URL does not allow a foreign Origin or a spoofed forwa
   expect(fetch).not.toHaveBeenCalled();
 });
 
+test.each([
+  ["https://app.example", 201],
+  ["http://app.example", 403],
+  ["https://other.example", 403],
+])(
+  "proxied mutations from %s use the configured public origin",
+  async (origin, status) => {
+    vi.stubEnv("PUBLIC_ORIGIN", "https://app.example");
+    const fetch = vi.fn().mockResolvedValue(Response.json({}, { status: 201 }));
+
+    vi.stubGlobal("fetch", fetch);
+    const response = await POST(
+      new Request("http://localhost:3000/api/playgrounds", {
+        method: "POST",
+        headers: {
+          Host: "app.example",
+          Origin: origin,
+          "X-Forwarded-Host": new URL(origin).host,
+          "X-Forwarded-Proto": new URL(origin).protocol.slice(0, -1),
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      }),
+    );
+
+    expect(response.status).toBe(status);
+    expect(fetch).toHaveBeenCalledTimes(status === 201 ? 1 : 0);
+  },
+);
+
 test("mutations reject cross-origin requests and simple form bodies before requesting a token", async () => {
   for (const request of [
     new Request("http://localhost:3000/api/playgrounds", {

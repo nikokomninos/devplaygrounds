@@ -62,8 +62,10 @@ export async function forwardToDjango(
     const publicUrl = new URL(request.url);
     // Next's request URL can use its bind address inside Docker.
     publicUrl.host = request.headers.get("Host") ?? publicUrl.host;
+    // TLS terminates at the tunnel, so the internal request can use HTTP.
+    const publicOrigin = process.env.PUBLIC_ORIGIN || publicUrl.origin;
 
-    if (origin && origin !== publicUrl.origin) {
+    if (origin && origin !== publicOrigin) {
       return failure(
         403,
         "Cross-origin mutations are not allowed.",

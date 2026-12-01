@@ -17,3 +17,13 @@ COPY . .
 EXPOSE 8080
 
 CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8080", "--reload", "--ws", "websockets-sansio", "--ws-max-size", "16384", "--no-proxy-headers"]
+
+FROM development AS production
+
+RUN uv sync --locked --no-cache --no-install-project --no-dev
+
+ENV DJANGO_DEBUG=false
+
+USER 10001:10001
+
+CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8080", "--ws", "websockets-sansio", "--ws-max-size", "16384", "--no-proxy-headers"]

@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
-# Provision only a disposable Ubuntu 24.04 ARM64 execution VM, never the Mac.
+# Provision an Ubuntu 24.04 ARM64 or AMD64 execution VM.
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-if [[ $(uname -s) != Linux || $(uname -m) != aarch64 || $EUID != 0 ]]; then
-  echo 'Run as root inside the dedicated Ubuntu ARM64 VM.' >&2
+if [[ $(uname -s) != Linux || $EUID != 0 ]]; then
+  echo 'Run as root inside the Ubuntu 24.04 execution VM.' >&2
   exit 1
 fi
+
+case $(uname -m) in
+  aarch64|x86_64) ;;
+  *)
+    echo 'The execution VM must use ARM64 or AMD64.' >&2
+    exit 1
+    ;;
+esac
+
 . /etc/os-release
 # Fail before installing packages if this is the wrong guest or lacks cgroup v2.
 [[ $ID == ubuntu && $VERSION_ID == 24.04 ]]
 test -f /sys/fs/cgroup/cgroup.controllers
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 # Pin the compiler used in measurements; upstream changes require re-verification.
@@ -33,4 +43,4 @@ install -m644 run.cfg /etc/devplaygrounds/run.cfg
 install -d -m755 /usr/local/libexec
 gcc-14 -O2 -Wall -Wextra -Werror support/terminal.c -o /usr/local/libexec/playground-terminal
 go build -o /usr/local/bin/playground-compile .
-SANDBOX_INTEGRATION=1 go test -count=1 -v ./...
+CC=gcc-14 SANDBOX_INTEGRATION=1 go test -count=1 -v ./...

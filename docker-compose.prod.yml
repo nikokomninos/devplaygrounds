@@ -1,0 +1,161 @@
+# Linux VM deployment. Run migrations before starting the application services.
+x-backend: &backend
+  platform: linux/amd64
+  image: devplaygrounds-server:${RELEASE_TAG:-local}
+  build:
+    context: ./server
+    target: production
+  init: true
+  network_mode: host
+  environment: &backend-environment
+    POSTGRES_HOST: 127.0.0.1
+    POSTGRES_PORT: 5432
+    POSTGRES_DB: ${POSTGRES_DB:-devplaygrounds}
+    POSTGRES_USER: ${POSTGRES_USER:-devplaygrounds}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
+    DJANGO_DEBUG: "false"
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS}
+    CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?Set CLERK_SECRET_KEY}
+    CLERK_JWT_KEY: ${CLERK_JWT_KEY:-}
+    CLERK_AUTHORIZED_PARTIES: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}
+    EXECUTION_WORKER_URL: http://127.0.0.1:8801
+    EXECUTION_WORKER_KEY_FILE: /run/secrets/execution-worker-key
+  depends_on:
+    db:
+      condition: service_healthy
+  logging: &logging
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    platform: linux/amd64
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-devplaygrounds}
+      POSTGRES_USER: ${POSTGRES_USER:-devplaygrounds}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    profiles: [tools]
+    command: ["python", "manage.py", "migrate", "--noinput"]
+
+  backend:
+    <<: *backend
+    restart: unless-stopped
+    command:
+      [
+        "uvicorn",
+        "config.asgi:application",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8080",
+        "--ws",
+        "websockets-sansio",
+        "--ws-max-size",
+        "16384",
+        "--no-proxy-headers",
+      ]
+    secrets:
+      - source: execution-worker-key
+        target: execution-worker-key
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api', timeout=5)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  execution-reconciler:
+    <<: *backend
+    restart: unless-stopped
+    command: ["python", "manage.py", "reconcile_executions", "--watch"]
+
+  frontend:
+    platform: linux/amd64
+    image: devplaygrounds-client:${RELEASE_TAG:-local}
+    build:
+      context: ./client
+      target: production
+      args:
+        API_URL: http://127.0.0.1:8080
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:?Set NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      HOSTNAME: ${FRONTEND_BIND_ADDRESS:-localhost}
+      API_URL: http://127.0.0.1:8080
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?Set CLERK_SECRET_KEY}
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/file.svg').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    logging: *logging
+
+  cloudflared:
+    platform: linux/amd64
+    image: cloudflare/cloudflared:2026.11.2
+    user: "65532:65532"
+    restart: unless-stopped
+    network_mode: host
+    command:
+      [
+        "tunnel",
+        "--no-autoupdate",
+        "--metrics",
+        "127.0.0.1:2000",
+        "run",
+        "--token-file",
+        "/run/secrets/cloudflare-tunnel-token",
+      ]
+    secrets:
+      - cloudflare-tunnel-token
+    depends_on:
+      frontend:
+        condition: service_healthy
+    logging: *logging
+
+secrets:
+  execution-worker-key:
+    file: ${EXECUTION_WORKER_KEY_FILE:?Set EXECUTION_WORKER_KEY_FILE}
+  cloudflare-tunnel-token:
+    file: ${CLOUDFLARE_TUNNEL_TOKEN_FILE:?Set CLOUDFLARE_TUNNEL_TOKEN_FILE}
+
+volumes:
+  postgres_data:
