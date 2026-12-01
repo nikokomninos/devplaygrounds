@@ -55,7 +55,7 @@ jobs:
       POSTGRES_USER: devplaygrounds
       POSTGRES_PASSWORD: ci-db-only
       POSTGRES_HOST: 127.0.0.1
-      POSTGRES_PORT: '5432'
+      POSTGRES_PORT: "5432"
     services:
       postgres:
         image: postgres:18-bookworm
@@ -64,7 +64,7 @@ jobs:
           POSTGRES_USER: devplaygrounds
           POSTGRES_PASSWORD: ci-db-only
         ports:
-          - '5432:5432'
+          - "5432:5432"
         options: >-
           --health-cmd "pg_isready -U devplaygrounds -d devplaygrounds"
           --health-interval 5s
@@ -78,7 +78,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v7.1.0
         with:
-          python-version: '3.14'
+          python-version: "3.14"
 
       - name: Setup uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
@@ -109,3 +109,55 @@ jobs:
 
       - name: Run Go tests
         run: go test ./...
+
+      - name: Test deployment scripts
+        working-directory: .
+        run: python3 -m unittest discover -s scripts/tests -v
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [frontend-checks, backend-checks, worker-checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: production-release
+      cancel-in-progress: false
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: worker/go.mod
+          cache-dependency-path: worker/go.sum
+
+      - name: Check release configuration
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+        run: test "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY#pk_live_}" != "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+
+      - name: Provision and verify sandbox
+        run: sudo bash worker/provision.sh
+
+      - name: Verify wall-clock deadline
+        working-directory: worker
+        run: sudo env CC=gcc-14 SANDBOX_WALL_TEST=1 go test -run TestSessionWallDeadline -count=1 -v -timeout 135s
+
+      - name: Prepare worker release
+        run: |
+          mkdir -p dist/release/bin
+          git archive "$GITHUB_SHA" worker | tar -x -C dist/release
+          cp docker-compose.prod.yml dist/release/compose.yml
+          cp /usr/local/bin/nsjail /usr/local/libexec/playground-terminal dist/release/bin/
+          cd worker
+          CGO_ENABLED=0 go build -o ../dist/release/bin/playground-compile .
+
+      - name: Publish production release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+        run: bash scripts/publish-release.sh
