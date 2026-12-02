@@ -89,6 +89,13 @@ export function usePlaygroundEditor(
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [conflicted, setConflicted] = useState(false);
 
+  const saveAuthorized =
+    isLoaded && userId === accountId && !saveBlocked && !conflicted;
+  const latestSaveAuthorized = useRef(saveAuthorized);
+  useLayoutEffect(() => {
+    latestSaveAuthorized.current = saveAuthorized;
+  }, [saveAuthorized]);
+
   function reportProblem(value: ApiProblem) {
     setProblem(value);
 
@@ -237,9 +244,13 @@ export function usePlaygroundEditor(
       return;
     }
 
-    // Save includes text still in the add field, just as metadata Apply includes a pending tag.
-    if (pendingArgument.current !== "" && !addArgument()) return;
+    const published = saved?.status === "PUBLISHED";
 
+    // Published updates must not consume pending argument text before confirmation.
+    if (!published && pendingArgument.current !== "" && !addArgument()) return;
+
+    const argumentSnapshot = latest.current.arguments;
+    const entrySnapshot = published ? pendingArgument.current : "";
     const snapshot = contentOf(latest.current);
     const errors = metadataErrors(snapshot);
 
@@ -254,6 +265,13 @@ export function usePlaygroundEditor(
       errors.source = "Use at most 65,536 UTF-8 bytes.";
 
     try {
+      if (entrySnapshot !== "") {
+        snapshot.arguments = formatArguments([
+          ...parseArguments(snapshot.arguments),
+          entrySnapshot,
+        ]);
+      }
+
       parseArguments(snapshot.arguments);
     } catch (error) {
       errors.arguments =
@@ -271,6 +289,38 @@ export function usePlaygroundEditor(
       });
 
       return;
+    }
+
+    if (published) {
+      const confirmationOperation = operation.current;
+      const confirmed = await confirm(
+        "These changes will immediately update the public playground. Anyone viewing it will see the saved changes.",
+        {
+          title: "Update published playground?",
+          actionLabel: "Update playground",
+          actionVariant: "constructive",
+          cancelVariant: "destructive",
+        },
+      );
+
+      // The dialog can outlive its account, editor, or saved version.
+      if (
+        !confirmed ||
+        !active.current ||
+        !latestSaveAuthorized.current ||
+        pending.current ||
+        operation.current !== confirmationOperation
+      )
+        return;
+
+      if (
+        entrySnapshot !== "" &&
+        pendingArgument.current === entrySnapshot &&
+        latest.current.arguments === argumentSnapshot
+      ) {
+        setField("arguments", snapshot.arguments);
+        setArgumentEntry("");
+      }
     }
 
     pending.current = true;

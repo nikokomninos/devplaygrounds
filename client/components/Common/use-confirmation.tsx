@@ -1,4 +1,5 @@
 "use client";
+import type { ButtonProps } from "@/components/ui/button";
 import { AnimatePresence } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
@@ -11,28 +12,48 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 
+interface ConfirmationOptions {
+  title?: string;
+  actionLabel?: string;
+  actionVariant?: ButtonProps["variant"];
+  cancelVariant?: ButtonProps["variant"];
+}
+
+interface ConfirmationRequest extends ConfirmationOptions {
+  message: string;
+}
+
 export function useConfirmation() {
-  const [message, setMessage] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<ConfirmationRequest | null>(null);
+  const [generation, setGeneration] = useState(0);
+  const previousFocus = useRef<HTMLElement | null>(null);
   const pending = useRef<((value: boolean) => void) | null>(null);
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    return () => {
       pending.current?.(false);
       pending.current = null;
-      setMessage(null);
-    },
-    [],
-  );
+      setDialog(null);
+      // Drop exit animations suspended while React Activity hides the editor.
+      setGeneration((value) => value + 1);
+    };
+  }, []);
 
   function finish(value: boolean) {
     pending.current?.(value);
     pending.current = null;
-    setMessage(null);
+    setDialog(null);
   }
 
-  function confirm(text: string) {
+  function confirm(text: string, options: ConfirmationOptions = {}) {
     if (pending.current) return Promise.resolve(false);
 
-    setMessage(text);
+    if (
+      document.activeElement instanceof HTMLElement &&
+      !document.activeElement.closest('[role="alertdialog"]')
+    )
+      previousFocus.current = document.activeElement;
+
+    setDialog({ message: text, ...options });
 
     return new Promise<boolean>((resolve) => {
       pending.current = resolve;
@@ -41,22 +62,38 @@ export function useConfirmation() {
 
   const confirmation = (
     <AlertDialog
-      open={message !== null}
+      open={dialog !== null}
       onOpenChange={(open) => {
         if (!open) finish(false);
       }}
     >
-      <AnimatePresence>
-        {message !== null && (
-          <AlertDialogContent>
-            <AlertDialogTitle>Confirm action</AlertDialogTitle>
-            <AlertDialogDescription>{message}</AlertDialogDescription>
+      <AnimatePresence key={generation}>
+        {dialog !== null && (
+          <AlertDialogContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+
+              if (previousFocus.current?.isConnected) {
+                previousFocus.current.focus({ preventScroll: true });
+              }
+            }}
+          >
+            <AlertDialogTitle>
+              {dialog.title ?? "Confirm action"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{dialog.message}</AlertDialogDescription>
             <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => finish(false)}>
+              <AlertDialogCancel
+                variant={dialog.cancelVariant}
+                onClick={() => finish(false)}
+              >
                 Cancel
               </AlertDialogCancel>
-              <AlertDialogAction onClick={() => finish(true)}>
-                Continue
+              <AlertDialogAction
+                variant={dialog.actionVariant}
+                onClick={() => finish(true)}
+              >
+                {dialog.actionLabel ?? "Continue"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

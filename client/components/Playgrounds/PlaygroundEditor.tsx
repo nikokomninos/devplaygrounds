@@ -86,6 +86,8 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
     }
   }
 
+  const saveLabel = editor.saved?.status === "PUBLISHED" ? "Update" : "Save";
+
   const fieldMessage = (field: string) => {
     const message = fieldError(editor.problem?.errors, field);
 
@@ -197,12 +199,12 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             variant="constructive"
             onClick={() => void editor.save()}
             disabled={!editor.canSave}
-            aria-label={editor.busy ? "Saving playground" : "Save"}
+            aria-label={editor.busy ? "Saving playground" : saveLabel}
           >
             {editor.busy ? (
               <Spinner label="Saving playground" size={5} />
             ) : (
-              "Save"
+              saveLabel
             )}
           </Button>
         </div>

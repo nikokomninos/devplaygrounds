@@ -1144,3 +1144,246 @@ test("searching from a dirty draft asks before leaving and Cancel preserves edit
     window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
   ).toBe(false);
 });
+
+test("published Update confirms and Cancel or Escape preserves edits and pending arguments", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  mount({ ...playground, status: "PUBLISHED" });
+  fireEvent.change(screen.getByLabelText("C++ source code"), {
+    target: { value: "updated source" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  fireEvent.change(
+    await screen.findByRole("textbox", { name: "Add argument" }),
+    { target: { value: "pending argument" } },
+  );
+  const update = screen.getByRole("button", { name: "Update" });
+
+  await userEvent.click(update);
+
+  expect(
+    screen.getByRole("alertdialog", { name: "Update published playground?" }),
+  ).toHaveTextContent(
+    "These changes will immediately update the public playground. Anyone viewing it will see the saved changes.",
+  );
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  expect(fetch).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(update).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: "Add argument" })).toHaveValue(
+    "pending argument",
+  );
+  expect(
+    screen.queryByRole("button", { name: /Remove argument/ }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText("C++ source code")).toHaveValue(
+    "updated source",
+  );
+
+  await userEvent.click(update);
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByRole("textbox", { name: "Add argument" })).toHaveValue(
+    "pending argument",
+  );
+});
+
+test("published shortcuts confirm one snapshot and preserve later edits", async () => {
+  let finish!: (response: Response) => void;
+  const fetch = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  mount({ ...playground, status: "PUBLISHED" });
+  const source = screen.getByLabelText("C++ source code");
+  fireEvent.change(source, { target: { value: "confirmed snapshot" } });
+  source.focus();
+  fireEvent.keyDown(source, { key: "s", ctrlKey: true });
+  fireEvent.keyDown(source, { key: "s", metaKey: true });
+
+  expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+  expect(fetch).not.toHaveBeenCalled();
+
+  fireEvent.change(source, { target: { value: "newer local edit" } });
+  const update = screen.getByRole("button", { name: "Update playground" });
+  fireEvent.click(update);
+  fireEvent.click(update);
+
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  expect(JSON.parse(String(fetch.mock.calls[0][1].body))).toMatchObject({
+    source: "confirmed snapshot",
+    version: playground.version,
+  });
+
+  await act(async () =>
+    finish(
+      Response.json({
+        ...playground,
+        status: "PUBLISHED",
+        source: "confirmed snapshot",
+        version: 2,
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(source).toHaveValue("newer local edit");
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+  expect(window.open).not.toHaveBeenCalled();
+
+  source.focus();
+  fireEvent.keyDown(source, { key: "s", metaKey: true });
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(source).toHaveFocus();
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+test("published updates validate pending arguments before confirmation and consume them only on approval", async () => {
+  const fetch = vi.fn(async (_url: string, options: RequestInit) =>
+    Response.json({
+      ...playground,
+      status: "PUBLISHED",
+      ...JSON.parse(String(options.body)),
+      version: 2,
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  mount({ ...playground, status: "PUBLISHED" });
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  const entry = await screen.findByRole("textbox", { name: "Add argument" });
+  fireEvent.change(entry, { target: { value: "x".repeat(4097) } });
+  await userEvent.click(screen.getByRole("button", { name: "Update" }));
+
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toBeVisible();
+  expect(entry).toHaveValue("x".repeat(4097));
+  expect(fetch).not.toHaveBeenCalled();
+
+  fireEvent.change(entry, { target: { value: "pending argument" } });
+  await userEvent.click(screen.getByRole("button", { name: "Update" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Update playground" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(JSON.parse(String(fetch.mock.calls[0][1].body)).arguments).toBe(
+    '"pending argument"',
+  );
+  expect(entry).toHaveValue("");
+  expect(
+    screen.getByRole("button", { name: "Remove argument 1: pending argument" }),
+  ).toBeVisible();
+  expect(screen.getByText("Saved", { exact: true })).toBeVisible();
+});
+
+test.each(["different-account", null])(
+  "account change to %s during confirmation prevents a published update",
+  async (userId) => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const initial = { ...playground, status: "PUBLISHED" as const };
+    const view = mount(initial);
+    fireEvent.change(screen.getByLabelText("C++ source code"), {
+      target: { value: "private edit" },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    auth.userId = userId;
+    view.rerender(
+      <NavigationGuard>
+        <a href="/dashboard">Dashboard</a>
+        <PlaygroundEditor initial={initial} accountId="author" />
+      </NavigationGuard>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Update playground" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("C++ source code")).toHaveValue(
+      "private edit",
+    );
+  },
+);
+
+test("hiding the editor cancels a published update confirmation", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const scene = (mode: "visible" | "hidden") => (
+    <NavigationGuard>
+      <Activity mode={mode}>
+        <PlaygroundEditor
+          initial={{ ...playground, status: "PUBLISHED" }}
+          accountId="author"
+        />
+      </Activity>
+    </NavigationGuard>
+  );
+  const view = render(scene("visible"));
+  fireEvent.change(screen.getByLabelText("C++ source code"), {
+    target: { value: "retained edit" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Update" }));
+
+  await act(async () => view.rerender(scene("hidden")));
+  view.rerender(scene("visible"));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("C++ source code")).toHaveValue("retained edit");
+  expect(screen.getByRole("button", { name: "Update" })).toBeEnabled();
+});
+
+test("failed published updates preserve edits and require confirmation on retry", async () => {
+  const fetch = vi.fn(async () =>
+    Response.json(
+      { code: "api_unavailable", detail: "Try again later." },
+      { status: 503 },
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  mount({ ...playground, status: "PUBLISHED" });
+  fireEvent.change(screen.getByLabelText("C++ source code"), {
+    target: { value: "retained edit" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Update" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Update playground" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(screen.getByText("Try again later.")).toBeVisible();
+  expect(screen.getByLabelText("C++ source code")).toHaveValue("retained edit");
+  await userEvent.click(screen.getByRole("button", { name: "Update" }));
+
+  expect(
+    screen.getByRole("alertdialog", { name: "Update published playground?" }),
+  ).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledOnce();
+});

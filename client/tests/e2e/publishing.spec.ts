@@ -135,9 +135,12 @@ test.describe("author publication", () => {
     try {
       await page.goto(`/playgrounds/${saved.id}/edit`);
       const editor = page.getByRole("textbox", { name: "C++ source code" });
+      const selectAll = await page.evaluate(() =>
+        navigator.userAgent.includes("Macintosh") ? "Meta+a" : "Control+a",
+      );
       await editor.focus();
-      await page.keyboard.press("Control+a");
-      await page.keyboard.insertText("int main() { return 1; }\n");
+      await page.keyboard.press(selectAll);
+      await page.keyboard.type("int main() { return 1; }\n");
       await expect(
         page.getByRole("button", { name: "Publish", exact: true }),
       ).toBeDisabled();
@@ -162,14 +165,46 @@ test.describe("author publication", () => {
       const visitor = await reader.newPage();
       await visitor.goto(`/playgrounds/${saved.id}`);
       await expect(
-        visitor.getByRole("heading", {
-          name: "Publishing acceptance",
-          exact: true,
-        }),
+        visitor
+          .getByRole("heading", {
+            name: "Publishing acceptance",
+            exact: true,
+          })
+          .first(),
       ).toBeVisible();
       await editor.focus();
-      await page.keyboard.press("Control+a");
-      await page.keyboard.insertText("// unsaved private work");
+      await page.keyboard.press(selectAll);
+      await page.keyboard.type("int main() { return 2; }\n");
+      await page.keyboard.press("Control+s");
+      await expect(
+        page.getByRole("alertdialog", { name: "Update published playground?" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Cancel", exact: true }),
+      ).toBeFocused();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      const unchanged = await page.request.get(
+        `/api/me/playgrounds/${saved.id}`,
+      );
+      expect(await unchanged.json()).toMatchObject({
+        source: "int main() { return 1; }\n",
+      });
+
+      await page.getByRole("button", { name: "Update", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Update playground", exact: true })
+        .click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+      await expect(page).toHaveURL(
+        new RegExp(`/playgrounds/${saved.id}/edit$`),
+      );
+      await visitor.reload();
+      await expect(visitor.locator(".view-lines")).toContainText("return 2");
+
+      await editor.focus();
+      await page.keyboard.press(selectAll);
+      await page.keyboard.type("// unsaved private work");
       await page
         .getByRole("button", { name: "Unpublish", exact: true })
         .click();
@@ -188,7 +223,7 @@ test.describe("author publication", () => {
       );
       expect(await persisted.json()).toMatchObject({
         status: "DRAFT",
-        source: "int main() { return 1; }\n",
+        source: "int main() { return 2; }\n",
       });
     } finally {
       await reader.close();
