@@ -46,11 +46,17 @@ test.describe("public playground readers", () => {
           page.getByRole("link", { name: "Edit", exact: true }),
         ).toHaveCount(0);
         const editor = page.getByRole("textbox", { name: "C++ source code" });
-        await expect(editor).toBeVisible();
+        await expect(editor).toBeAttached();
+        await expect(page.locator(".monaco-editor")).toBeVisible();
         const loaded = await page.locator(".view-lines").innerText();
+        const modifier = await page.evaluate(() =>
+          navigator.userAgent.includes("Macintosh") ? "Meta" : "Control",
+        );
+        const reset = page.getByRole("button", { name: "Reset", exact: true });
+        await expect(reset).toBeDisabled();
         await editor.focus();
-        await page.keyboard.press("Control+a");
-        await page.keyboard.insertText("// temporary reader experiment");
+        await page.keyboard.press(`${modifier}+a`);
+        await page.keyboard.type("// temporary reader experiment");
         await expect(page.locator(".view-lines")).toContainText(
           "temporary reader experiment",
         );
@@ -70,14 +76,58 @@ test.describe("public playground readers", () => {
             name: "Remove argument 1: temporary argument",
           }),
         ).toBeVisible();
-        await page.getByRole("button", { name: "Reset", exact: true }).click();
+        await argumentsInput.fill("pending argument");
+
+        for (const dismissal of [
+          "Cancel",
+          "Escape",
+          "Close Reset playground",
+          "outside",
+        ]) {
+          await reset.click();
+          const dialog = page.getByRole("dialog", {
+            name: "Reset playground?",
+          });
+          await expect(dialog).toBeVisible();
+          await expect(
+            dialog.getByRole("button", { name: "Cancel", exact: true }),
+          ).toBeFocused();
+
+          if (dismissal === "Escape") await page.keyboard.press("Escape");
+          else if (dismissal === "outside") await page.mouse.click(5, 5);
+          else
+            await dialog
+              .getByRole("button", { name: dismissal, exact: true })
+              .click();
+
+          await expect(dialog).toHaveCount(0);
+          await expect(reset).toBeFocused();
+          await expect(argumentsInput).toHaveValue("pending argument");
+          await expect(page.locator(".view-lines")).toContainText(
+            "temporary reader experiment",
+          );
+        }
+
+        await reset.click();
+        await page
+          .getByRole("button", { name: "Reset playground", exact: true })
+          .click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(editor).toBeFocused();
+        await expect(reset).toBeDisabled();
         await expect(argumentsInput).toHaveValue(originalArguments);
         await expect
           .poll(() => page.locator(".view-lines").innerText())
           .toBe(loaded);
+        await page.keyboard.press(`${modifier}+z`);
+        // Monaco retains its existing undo grouping, which can include the last typed word.
+        await expect(page.locator(".view-lines")).toContainText(
+          "temporary reader",
+        );
+        await expect(reset).toBeEnabled();
         await editor.focus();
-        await page.keyboard.press("Control+a");
-        await page.keyboard.insertText("// discarded on reload");
+        await page.keyboard.press(`${modifier}+a`);
+        await page.keyboard.type("// discarded on reload");
         await page.reload();
         await expect
           .poll(() => page.locator(".view-lines").innerText())
@@ -104,6 +154,125 @@ test.describe("public playground readers", () => {
         await expect(page).toHaveURL(new RegExp(`/playgrounds/${publicId}$`));
       });
     }
+  }
+
+  for (const phase of ["QUEUED", "RUNNING"]) {
+    test(`Reset preserves ${phase.toLowerCase()} execution and output`, async ({
+      page,
+    }) => {
+      const controls: string[] = [];
+      const job = {
+        id: "reset-test-run",
+        state: phase === "QUEUED" ? "QUEUED" : "ACTIVE",
+        phase,
+        outcome: "",
+        events: [],
+        done: false,
+        cancel_requested: false,
+        runtime_started_at:
+          phase === "RUNNING" ? new Date().toISOString() : null,
+        runtime_seconds: 60,
+      };
+      let sentStatus = false;
+      await page.route("**/api/executions{,/**}", async (route) => {
+        const url = new URL(route.request().url());
+
+        if (url.pathname.endsWith("/events")) {
+          if (sentStatus) return;
+
+          sentStatus = true;
+          await route.fulfill({
+            contentType: "text/event-stream",
+            body: `data: ${JSON.stringify(job)}\n\n`,
+          });
+        } else if (url.pathname.endsWith("/terminal-ticket")) {
+          await route.fulfill({ json: { ticket: "test-ticket" } });
+        } else if (url.pathname.endsWith("/reset-test-run")) {
+          controls.push(route.request().postDataJSON()?.type);
+          await route.fulfill({ json: job });
+        } else {
+          await route.fulfill({ json: job });
+        }
+      });
+      await page.routeWebSocket("**/ws/executions/reset-test-run", (socket) => {
+        socket.onMessage((message) => {
+          const frame = JSON.parse(String(message));
+
+          if (frame.ticket)
+            socket.send(
+              JSON.stringify({
+                type: "snapshot",
+                events: [
+                  {
+                    type: "output",
+                    data: Buffer.from("Existing run output").toString("base64"),
+                  },
+                  {
+                    type: "diagnostics",
+                    data: Buffer.from("Existing diagnostics").toString(
+                      "base64",
+                    ),
+                  },
+                ],
+              }),
+            );
+          else controls.push(frame.type);
+        });
+      });
+      await page.goto(`/playgrounds/${publicId}`);
+      const editor = page.getByRole("textbox", { name: "C++ source code" });
+      await expect(editor).toBeAttached();
+      await expect(page.locator(".monaco-editor")).toBeVisible();
+      const loaded = await page.locator(".view-lines").innerText();
+      await editor.focus();
+      await page.keyboard.type("// experiment\n");
+      await page.getByRole("button", { name: "Run", exact: true }).click();
+      const execution = page.getByRole("region", {
+        name: "Execution",
+        exact: true,
+      });
+      await expect(execution).toContainText(
+        phase === "QUEUED" ? "Queued" : "Running ·",
+      );
+
+      if (phase === "RUNNING") {
+        await expect(page.getByLabel("Execution terminal")).toContainText(
+          "Existing run output",
+        );
+        await expect(page.getByLabel("Compiler diagnostics")).toContainText(
+          "Existing diagnostics",
+        );
+      }
+
+      await page.getByRole("button", { name: "Reset", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Reset playground", exact: true })
+        .click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect
+        .poll(() => page.locator(".view-lines").innerText())
+        .toBe(loaded);
+      await expect(execution).toContainText(
+        phase === "QUEUED" ? "Queued" : "Running ·",
+      );
+      await expect(
+        page.getByRole("button", { name: "Stop", exact: true }),
+      ).toBeEnabled();
+      await expect(execution).toContainText(
+        "Code or arguments changed since this run.",
+      );
+
+      if (phase === "RUNNING") {
+        await expect(page.getByLabel("Execution terminal")).toContainText(
+          "Existing run output",
+        );
+        await expect(page.getByLabel("Compiler diagnostics")).toContainText(
+          "Existing diagnostics",
+        );
+      }
+
+      expect(controls.filter((type) => type !== "resize")).toEqual([]);
+    });
   }
 });
 

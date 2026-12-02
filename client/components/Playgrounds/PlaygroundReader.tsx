@@ -3,7 +3,12 @@
 /** Keeps reader experiments separate from the author's saved example. */
 import { AnimatePresence } from "motion/react";
 import Dialog from "@/components/Common/Dialog";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
+import {
+  Dialog as DialogRoot,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
@@ -41,7 +46,18 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [argumentEntry, setArgumentEntry] = useState("");
   const [argumentError, setArgumentError] = useState("");
+  const [resetOpen, setResetOpen] = useState(false);
+  const resetButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const sourceEditor = useRef<HTMLDivElement>(null);
+  const resetConfirmed = useRef(false);
+  const resetDescriptionId = useId();
   const argumentValues = parseArguments(args);
+  const canReset =
+    source !== playground.source ||
+    argumentEntry !== "" ||
+    JSON.stringify(argumentValues) !==
+      JSON.stringify(parseArguments(playground.arguments));
   const argumentText =
     argumentEntry !== ""
       ? formatArguments([...argumentValues, argumentEntry])
@@ -133,12 +149,9 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
           )}
           <Button
             variant="destructive"
-            onClick={() => {
-              setSource(playground.source);
-              setArgs(playground.arguments);
-              setArgumentEntry("");
-              setArgumentError("");
-            }}
+            ref={resetButton}
+            disabled={!canReset}
+            onClick={() => setResetOpen(true)}
           >
             Reset
           </Button>
@@ -156,6 +169,59 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
           </Dialog>
         )}
       </AnimatePresence>
+
+      <DialogRoot open={resetOpen} onOpenChange={setResetOpen}>
+        <AnimatePresence>
+          {resetOpen && (
+            <DialogContent
+              closeLabel="Close Reset playground"
+              aria-describedby={resetDescriptionId}
+              onOpenAutoFocus={(event) => {
+                event.preventDefault();
+                cancelButton.current?.focus();
+              }}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+
+                if (resetConfirmed.current || resetButton.current?.disabled) {
+                  sourceEditor.current
+                    ?.querySelector<HTMLElement>('[role="textbox"], textarea')
+                    ?.focus();
+                } else {
+                  resetButton.current?.focus();
+                }
+
+                resetConfirmed.current = false;
+              }}
+            >
+              <DialogTitle>Reset playground?</DialogTitle>
+              <p id={resetDescriptionId} className="text-sm">
+                Discard your code and argument changes and restore the loaded
+                example? Any active run and its output will be kept.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button ref={cancelButton} onClick={() => setResetOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={!canReset}
+                  onClick={() => {
+                    resetConfirmed.current = true;
+                    setSource(playground.source);
+                    setArgs(playground.arguments);
+                    setArgumentEntry("");
+                    setArgumentError("");
+                    setResetOpen(false);
+                  }}
+                >
+                  Reset playground
+                </Button>
+              </div>
+            </DialogContent>
+          )}
+        </AnimatePresence>
+      </DialogRoot>
 
       <div
         className="grid min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-card text-card-foreground md:grid-cols-2"
@@ -186,7 +252,7 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
               <EditorSettings />
             </div>
           </div>
-          <div className="flex min-h-40 flex-1 flex-col">
+          <div ref={sourceEditor} className="flex min-h-40 flex-1 flex-col">
             <CodeEditor value={source} onChange={setSource} onSave={() => {}} />
           </div>
           <ExecutionTerminal
