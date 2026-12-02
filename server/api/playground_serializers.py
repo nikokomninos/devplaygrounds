@@ -112,7 +112,7 @@ class PlaygroundSerializer(serializers.ModelSerializer):
         model = Playground
         fields = (
             "id", "title", "description", "language", "markdown", "source", "arguments",
-            "tags", "status", "version", "created_at", "updated_at", "published_at",
+            "tags", "status", "version", "public_version", "created_at", "updated_at", "published_at",
         )
         read_only_fields = fields
 

@@ -57,6 +57,7 @@ class Playground(models.Model):
         max_length=10, choices=Status.choices, default=Status.DRAFT, editable=False
     )
     version = models.PositiveIntegerField(default=1, editable=False)
+    public_version = models.PositiveIntegerField(null=True, editable=False)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
     published_at = models.DateTimeField(null=True, blank=True, editable=False)

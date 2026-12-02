@@ -12,6 +12,7 @@ export const playground: Playground & { source_preview: string } = {
   tags: ["algorithms"],
   status: "DRAFT",
   version: 1,
+  public_version: null,
   created_at: "2026-11-03T00:00:00Z",
   updated_at: "2026-11-03T00:00:00Z",
   published_at: null,

@@ -362,8 +362,10 @@ export default function PlaygroundCard({
                   Updated{" "}
                   <time dateTime={source.updated_at}>
                     {new Date(source.updated_at).toLocaleString()}
-                  </time>{" "}
-                  · version {source.version}
+                  </time>
+                  {source.status === "PUBLISHED" && (
+                    <> · Version {source.public_version}</>
+                  )}
                 </p>
                 <pre
                   aria-label="Full source code"

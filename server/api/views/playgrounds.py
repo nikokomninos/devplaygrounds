@@ -221,6 +221,14 @@ class PlaygroundMutationView(PlaygroundAPIView):
             if playground.status == Playground.Status.PUBLISHED:
                 validate_published_content(content)
 
+                saved_content = {
+                    field: getattr(playground, field) for field in content if field != "tags"
+                }
+                saved_content["tags"] = sorted(tag.name for tag in playground.tags.all())
+
+                if content != saved_content:
+                    playground.public_version += 1
+
             playground.version += 1
             save_content(playground, content)
 
@@ -264,6 +272,7 @@ class PlaygroundPublicationView(PlaygroundAPIView):
 
             if playground.status != status:
                 playground.status = status
+                playground.public_version = 1 if self.publish else None
                 playground.published_at = timezone.now() if self.publish else None
                 playground.version += 1
                 playground.save()

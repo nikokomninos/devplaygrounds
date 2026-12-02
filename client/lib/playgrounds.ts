@@ -83,6 +83,7 @@ export interface Playground extends PlaygroundContent {
   id: string;
   status: "DRAFT" | "PUBLISHED";
   version: number;
+  public_version: number | null;
   created_at: string;
   updated_at: string;
   published_at: string | null;

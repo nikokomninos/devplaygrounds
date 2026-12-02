@@ -157,3 +157,71 @@ class PublishingTests(TestCase):
         self.assertEqual(self.client.delete(self.path + "?version=2").status_code, 204)
         self.assertEqual(self.public.get(self.path).status_code, 404)
         self.assertEqual(self.public.get("/api/users/alice/playgrounds").json()["items"], [])
+
+    def test_public_version_starts_at_one_after_private_saves_and_restarts_on_republication(self):
+        self.assertIsNone(self.saved["public_version"])
+        payload = draft_payload(version=1, title="Private edit")
+        payload.pop("request_id")
+        saved = self.client.put(self.path, payload, format="json").json()
+
+        self.assertEqual(saved["version"], 2)
+        self.assertIsNone(saved["public_version"])
+        published = self.transition("publish", 2).json()
+
+        self.assertEqual(published["version"], 3)
+        self.assertEqual(published["public_version"], 1)
+        self.assertEqual(self.transition("publish", 3).json(), published)
+        self.assertEqual(self.public.get(self.path).json()["public_version"], 1)
+        unpublished = self.transition("unpublish", 3).json()
+
+        self.assertIsNone(unpublished["public_version"])
+        self.assertEqual(self.transition("publish", 4).json()["public_version"], 1)
+
+    def test_public_version_advances_only_for_normalized_saved_content_changes(self):
+        saved = self.transition("publish", 1).json()
+        payload = draft_payload()
+        payload.pop("request_id")
+
+        for field, value in (
+            ("title", "Changed title"), ("description", "Changed description"),
+            ("markdown", "Changed documentation"), ("source", "int main() { return 1; }"),
+            ("arguments", "--example"), ("tags", ["new_tag"]),
+        ):
+            with self.subTest(field=field):
+                payload[field] = value
+                response = self.client.put(
+                    self.path, {**payload, "version": saved["version"]}, format="json"
+                )
+
+                self.assertEqual(response.status_code, 200)
+                updated = response.json()
+                self.assertEqual(updated["public_version"], saved["public_version"] + 1)
+                self.assertEqual(updated["version"], saved["version"] + 1)
+                saved = updated
+
+        # Normalized title/tag input saves the same content, despite different spelling.
+        equivalent = {**payload, "title": "  Changed title  ", "tags": ["NEW TAG", "new_tag"]}
+        unchanged = self.client.put(
+            self.path, {**equivalent, "version": saved["version"]}, format="json"
+        ).json()
+
+        self.assertEqual(unchanged["public_version"], 7)
+        self.assertEqual(unchanged["version"], saved["version"] + 1)
+        identical = self.client.put(
+            self.path, {**payload, "version": unchanged["version"]}, format="json"
+        ).json()
+
+        self.assertEqual(identical["public_version"], 7)
+        self.assertEqual(identical["version"], unchanged["version"] + 1)
+        self.assertEqual(self.client.put(
+            self.path, {**payload, "title": "Stale", "version": saved["version"]}, format="json"
+        ).status_code, 409)
+        self.assertEqual(self.client.put(
+            self.path, {**payload, "title": "", "version": identical["version"]}, format="json"
+        ).status_code, 400)
+        self.assertEqual(self.transition("unpublish", saved["version"]).status_code, 409)
+        self.assertEqual(self.public.get(self.path).json()["public_version"], 7)
+        unpublished = self.transition("unpublish", identical["version"]).json()
+
+        self.assertIsNone(unpublished["public_version"])
+        self.assertEqual(self.transition("publish", unpublished["version"]).json()["public_version"], 1)

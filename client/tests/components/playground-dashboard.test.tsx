@@ -285,3 +285,46 @@ test("empty metadata reserves description and tag placeholders", () => {
     screen.queryByRole("button", { name: "Read more" }),
   ).not.toBeInTheDocument();
 });
+
+test.each(["DRAFT", "PUBLISHED"] as const)(
+  "saved source shows only the public version for %s playgrounds",
+  async (status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          ...playground,
+          status,
+          version: 19,
+          public_version: status === "PUBLISHED" ? 3 : null,
+        }),
+      ),
+    );
+    render(
+      <PlaygroundDashboard
+        data={{
+          items: [{ ...playground, status }],
+          page: 0,
+          size: 10,
+          totalElements: 1,
+        }}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Playground actions" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "View saved source" }),
+    );
+    await screen.findByLabelText("Full source code");
+
+    if (status === "PUBLISHED") {
+      expect(screen.getByText(/Version 3/)).toBeInTheDocument();
+    } else {
+      expect(screen.queryByText(/version/i)).not.toBeInTheDocument();
+    }
+
+    expect(screen.queryByText(/version 19/)).not.toBeInTheDocument();
+  },
+);

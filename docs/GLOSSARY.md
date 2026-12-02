@@ -20,6 +20,9 @@ A playground available for public reading and discovery. Its saved content is li
 **Unpublishing**:
 Returning a published playground to an author-private draft while preserving its identity and URL.
 
+**Public version**:
+The number of a published playground's saved content state within its current publication period. Publication or republishing starts at 1; changes to saved public content advance it.
+
 **Author**:
 The user who owns and manages a playground.
 
