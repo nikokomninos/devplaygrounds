@@ -1104,12 +1104,18 @@ test("publication validation errors preserve saved visibility and local content"
   await userEvent.click(
     screen.getByRole("button", { name: "Publish playground" }),
   );
-  expect(
-    await screen.findByText("Documentation is required for publication."),
-  ).toBeVisible();
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled(),
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Cannot publish playground",
+  });
+  expect(dialog).toHaveTextContent(
+    "Documentation (Write): Documentation is required for publication.",
   );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
   expect(close).toHaveBeenCalledOnce();
   expect(replace).not.toHaveBeenCalled();
   expect(
@@ -1272,11 +1278,17 @@ test("published updates validate pending arguments before confirmation and consu
   fireEvent.change(entry, { target: { value: "x".repeat(4097) } });
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
 
-  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-  expect(screen.getByRole("alert")).toBeVisible();
+  expect(
+    screen.getByRole("alertdialog", { name: "Cannot update playground" }),
+  ).toHaveTextContent("Arguments (Arguments): Use at most 4,096 UTF-8 bytes.");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(entry).toHaveValue("x".repeat(4097));
   expect(fetch).not.toHaveBeenCalled();
 
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
   fireEvent.change(entry, { target: { value: "pending argument" } });
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
   await userEvent.click(
@@ -1386,4 +1398,187 @@ test("failed published updates preserve edits and require confirmation on retry"
     screen.getByRole("alertdialog", { name: "Update published playground?" }),
   ).toBeInTheDocument();
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+test("Publish lists all missing fields in a Close-only dialog before confirmation", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  mount({
+    ...playground,
+    title: " \t",
+    description: "",
+    markdown: "\n",
+    source: " ",
+  });
+
+  await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+  const dialog = screen.getByRole("alertdialog", {
+    name: "Cannot publish playground",
+  });
+  expect(dialog).toHaveTextContent("Fix the following fields, then try again.");
+  expect(dialog).toHaveTextContent(
+    "Title (Settings): Enter a title before publishing.",
+  );
+  expect(dialog).toHaveTextContent(
+    "Description (Settings): Enter a description before publishing.",
+  );
+  expect(dialog).toHaveTextContent(
+    "Documentation (Write): Add documentation before publishing.",
+  );
+  expect(dialog).toHaveTextContent(
+    "Source code (code editor): Add source code before publishing.",
+  );
+  expect(within(dialog).getAllByRole("button")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(window.open).not.toHaveBeenCalled();
+
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(screen.getByRole("button", { name: "Publish" })).toHaveFocus();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("published Update reports multiple missing fields before confirmation and preserves content", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  mount({ ...playground, status: "PUBLISHED" });
+  fireEvent.change(await documentationEditor(), { target: { value: " \n" } });
+  fireEvent.change(screen.getByLabelText("C++ source code"), {
+    target: { value: " " },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Update" }));
+
+  const dialog = screen.getByRole("alertdialog", {
+    name: "Cannot update playground",
+  });
+  expect(dialog).toHaveTextContent(
+    "Documentation (Write): Add documentation before publishing.",
+  );
+  expect(dialog).toHaveTextContent(
+    "Source code (code editor): Add source code before publishing.",
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(screen.getByLabelText("Markdown documentation")).toHaveValue(" \n");
+  expect(screen.getByLabelText("C++ source code")).toHaveValue(" ");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test.each(["Publish", "Update"])(
+  "%s server validation errors use the same Close-only dialog",
+  async (action) => {
+    const fetch = vi.fn(async () =>
+      Response.json(
+        {
+          code: "validation_error",
+          detail: "Check the submitted fields.",
+          errors: {
+            title: ["Use at most 120 characters."],
+            tags: {
+              "0": [
+                "Use 2–30 letters, digits, underscores, or hyphens per tag.",
+              ],
+            },
+            arguments: ["Use at most 64 arguments."],
+          },
+        },
+        { status: 400 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetch);
+    mount({
+      ...playground,
+      status: action === "Publish" ? "DRAFT" : "PUBLISHED",
+    });
+
+    if (action === "Update") {
+      fireEvent.change(screen.getByLabelText("C++ source code"), {
+        target: { value: "retained edits" },
+      });
+    }
+
+    await userEvent.click(screen.getByRole("button", { name: action }));
+    await userEvent.click(
+      screen.getByRole("button", { name: `${action} playground` }),
+    );
+    const dialog = await screen.findByRole("alertdialog", {
+      name:
+        action === "Publish"
+          ? "Cannot publish playground"
+          : "Cannot update playground",
+    });
+
+    expect(dialog).toHaveTextContent(
+      "Title (Settings): Use at most 120 characters.",
+    );
+    expect(dialog).toHaveTextContent(
+      "Tags (Settings): Use 2–30 letters, digits, underscores, or hyphens per tag.",
+    );
+    expect(dialog).toHaveTextContent(
+      "Arguments (Arguments): Use at most 64 arguments.",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button")).toHaveLength(1);
+
+    // Let the preceding confirmation fully leave before checking error-dialog focus.
+    await waitFor(() =>
+      expect(screen.getAllByRole("alertdialog")).toHaveLength(1),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: action })).toHaveFocus();
+    expect(screen.getByLabelText("C++ source code")).toHaveValue(
+      action === "Update" ? "retained edits" : playground.source,
+    );
+  },
+);
+
+test("server-rejected published updates preserve pending argument text outside chips", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json(
+        {
+          code: "validation_error",
+          detail: "Check fields.",
+          errors: { source: ["Add source code before publishing."] },
+        },
+        { status: 400 },
+      ),
+    ),
+  );
+  mount({ ...playground, status: "PUBLISHED" });
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  const entry = await screen.findByRole("textbox", { name: "Add argument" });
+  fireEvent.change(entry, { target: { value: "keep pending" } });
+  await userEvent.click(screen.getByRole("button", { name: "Update" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Update playground" }),
+  );
+  await screen.findByRole("alertdialog", { name: "Cannot update playground" });
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+
+  expect(entry).toHaveValue("keep pending");
+  expect(
+    screen.queryByRole("button", { name: /Remove argument/ }),
+  ).not.toBeInTheDocument();
 });

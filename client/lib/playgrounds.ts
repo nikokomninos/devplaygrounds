@@ -1,4 +1,5 @@
 /** Defines playground content, saved records, and shared authoring rules. */
+import { parseArguments } from "./arguments";
 export interface PlaygroundContent {
   title: string;
   description: string;
@@ -39,6 +40,41 @@ export function metadataErrors(metadata: PlaygroundMetadata) {
     errors.tags =
       "Tags must use 2–30 letters, digits, underscores, or hyphens. Spaces become underscores.";
   else if (tags.length > 5) errors.tags = "Use at most five tags.";
+
+  return errors;
+}
+
+/** Checks saved or edited content without changing it; publication requires complete examples. */
+export function contentErrors(content: PlaygroundContent, published = false) {
+  const errors = metadataErrors(content);
+
+  if (errors.tags)
+    errors.tags =
+      "Use up to five distinct tags of 2–30 letters, digits, underscores, or hyphens.";
+
+  if (Array.from(content.markdown).length > 50_000)
+    errors.markdown = "Use at most 50,000 characters.";
+
+  if (new TextEncoder().encode(content.source).length > 65_536)
+    errors.source = "Use at most 65,536 UTF-8 bytes.";
+
+  try {
+    parseArguments(content.arguments);
+  } catch (error) {
+    errors.arguments =
+      error instanceof Error ? error.message : "Invalid arguments.";
+  }
+
+  if (published) {
+    for (const [field, message] of [
+      ["title", "Enter a title before publishing."],
+      ["description", "Enter a description before publishing."],
+      ["markdown", "Add documentation before publishing."],
+      ["source", "Add source code before publishing."],
+    ] as const) {
+      if (!content[field].trim()) errors[field] = message;
+    }
+  }
 
   return errors;
 }

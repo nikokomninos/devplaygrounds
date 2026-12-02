@@ -151,6 +151,9 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             <AlertDialog open={publishOpen} onOpenChange={setPublishOpen}>
               <AlertDialogTrigger asChild>
                 <Button
+                  onClick={(event) => {
+                    if (!editor.validatePublication()) event.preventDefault();
+                  }}
                   disabled={
                     !editor.canChangePublication ||
                     editor.dirty ||

@@ -89,6 +89,24 @@ class PublishingTests(TestCase):
 
         self.assertEqual(self.client.put(self.path, payload, format="json").status_code, 200)
 
+    def test_missing_publication_fields_return_actionable_messages_together(self):
+        draft = self.client.post(
+            "/api/playgrounds",
+            draft_payload(title=" ", description="", source="\t", markdown="\n"),
+            format="json",
+        ).json()
+        response = self.client.post(
+            f"/api/playgrounds/{draft['id']}/publish", {"version": 1}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["errors"], {
+            "title": "Enter a title before publishing.",
+            "description": "Enter a description before publishing.",
+            "source": "Add source code before publishing.",
+            "markdown": "Add documentation before publishing.",
+        })
+
     def test_publication_requires_owner_onboarding_and_current_version(self):
         self.assertEqual(self.transition("publish", 0).status_code, 400)
         self.assertEqual(self.transition("publish", 2).status_code, 409)

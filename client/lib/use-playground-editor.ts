@@ -4,11 +4,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useConfirmation } from "@/components/Common/use-confirmation";
-import { metadataErrors } from "./playgrounds";
+import { contentErrors, fieldError } from "./playgrounds";
 import { formatArguments, parseArguments } from "./arguments";
 import { metadataMarkdown } from "./metadata-format";
 import type {
   ApiProblem,
+  FieldErrors,
   Playground,
   PlaygroundContent,
   PlaygroundMetadata,
@@ -58,6 +59,7 @@ export function usePlaygroundEditor(
   saveBlocked = false,
 ) {
   const { confirm, confirmation } = useConfirmation();
+  const publicationFocus = useRef<HTMLElement | null>(null);
   const { isLoaded, userId } = useAuth();
   const [values, setValues] = useState(() =>
     contentOf(initial ?? starterContent),
@@ -100,6 +102,66 @@ export function usePlaygroundEditor(
     setProblem(value);
 
     if (value.code === "version_conflict") setConflicted(true);
+  }
+
+  function showPublicationErrors(
+    errors: FieldErrors | undefined,
+    publish: boolean,
+    detail?: string,
+  ) {
+    const fields: Record<string, string> = {
+      title: "Title (Settings)",
+      description: "Description (Settings)",
+      tags: "Tags (Settings)",
+      markdown: "Documentation (Write)",
+      source: "Source code (code editor)",
+      arguments: "Arguments (Arguments)",
+    };
+    const messages = Object.keys(errors ?? {}).flatMap((field) => {
+      const message = fieldError(errors, field);
+
+      return message ? [`${fields[field] ?? field}: ${message}`] : [];
+    });
+
+    setProblem(null);
+
+    void confirm(
+      `Fix the following fields, then try again.\n\n${messages.join("\n\n") || detail || "Check the playground content and try again."}`,
+      {
+        title: publish
+          ? "Cannot publish playground"
+          : "Cannot update playground",
+        actionLabel: null,
+        cancelLabel: "Close",
+        cancelVariant: "default",
+        returnFocus: publish ? publicationFocus.current : undefined,
+      },
+    );
+  }
+
+  function reportPublicationProblem(value: ApiProblem, publish: boolean) {
+    if (value.code === "validation_error")
+      showPublicationErrors(value.errors, publish, value.detail);
+    else reportProblem(value);
+  }
+
+  /** Initial publication exposes saved content, so validate that snapshot before confirmation. */
+  function validatePublication() {
+    if (!saved) return false;
+
+    if (
+      document.activeElement instanceof HTMLElement &&
+      !document.activeElement.closest('[role="alertdialog"]')
+    )
+      publicationFocus.current = document.activeElement;
+
+    const errors = contentErrors(contentOf(saved), true);
+
+    if (!Object.keys(errors).length) return true;
+
+    showPublicationErrors(errors, true);
+
+    return false;
   }
 
   const creation = useRef<{
@@ -252,17 +314,7 @@ export function usePlaygroundEditor(
     const argumentSnapshot = latest.current.arguments;
     const entrySnapshot = published ? pendingArgument.current : "";
     const snapshot = contentOf(latest.current);
-    const errors = metadataErrors(snapshot);
-
-    if (errors.tags)
-      errors.tags =
-        "Use up to five distinct tags of 2–30 letters, digits, underscores, or hyphens.";
-
-    if (Array.from(snapshot.markdown).length > 50_000)
-      errors.markdown = "Use at most 50,000 characters.";
-
-    if (new TextEncoder().encode(snapshot.source).length > 65_536)
-      errors.source = "Use at most 65,536 UTF-8 bytes.";
+    let argumentError: string | undefined;
 
     try {
       if (entrySnapshot !== "") {
@@ -271,22 +323,26 @@ export function usePlaygroundEditor(
           entrySnapshot,
         ]);
       }
-
-      parseArguments(snapshot.arguments);
     } catch (error) {
-      errors.arguments =
+      argumentError =
         error instanceof Error ? error.message : "Invalid arguments.";
     }
 
+    const errors = contentErrors(snapshot, published);
+
+    if (argumentError) errors.arguments = argumentError;
+
     if (Object.keys(errors).length) {
-      setProblem({
-        type: "about:blank",
-        title: "Invalid content",
-        status: 400,
-        code: "validation_error",
-        detail: "Check the fields before saving.",
-        errors,
-      });
+      if (published) showPublicationErrors(errors, false);
+      else
+        setProblem({
+          type: "about:blank",
+          title: "Invalid content",
+          status: 400,
+          code: "validation_error",
+          detail: "Check the fields before saving.",
+          errors,
+        });
 
       return;
     }
@@ -312,15 +368,6 @@ export function usePlaygroundEditor(
         operation.current !== confirmationOperation
       )
         return;
-
-      if (
-        entrySnapshot !== "" &&
-        pendingArgument.current === entrySnapshot &&
-        latest.current.arguments === argumentSnapshot
-      ) {
-        setField("arguments", snapshot.arguments);
-        setArgumentEntry("");
-      }
     }
 
     pending.current = true;
@@ -338,7 +385,19 @@ export function usePlaygroundEditor(
 
         if (!active.current || run !== operation.current) return;
 
-        if (result.ok) accept(result.data, snapshot);
+        if (result.ok) {
+          // Consume pending text only after acceptance, and preserve newer edits.
+          if (
+            entrySnapshot !== "" &&
+            pendingArgument.current === entrySnapshot &&
+            latest.current.arguments === argumentSnapshot
+          ) {
+            setField("arguments", snapshot.arguments);
+            setArgumentEntry("");
+          }
+
+          accept(result.data, snapshot);
+        } else if (published) reportPublicationProblem(result.problem, false);
         else reportProblem(result.problem);
 
         return;
@@ -420,6 +479,8 @@ export function usePlaygroundEditor(
     )
       return;
 
+    if (publish && !validatePublication()) return;
+
     // Reserve the tab during the click so asynchronous publication is not popup-blocked.
     const publicTab = publish ? window.open("about:blank", "_blank") : null;
 
@@ -448,7 +509,8 @@ export function usePlaygroundEditor(
           publicTab.location.replace(`/playgrounds/${result.data.id}`);
           opened = true;
         }
-      } else reportProblem(result.problem);
+      } else if (publish) reportPublicationProblem(result.problem, true);
+      else reportProblem(result.problem);
     } finally {
       if (publicTab && !opened) publicTab.close();
 
@@ -566,6 +628,7 @@ export function usePlaygroundEditor(
     canSave,
     canDelete,
     changePublication,
+    validatePublication,
     canChangePublication:
       Boolean(saved) &&
       !busy &&

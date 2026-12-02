@@ -9,10 +9,14 @@ from api.arguments import parse_arguments
 
 def validate_published_content(content):
     """Published examples must remain complete on publication and live saves."""
+    messages = {
+        "title": "Enter a title before publishing.",
+        "description": "Enter a description before publishing.",
+        "source": "Add source code before publishing.",
+        "markdown": "Add documentation before publishing.",
+    }
     errors = {
-        field: "This field is required for publication."
-        for field in ("title", "description", "source", "markdown")
-        if not content[field].strip()
+        field: message for field, message in messages.items() if not content[field].strip()
     }
 
     if errors:

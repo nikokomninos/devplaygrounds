@@ -14,7 +14,9 @@ import {
 
 interface ConfirmationOptions {
   title?: string;
-  actionLabel?: string;
+  actionLabel?: string | null;
+  cancelLabel?: string;
+  returnFocus?: HTMLElement | null;
   actionVariant?: ButtonProps["variant"];
   cancelVariant?: ButtonProps["variant"];
 }
@@ -47,7 +49,9 @@ export function useConfirmation() {
   function confirm(text: string, options: ConfirmationOptions = {}) {
     if (pending.current) return Promise.resolve(false);
 
-    if (
+    if (options.returnFocus?.isConnected)
+      previousFocus.current = options.returnFocus;
+    else if (
       document.activeElement instanceof HTMLElement &&
       !document.activeElement.closest('[role="alertdialog"]')
     )
@@ -70,6 +74,11 @@ export function useConfirmation() {
       <AnimatePresence key={generation}>
         {dialog !== null && (
           <AlertDialogContent
+            className={
+              dialog.actionLabel === null
+                ? "max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto]"
+                : undefined
+            }
             onCloseAutoFocus={(event) => {
               event.preventDefault();
 
@@ -81,20 +90,31 @@ export function useConfirmation() {
             <AlertDialogTitle>
               {dialog.title ?? "Confirm action"}
             </AlertDialogTitle>
-            <AlertDialogDescription>{dialog.message}</AlertDialogDescription>
+            <AlertDialogDescription
+              tabIndex={dialog.actionLabel === null ? 0 : undefined}
+              className={
+                dialog.actionLabel === null
+                  ? "min-h-0 overflow-y-auto whitespace-pre-line text-popover-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  : undefined
+              }
+            >
+              {dialog.message}
+            </AlertDialogDescription>
             <AlertDialogFooter>
               <AlertDialogCancel
                 variant={dialog.cancelVariant}
                 onClick={() => finish(false)}
               >
-                Cancel
+                {dialog.cancelLabel ?? "Cancel"}
               </AlertDialogCancel>
-              <AlertDialogAction
-                variant={dialog.actionVariant}
-                onClick={() => finish(true)}
-              >
-                {dialog.actionLabel ?? "Continue"}
-              </AlertDialogAction>
+              {dialog.actionLabel !== null && (
+                <AlertDialogAction
+                  variant={dialog.actionVariant}
+                  onClick={() => finish(true)}
+                >
+                  {dialog.actionLabel ?? "Continue"}
+                </AlertDialogAction>
+              )}
             </AlertDialogFooter>
           </AlertDialogContent>
         )}

@@ -114,6 +114,87 @@ test.describe("author publication", () => {
   );
   test.use({ storageState: process.env.PLAYWRIGHT_AUTH_STATE });
 
+  test("publication validation stays in a dialog without shifting the editor", async ({
+    page,
+  }) => {
+    await page.goto("/dashboard");
+    const created = await page.request.post("/api/playgrounds", {
+      data: {
+        request_id: crypto.randomUUID(),
+        title: "",
+        description: "",
+        markdown: "",
+        source: " ",
+      },
+    });
+    expect(created.status()).toBe(201);
+    const saved = await created.json();
+
+    try {
+      await page.goto(`/playgrounds/${saved.id}/edit`);
+      const workspace = page.getByTestId("playground-workspace");
+      const before = await workspace.boundingBox();
+      let submissions = 0;
+      page.on("request", (request) => {
+        if (
+          request.method() === "POST" &&
+          request.url().endsWith(`/${saved.id}/publish`)
+        )
+          submissions += 1;
+      });
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      const dialog = page.getByRole("alertdialog", {
+        name: "Cannot publish playground",
+      });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText(
+        "Title (Settings): Enter a title before publishing.",
+      );
+      await expect(dialog).toContainText(
+        "Description (Settings): Enter a description before publishing.",
+      );
+      await expect(dialog).toContainText(
+        "Documentation (Write): Add documentation before publishing.",
+      );
+      await expect(dialog).toContainText(
+        "Source code (code editor): Add source code before publishing.",
+      );
+      await expect(dialog.getByRole("button")).toHaveCount(1);
+      await expect(
+        dialog.getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
+      expect(await workspace.boundingBox()).toEqual(before);
+      expect(submissions).toBe(0);
+      await page.keyboard.press("Shift+Tab");
+      await expect(
+        dialog.getByText(/Fix the following fields, then try again/),
+      ).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Publish", exact: true }),
+      ).toBeFocused();
+      const unchanged = await page.request.get(
+        `/api/me/playgrounds/${saved.id}`,
+      );
+      expect(await unchanged.json()).toMatchObject({
+        status: "DRAFT",
+        title: "",
+        description: "",
+        markdown: "",
+        source: " ",
+      });
+    } finally {
+      const current = await page.request.get(`/api/me/playgrounds/${saved.id}`);
+      if (current.ok()) {
+        const record = await current.json();
+        await page.request.delete(
+          `/api/playgrounds/${saved.id}?version=${record.version}`,
+        );
+      }
+    }
+  });
+
   test("publish saved content, reject dirty publication, and unpublish without saving local edits", async ({
     page,
     browser,
