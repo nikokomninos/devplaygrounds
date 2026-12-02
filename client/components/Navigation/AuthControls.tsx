@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useFocusScopeBranch } from "@radix-ui/react-focus-scope";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { UserButton } from "@clerk/nextjs";
 import { Icon } from "@iconify/react/offline";
@@ -18,6 +20,27 @@ export default function AuthControls({
   mobile = false,
   initialSignedIn,
 }: AuthControlsProps) {
+  const [accountSurface, setAccountSurface] = useState<HTMLElement | null>(
+    null,
+  );
+  useFocusScopeBranch(accountSurface);
+
+  useEffect(() => {
+    if (!mobile) return;
+
+    // Clerk portals outside the modal; include its active surface in the focus boundary.
+    const updateSurface = () =>
+      setAccountSurface(
+        document.querySelector<HTMLElement>(".cl-modalContent") ??
+          document.querySelector<HTMLElement>(".cl-userButtonPopoverCard"),
+      );
+    const observer = new MutationObserver(updateSurface);
+    observer.observe(document.body, { childList: true, subtree: true });
+    updateSurface();
+
+    return () => observer.disconnect();
+  }, [mobile]);
+
   const { signedIn, ready } = useNavigationAuth(initialSignedIn);
   const reduceMotion = useReducedMotion();
   const loading = signedIn === null || (signedIn && !ready);
@@ -69,6 +92,11 @@ export default function AuthControls({
           {signedIn === true && ready && (
             <UserButton
               fallback={placeholder}
+              userProfileProps={{
+                appearance: {
+                  elements: { modalBackdrop: "pointer-events-auto!" },
+                },
+              }}
               appearance={{
                 options: { shimmer: false },
                 elements: {
@@ -80,7 +108,7 @@ export default function AuthControls({
                     "cursor-pointer! min-h-7! min-w-7! rounded-md! bg-transparent! p-0! pointer-coarse:min-h-11! pointer-coarse:min-w-11! text-foreground! shadow-none! transition-opacity! duration-75! hover:bg-transparent! hover:opacity-85! focus-visible:opacity-85! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-ring! aria-expanded:bg-transparent! aria-expanded:opacity-85! aria-expanded:hover:bg-transparent! aria-expanded:hover:opacity-85! motion-reduce:transition-none!",
                   // The mobile avatar is centered; override Clerk's inline horizontal position.
                   userButtonPopoverCard: mobile
-                    ? "max-md:left-1/2! max-md:-translate-x-1/2"
+                    ? "pointer-events-auto! max-md:left-1/2! max-md:-translate-x-1/2"
                     : undefined,
                 },
               }}

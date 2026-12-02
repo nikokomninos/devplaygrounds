@@ -33,6 +33,14 @@ function navigation(initialSignedIn: boolean | null) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
   session.isLoaded = false;
   session.isSignedIn = false;
 });
@@ -131,4 +139,46 @@ test("signed-in controls hydrate without mismatches when Clerk is already loaded
     await act(async () => root.unmount());
     container.remove();
   }
+});
+
+test("mobile menu focuses Browse, dismisses with Escape, and restores its trigger", async () => {
+  const user = userEvent.setup();
+  render(navigation(false));
+  const trigger = screen.getByRole("button", { name: "Open navigation" });
+  await user.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: "Mobile navigation" });
+  const browse = dialog.querySelector('a[href="/browse"]');
+
+  expect(browse).toHaveFocus();
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "Mobile navigation" }),
+    ).not.toBeInTheDocument(),
+  );
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+test("hiding navigation releases the modal and does not reopen it on return", async () => {
+  const { Activity } = await import("react");
+  const scene = (mode: "visible" | "hidden") => (
+    <Activity mode={mode}>{navigation(false)}</Activity>
+  );
+  const { rerender } = render(scene("visible"));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Open navigation" }),
+  );
+  expect(
+    screen.getByRole("dialog", { name: "Mobile navigation" }),
+  ).toBeVisible();
+  rerender(scene("hidden"));
+  rerender(scene("visible"));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "Mobile navigation" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.getByRole("button", { name: "Open navigation" }),
+  ).toHaveAttribute("aria-expanded", "false");
 });

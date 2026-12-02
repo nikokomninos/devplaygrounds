@@ -17,7 +17,7 @@ import {
 const GuardContext = createContext<{
   setDirty: (dirty: boolean) => void;
   allowNavigation: () => void;
-  confirmNavigation: () => Promise<boolean>;
+  confirmNavigation: (returnFocus?: HTMLElement | null) => Promise<boolean>;
 } | null>(null);
 
 export function useNavigationGuard() {
@@ -41,17 +41,21 @@ export default function NavigationGuard({
     setDirty(false);
   }, []);
 
-  const confirmNavigation = useCallback(async () => {
-    if (!dirty) return true;
+  const confirmNavigation = useCallback(
+    async (returnFocus?: HTMLElement | null) => {
+      if (!dirty) return true;
 
-    const accepted = await confirm(
-      "You have unsaved changes. Leave without saving?",
-    );
+      const accepted = await confirm(
+        "You have unsaved changes. Leave without saving?",
+        { returnFocus },
+      );
 
-    if (accepted) bypass.current = true;
+      if (accepted) bypass.current = true;
 
-    return accepted;
-  }, [dirty, confirm]);
+      return accepted;
+    },
+    [dirty, confirm],
+  );
 
   const context = useMemo(
     () => ({ setDirty, allowNavigation, confirmNavigation }),
@@ -139,7 +143,12 @@ export default function NavigationGuard({
         return;
       }
 
-      void confirmNavigation().then((accepted) => {
+      // Mobile links disappear when the menu closes; cancel returns to its trigger.
+      const returnFocus = document.querySelector<HTMLElement>(
+        'button[aria-controls="mobile-navigation"][data-state="open"]',
+      );
+
+      void confirmNavigation(returnFocus).then((accepted) => {
         if (!accepted) return;
 
         bypass.current = true;

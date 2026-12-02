@@ -93,7 +93,7 @@ export default function NavigationSearch() {
         variant="ghost"
         size="icon"
         aria-label="Open search"
-        className="md:hidden"
+        className="size-11 md:hidden [&_svg]:size-5"
         onClick={() => setMobileOpen(true)}
       >
         <Icon icon={searchIcon} width={20} aria-hidden="true" />
