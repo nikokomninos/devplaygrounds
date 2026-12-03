@@ -16,7 +16,7 @@ export function Checkbox({ className, ...props }: CheckboxProps) {
     <CheckboxPrimitive.Root
       {...props}
       className={cn(
-        "flex size-3 shrink-0 cursor-pointer items-center justify-center rounded-xs border border-input bg-background text-foreground transition-opacity duration-150 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground motion-reduce:transition-none",
+        "flex size-3 shrink-0 cursor-pointer items-center justify-center rounded-xs border border-input bg-background text-foreground transition-[opacity,box-shadow] duration-150 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground motion-reduce:transition-none",
         className,
       )}
     >

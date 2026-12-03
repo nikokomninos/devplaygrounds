@@ -291,7 +291,7 @@ export default function PlaygroundCard({
                     <button
                       type="button"
                       onClick={() => onTagClick(tag)}
-                      className="cursor-pointer rounded-full transition-opacity duration-150 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
+                      className="cursor-pointer rounded-full transition-[opacity,box-shadow] duration-150 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
                     >
                       {tag}
                     </button>

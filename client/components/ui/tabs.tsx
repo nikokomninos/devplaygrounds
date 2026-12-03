@@ -41,7 +41,7 @@ function TabsTrigger({ className, ...props }: TabsTriggerProps) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "inline-flex min-h-6 cursor-pointer items-center justify-center rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ring-offset-background transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow motion-reduce:transition-none pointer-coarse:min-h-8",
+        "inline-flex min-h-6 cursor-pointer items-center justify-center rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ring-offset-background transition-[opacity,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow motion-reduce:transition-none pointer-coarse:min-h-8",
         className,
       )}
       {...props}
@@ -53,7 +53,7 @@ function TabsContent({ className, ...props }: TabsContentProps) {
   return (
     <TabsPrimitive.Content
       className={cn(
-        "mt-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
+        "mt-2 ring-offset-background transition-shadow duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none",
         className,
       )}
       {...props}
