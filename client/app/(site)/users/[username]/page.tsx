@@ -27,18 +27,18 @@ async function Profile({ params, searchParams }: PublicProfilePageProps) {
 
   return (
     <>
-      <header className="flex flex-wrap items-end gap-4">
+      <header className="flex flex-col items-start gap-4 md:flex-row md:flex-wrap md:items-end">
         <ProfileAvatar
           username={profile.username}
           imageUrl={profile.avatar_url}
           isOwner={currentUser?.username === profile.username}
         />
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-all md:text-3xl">
+        <div className="flex w-full min-w-0 flex-col gap-1 md:w-auto md:flex-row md:flex-wrap md:items-baseline md:gap-x-3">
+          <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere md:text-3xl">
             {profile.display_name || profile.username}
           </h1>
           {profile.display_name && (
-            <span className="break-all">@{profile.username}</span>
+            <span className="wrap-anywhere">@{profile.username}</span>
           )}
         </div>
         {currentUser?.username === profile.username && (
@@ -48,7 +48,7 @@ async function Profile({ params, searchParams }: PublicProfilePageProps) {
         )}
       </header>
       {profile.bio && (
-        <p className="mt-6 max-w-prose leading-relaxed wrap-anywhere whitespace-pre-wrap">
+        <p className="mt-6 max-w-prose text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
           {profile.bio}
         </p>
       )}

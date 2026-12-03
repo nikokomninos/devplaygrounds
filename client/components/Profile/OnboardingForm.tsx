@@ -5,8 +5,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/Common/Spinner";
 import { Input } from "@/components/ui/input";
-import { Icon } from "@iconify/react/offline";
-import userIcon from "@iconify-icons/tabler/user";
 import { useRouter } from "next/navigation";
 import { saveProfile, type ProfileFormErrors } from "@/lib/profile-form";
 
@@ -44,42 +42,31 @@ export default function OnboardingForm() {
   }
 
   return (
-    <section className="flex min-h-[45svh] w-full max-w-sm flex-col justify-center gap-10">
+    <section className="flex min-h-[45svh] w-full max-w-sm flex-col justify-center gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">
         Choose your username
       </h1>
       <form onSubmit={handleSubmit} aria-busy={pending}>
-        <fieldset disabled={pending} className="space-y-6">
+        <fieldset disabled={pending} className="space-y-4">
           <div className="space-y-2">
             <label htmlFor="username" className="block text-sm font-medium">
               Username
             </label>
-            <div className="relative">
-              <Icon
-                icon={userIcon}
-                width={16}
-                height={16}
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-foreground"
-              />
-              <Input
-                id="username"
-                name="username"
-                required
-                minLength={3}
-                maxLength={30}
-                pattern="[A-Za-z0-9_]{3,30}"
-                title="Use 3–30 letters, digits, or underscores."
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                aria-invalid={Boolean(errors.username)}
-                aria-describedby={
-                  errors.username ? "username-error" : undefined
-                }
-                className="w-full pl-10"
-              />
-            </div>
+            <Input
+              id="username"
+              name="username"
+              required
+              minLength={3}
+              maxLength={30}
+              pattern="[A-Za-z0-9_]{3,30}"
+              title="Use 3–30 letters, digits, or underscores."
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={Boolean(errors.username)}
+              aria-describedby={errors.username ? "username-error" : undefined}
+              className="w-full"
+            />
             {errors.username && (
               <p
                 id="username-error"

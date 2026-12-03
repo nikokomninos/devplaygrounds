@@ -1,4 +1,11 @@
-import { test, expect } from "./fixtures";
+import { test, expect, django } from "./fixtures";
+
+test.beforeEach(async ({ page }, testInfo) => {
+  await page.addInitScript(
+    (theme) => localStorage.setItem("theme", theme),
+    testInfo.project.use.colorScheme ?? "light",
+  );
+});
 
 test("public profiles show escaped content in order and hide owner actions", async ({
   page,
@@ -34,7 +41,12 @@ test("public profiles show escaped content in order and hide owner actions", asy
     .getByRole("heading", { name: "Playgrounds", exact: true })
     .boundingBox();
 
-  expect(avatar!.x).toBeLessThan(heading!.x);
+  if (page.viewportSize()!.width < 768) {
+    expect(heading!.y).toBeGreaterThanOrEqual(avatar!.y + avatar!.height + 16);
+    expect(heading!.x).toBe(avatar!.x);
+  } else {
+    expect(avatar!.x).toBeLessThan(heading!.x);
+  }
   expect(heading!.y).toBeLessThan(bio!.y);
   expect(bio!.y).toBeLessThan(playgrounds!.y);
 });
@@ -49,4 +61,44 @@ test("signed-out users are redirected away from protected pages", async ({
 }) => {
   await page.goto("/settings/profile");
   await expect(page).toHaveURL(/\/sign-in\?redirect_url=%2Fsettings%2Fprofile/);
+});
+
+test("long profile metadata wraps without horizontal overflow", async ({
+  page,
+  publicUsername,
+}) => {
+  const name = "LongDisplayName".repeat(5);
+  const bio = "LongBiography".repeat(30) + "\nSecond line";
+
+  await django(
+    `from api.models import User; User.objects.filter(username='${publicUsername}').update(display_name='${name}', bio=${JSON.stringify(bio)})`,
+  );
+  await page.goto(`/users/${publicUsername}`);
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+
+  const fits = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+
+  expect(fits).toBe(true);
+  await expect(page.getByText(bio, { exact: true })).toHaveCSS(
+    "font-size",
+    "14px",
+  );
+});
+
+test("profiles without optional metadata show the username fallback", async ({
+  page,
+  publicUsername,
+}) => {
+  await django(
+    `from api.models import User; User.objects.filter(username='${publicUsername}').update(display_name='', bio='')`,
+  );
+  await page.goto(`/users/${publicUsername}`);
+  await expect(
+    page.getByRole("heading", { name: publicUsername, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(`@${publicUsername}`, { exact: true }),
+  ).toHaveCount(0);
 });

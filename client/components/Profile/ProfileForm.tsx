@@ -50,7 +50,7 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
 
   return (
     <form onSubmit={handleSubmit} aria-busy={pending}>
-      <fieldset disabled={pending} className="space-y-6">
+      <fieldset disabled={pending} className="space-y-4">
         <div className="space-y-2">
           <label
             htmlFor="profile-username"
@@ -136,8 +136,8 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
         <div className="flex flex-wrap items-center gap-4">
           <Button
             type="submit"
-            variant="constructive"
             className="min-w-32"
+            variant="constructive"
             aria-label={pending ? "Saving profile" : undefined}
           >
             {pending ? (

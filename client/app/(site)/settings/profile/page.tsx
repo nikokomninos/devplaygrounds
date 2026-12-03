@@ -12,7 +12,7 @@ async function ProfileSettings() {
 export default function ProfileSettingsPage() {
   return (
     <div className="mx-auto w-full max-w-xl px-6 py-12 md:px-12 md:py-16">
-      <h1 className="mb-10 text-2xl font-semibold tracking-tight">
+      <h1 className="mb-6 text-2xl font-semibold tracking-tight">
         Edit profile
       </h1>
       <div>
