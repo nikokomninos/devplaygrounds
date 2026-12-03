@@ -82,7 +82,7 @@ export default function PlaygroundDashboard({
           ))}
         </div>
       ) : (
-        <div className="rounded-md border border-border bg-card p-8 text-card-foreground">
+        <div>
           <p className="mb-4">
             {status === "PUBLISHED"
               ? "No published playgrounds yet."

@@ -152,6 +152,7 @@ export default function PlaygroundCard({
     if (
       !(await confirm(
         `Delete “${playground.title || "Untitled playground"}” permanently?${playground.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
+        { actionLabel: "Delete", actionVariant: "destructive" },
       ))
     )
       return;
@@ -219,6 +220,16 @@ export default function PlaygroundCard({
                     Edit
                   </Link>
                 </DropdownMenuItem>
+                {!publicView && playground.status === "PUBLISHED" && (
+                  <DropdownMenuItem asChild onSelect={() => setOpen(false)}>
+                    <Link
+                      href={`/playgrounds/${playground.id}`}
+                      onClick={() => setOpen(false)}
+                    >
+                      View Public
+                    </Link>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={() => void expand()}>
                   View saved source
                 </DropdownMenuItem>

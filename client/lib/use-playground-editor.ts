@@ -562,6 +562,7 @@ export function usePlaygroundEditor(
     if (
       !(await confirm(
         `Permanently delete this playground?${dirty || unappliedEdits ? " Unsaved edits will also be discarded." : ""}${saved?.status === "PUBLISHED" ? " Its public link will stop working." : ""}`,
+        { actionLabel: "Delete", actionVariant: "destructive" },
       ))
     )
       return false;

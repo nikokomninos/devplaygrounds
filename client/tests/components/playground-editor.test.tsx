@@ -660,7 +660,11 @@ test("deletion requires confirmation and leaves for the dashboard only on succes
   );
 
   await userEvent.click(screen.getByRole("button", { name: "Delete" }));
-  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Delete",
+    }),
+  );
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/dashboard"));
 });
 
@@ -822,7 +826,11 @@ test("Settings deletion warns about unapplied edits and shows conflicts without 
     "Unsaved edits will also be discarded",
   );
 
-  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Delete",
+    }),
+  );
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
@@ -887,7 +895,11 @@ test("pending deletion blocks saves and a hidden editor ignores its late respons
   await changeTitle("Local edit");
   await openMetadata();
   await userEvent.click(screen.getByRole("button", { name: "Delete" }));
-  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Delete",
+    }),
+  );
   await cancelMetadata();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   await userEvent.keyboard("{Control>}s{/Control}");

@@ -52,7 +52,10 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
     "Delete “Binary search” permanently?",
   );
 
-  await user.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByRole("button", { name: "Delete" })).toHaveClass(
+    "bg-destructive",
+  );
+  await user.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   expect(fetch).toHaveBeenCalledWith(
     `/api/playgrounds/${playground.id}?version=1`,
@@ -83,7 +86,7 @@ test("a stale deletion refreshes the card and requires another confirmation", as
   );
 
   await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "confirm deletion again",
   );
@@ -326,5 +329,26 @@ test.each(["DRAFT", "PUBLISHED"] as const)(
     }
 
     expect(screen.queryByText(/version 19/)).not.toBeInTheDocument();
+  },
+);
+
+test.each(["DRAFT", "PUBLISHED"] as const)(
+  "%s dashboard cards expose View Public only when published",
+  async (status) => {
+    const user = userEvent.setup();
+    render(<PlaygroundCard playground={{ ...playground, status }} canManage />);
+    await user.click(
+      screen.getByRole("button", { name: "Playground actions" }),
+    );
+
+    if (status === "PUBLISHED") {
+      expect(
+        screen.getByRole("menuitem", { name: "View Public" }),
+      ).toHaveAttribute("href", `/playgrounds/${playground.id}`);
+    } else {
+      expect(
+        screen.queryByRole("menuitem", { name: "View Public" }),
+      ).not.toBeInTheDocument();
+    }
   },
 );
