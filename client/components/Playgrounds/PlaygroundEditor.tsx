@@ -287,7 +287,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
         </div>
       )}
       <div
-        className="grid min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-card text-card-foreground md:grid-cols-2"
+        className="grid min-h-0 flex-1 gap-2 text-card-foreground md:grid-cols-2 md:gap-0 md:overflow-hidden md:rounded-md md:border md:border-border md:bg-card"
         data-testid="playground-workspace"
       >
         <Tabs
@@ -297,7 +297,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
         >
           <section
             aria-label="Documentation"
-            className="flex min-h-0 min-w-0 flex-col border-b border-border md:border-r md:border-b-0"
+            className="flex h-[clamp(16rem,50svh,24rem)] min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card md:h-auto md:overflow-visible md:rounded-none md:border-0 md:border-r"
           >
             <div className="flex min-h-9 items-center justify-between border-b border-border px-3 pointer-coarse:min-h-11">
               <span className="text-sm">Documentation</span>
@@ -308,7 +308,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             </div>
             <TabsContent
               value={preview ? "preview" : "write"}
-              className="mt-0 flex min-h-[24rem] flex-1 flex-col bg-background text-foreground md:min-h-0"
+              className="mt-0 flex min-h-0 flex-1 flex-col bg-background text-foreground"
             >
               <AnimatePresence initial={false} mode="wait">
                 <motion.div
@@ -326,7 +326,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
                   ) : (
                     <Textarea
                       aria-label="Markdown documentation"
-                      className="min-h-[24rem] w-full flex-1 resize-none! rounded-none! border-0 font-mono text-sm md:min-h-0"
+                      className="min-h-0 w-full flex-1 resize-none! rounded-none! border-0 font-mono text-sm"
                       maxLength={50_000}
                       value={editor.values.markdown}
                       onChange={(event) =>
@@ -342,7 +342,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
         </Tabs>
         <section
           aria-label="Source code and arguments"
-          className="flex h-[32rem] min-h-0 min-w-0 flex-col overflow-y-auto md:h-auto"
+          className="flex h-[clamp(24rem,70svh,32rem)] min-h-0 min-w-0 flex-col overflow-y-auto rounded-md border border-border bg-card md:h-auto md:rounded-none md:border-0"
         >
           <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 text-xs pointer-coarse:min-h-11">
             <span>main.cpp · C++23</span>
