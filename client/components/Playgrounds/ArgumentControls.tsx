@@ -120,23 +120,28 @@ export default function ArgumentControls({
             </button>
           </motion.div>
         ) : (
-          <motion.button
+          // Keep Motion opacity separate from the button hover fade to avoid Firefox resets.
+          <motion.div
             key="collapsed"
+            className="shrink-0"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.075 }}
-            type="button"
-            aria-label="Arguments"
-            aria-expanded={argumentsOpen}
-            aria-controls="command-line-arguments"
-            title={`${bytes.toLocaleString()} / 4,096 bytes · up to 64 arguments`}
-            onClick={() => setArgumentsOpen(!argumentsOpen)}
-            className="flex min-h-7 shrink-0 cursor-pointer items-center gap-1 text-xs transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-8"
           >
-            <span>Arguments</span>
-            <span aria-hidden="true">+</span>
-          </motion.button>
+            <button
+              type="button"
+              aria-label="Arguments"
+              aria-expanded={argumentsOpen}
+              aria-controls="command-line-arguments"
+              title={`${bytes.toLocaleString()} / 4,096 bytes · up to 64 arguments`}
+              onClick={() => setArgumentsOpen(!argumentsOpen)}
+              className="flex min-h-7 shrink-0 cursor-pointer items-center gap-1 text-xs transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-8"
+            >
+              <span>Arguments</span>
+              <span aria-hidden="true">+</span>
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
