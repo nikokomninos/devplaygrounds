@@ -13,7 +13,7 @@ export function NativeSelect({ className, ...props }: NativeSelectProps) {
       <select
         {...props}
         className={cn(
-          "h-8 w-full min-w-0 appearance-none rounded-md border border-input bg-background py-1 pr-7 pl-2 text-xs text-foreground transition-shadow duration-150 outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none pointer-coarse:h-11",
+          "h-8 w-full min-w-0 appearance-none rounded-md border border-input bg-background py-1 pr-7 pl-2 text-xs text-foreground transition-shadow duration-150 outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
           className,
         )}
       />

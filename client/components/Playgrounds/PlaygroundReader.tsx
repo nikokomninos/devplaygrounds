@@ -260,7 +260,7 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
           aria-label="Documentation"
           className="flex h-[clamp(16rem,50svh,24rem)] min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card md:h-auto md:overflow-visible md:rounded-none md:border-0 md:border-r"
         >
-          <div className="flex min-h-9 items-center border-b border-border px-3 text-sm pointer-coarse:min-h-11">
+          <div className="flex min-h-9 items-center border-b border-border px-3 text-sm">
             Documentation
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto bg-background p-5 text-foreground">
@@ -271,7 +271,7 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
           aria-label="Source code and arguments"
           className="flex h-[clamp(24rem,70svh,32rem)] min-h-0 min-w-0 flex-col overflow-y-auto rounded-md border border-border bg-card md:h-auto md:rounded-none md:border-0"
         >
-          <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 text-xs pointer-coarse:min-h-11">
+          <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 text-xs">
             <span>main.cpp · C++23</span>
             <div className="flex items-center gap-2">
               <span className="whitespace-nowrap">

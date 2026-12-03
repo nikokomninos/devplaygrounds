@@ -16,8 +16,8 @@ const buttonVariants = cva(
         ghost: "bg-transparent text-foreground",
       },
       size: {
-        default: "min-h-6 px-2 py-0.5 pointer-coarse:min-h-11",
-        icon: "size-6 pointer-coarse:size-11",
+        default: "min-h-6 px-2 py-0.5 pointer-coarse:min-h-8",
+        icon: "size-6 pointer-coarse:size-8",
       },
     },
     defaultVariants: {

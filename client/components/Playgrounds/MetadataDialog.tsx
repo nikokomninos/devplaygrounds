@@ -146,7 +146,7 @@ export default function MetadataDialog({
                       id={`${fieldId}-${field}`}
                       role="region"
                       aria-label={`${field} preview`}
-                      className={`overflow-auto border border-transparent bg-transparent text-xs whitespace-pre-wrap text-foreground [&_code]:text-[length:inherit] ${field === "title" ? "h-8 px-2 py-1 pointer-coarse:h-11" : "min-h-[66px] px-3 py-2"}`}
+                      className={`overflow-auto border border-transparent bg-transparent text-xs whitespace-pre-wrap text-foreground [&_code]:text-[length:inherit] ${field === "title" ? "h-8 px-2 py-1" : "min-h-[66px] px-3 py-2"}`}
                     >
                       <MetadataText value={draft[field]} />
                     </div>
@@ -185,7 +185,7 @@ export default function MetadataDialog({
                   <button
                     type="button"
                     aria-label={`Remove tag ${value}`}
-                    className="inline-flex h-6 w-4 shrink-0 cursor-pointer items-center justify-center p-0 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                    className="inline-flex h-6 w-4 shrink-0 cursor-pointer items-center justify-center p-0 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-8 pointer-coarse:min-w-8"
                     onClick={() =>
                       setDraft({
                         ...draft,

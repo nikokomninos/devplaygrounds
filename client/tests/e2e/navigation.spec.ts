@@ -90,13 +90,13 @@ test("desktop navigation uses compact controls and a structural bottom border", 
 
 test.describe("touch controls", () => {
   test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
-  test("navigation controls retain 44px targets", async ({ page }) => {
+  test("shared theme control uses 32px on touch", async ({ page }) => {
     await page.goto("/");
     const theme = page.getByRole("button", { name: "Choose theme" });
     await expect(theme).toBeVisible();
     const target = await theme.boundingBox();
-    expect(target!.height).toBeGreaterThanOrEqual(44);
-    expect(target!.width).toBeGreaterThanOrEqual(44);
+    expect(target!.height).toBe(32);
+    expect(target!.width).toBe(32);
   });
 });
 

@@ -29,7 +29,7 @@ function TabsList({ className, ...props }: TabsListProps) {
   return (
     <TabsPrimitive.List
       className={cn(
-        "inline-flex h-7 items-center justify-center rounded-md bg-muted p-0.5 text-muted-foreground pointer-coarse:h-auto pointer-coarse:min-h-11",
+        "inline-flex h-7 items-center justify-center rounded-md bg-muted p-0.5 text-muted-foreground pointer-coarse:h-auto pointer-coarse:min-h-9",
         className,
       )}
       {...props}
@@ -41,7 +41,7 @@ function TabsTrigger({ className, ...props }: TabsTriggerProps) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "inline-flex min-h-6 cursor-pointer items-center justify-center rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ring-offset-background transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow motion-reduce:transition-none pointer-coarse:min-h-11",
+        "inline-flex min-h-6 cursor-pointer items-center justify-center rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ring-offset-background transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow motion-reduce:transition-none pointer-coarse:min-h-8",
         className,
       )}
       {...props}

@@ -256,7 +256,7 @@ export default function TopNavClient({
                       variant="ghost"
                       size="icon"
                       aria-label="Open search"
-                      className="size-11 [&_svg]:size-5"
+                      className="size-11 pointer-coarse:size-11 [&_svg]:size-5"
                       onClick={openSearch}
                     >
                       <Icon icon={searchIcon} width={20} aria-hidden="true" />

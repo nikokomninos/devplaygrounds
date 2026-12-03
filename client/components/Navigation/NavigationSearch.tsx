@@ -206,7 +206,7 @@ export default function NavigationSearch() {
             variant="ghost"
             size="icon"
             aria-label="Back from search"
-            className="size-11 [&_svg]:size-5"
+            className="size-11 pointer-coarse:size-11 [&_svg]:size-5"
             onClick={() => void dismiss()}
           >
             <Icon icon={arrowLeftIcon} width={20} aria-hidden="true" />
@@ -281,7 +281,7 @@ export default function NavigationSearch() {
             aria-label="Submit search"
             className={
               open
-                ? "size-11 rounded-full [&_svg]:size-5"
+                ? "size-11 rounded-full pointer-coarse:size-11 [&_svg]:size-5"
                 : "ml-2 h-7 w-7 rounded-full [&_svg]:size-3.5"
             }
           >
@@ -295,7 +295,7 @@ export default function NavigationSearch() {
           variant="ghost"
           size="icon"
           aria-label="Open search"
-          className="size-11 md:hidden [&_svg]:size-5"
+          className="size-11 md:hidden pointer-coarse:size-11 [&_svg]:size-5"
           onClick={openSearch}
         >
           <Icon icon={searchIcon} width={20} aria-hidden="true" />

@@ -117,7 +117,7 @@ function DropdownMenuItem({ className, ...props }: DropdownMenuItemProps) {
   return (
     <DropdownMenuPrimitive.Item
       className={cn(
-        "relative flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-xs font-medium transition-opacity duration-150 outline-none select-none hover:opacity-85 focus:opacity-85 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 motion-reduce:transition-none pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0",
+        "relative flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-xs font-medium transition-opacity duration-150 outline-none select-none hover:opacity-85 focus:opacity-85 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 motion-reduce:transition-none pointer-coarse:min-h-8 [&>svg]:size-4 [&>svg]:shrink-0",
         className,
       )}
       {...props}

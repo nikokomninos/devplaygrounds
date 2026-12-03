@@ -299,7 +299,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             aria-label="Documentation"
             className="flex h-[clamp(16rem,50svh,24rem)] min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card md:h-auto md:overflow-visible md:rounded-none md:border-0 md:border-r"
           >
-            <div className="flex min-h-9 items-center justify-between border-b border-border px-3 pointer-coarse:min-h-11">
+            <div className="flex min-h-9 items-center justify-between border-b border-border px-3">
               <span className="text-sm">Documentation</span>
               <TabsList aria-label="Documentation mode">
                 <TabsTrigger value="write">Write</TabsTrigger>
@@ -344,7 +344,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           aria-label="Source code and arguments"
           className="flex h-[clamp(24rem,70svh,32rem)] min-h-0 min-w-0 flex-col overflow-y-auto rounded-md border border-border bg-card md:h-auto md:rounded-none md:border-0"
         >
-          <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 text-xs pointer-coarse:min-h-11">
+          <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 text-xs">
             <span>main.cpp · C++23</span>
             <div className="flex items-center gap-2">
               <span className="whitespace-nowrap">

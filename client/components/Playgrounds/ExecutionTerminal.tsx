@@ -668,7 +668,7 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
         aria-expanded={opened}
         aria-controls="execution-terminal-panel"
         onClick={() => setOpened(!opened)}
-        className="flex min-h-8 w-full cursor-pointer items-center justify-between px-4 text-sm transition-opacity duration-150 hover:opacity-85 focus-visible:underline motion-reduce:transition-none pointer-coarse:min-h-11"
+        className="flex min-h-8 w-full cursor-pointer items-center justify-between px-4 text-sm transition-opacity duration-150 hover:opacity-85 focus-visible:underline motion-reduce:transition-none"
       >
         <span>Terminal</span>
         <span aria-hidden="true">{opened ? "−" : "+"}</span>

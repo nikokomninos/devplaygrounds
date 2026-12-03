@@ -88,7 +88,7 @@ function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label={closeLabel}
-          className="absolute top-3 right-3 flex size-7 cursor-pointer! items-center justify-center rounded-sm bg-transparent opacity-70 ring-offset-background transition-opacity duration-150 hover:opacity-85 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none disabled:pointer-events-none motion-reduce:transition-none pointer-coarse:size-11"
+          className="absolute top-3 right-3 flex size-7 cursor-pointer! items-center justify-center rounded-sm bg-transparent opacity-70 ring-offset-background transition-opacity duration-150 hover:opacity-85 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none disabled:pointer-events-none motion-reduce:transition-none pointer-coarse:size-8"
         >
           <Icon
             icon={xIcon}
