@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import PlaygroundReader from "@/components/Playgrounds/PlaygroundReader";
 import { playground } from "../fixtures/playgrounds";
 
@@ -26,6 +26,16 @@ vi.mock("next/dynamic", () => ({
       );
     },
 }));
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
 
 function mount(args = "") {
   return render(
@@ -197,3 +207,54 @@ test("dismissal focuses the editor if Reset became disabled while open", async (
   expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled();
   expect(editor).toHaveFocus();
 });
+
+test.each([false, true])(
+  "metadata keeps description access and author-only Edit when isAuthor=%s",
+  async (isAuthor) => {
+    render(
+      <PlaygroundReader
+        playground={{
+          ...playground,
+          title: "An `ExampleType` title",
+          description: "A `short` description.",
+          author: { username: "author", display_name: "Author" },
+        }}
+        isAuthor={isAuthor}
+      />,
+    );
+    expect(
+      screen
+        .getByRole("heading", { name: "An ExampleType title" })
+        .querySelector("code"),
+    ).toHaveTextContent("ExampleType");
+    expect(screen.getByRole("link", { name: "Author" })).toHaveAttribute(
+      "href",
+      "/users/author",
+    );
+
+    if (isAuthor)
+      expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
+        "href",
+        `/playgrounds/${playground.id}/edit`,
+      );
+    else
+      expect(
+        screen.queryByRole("link", { name: "Edit" }),
+      ).not.toBeInTheDocument();
+
+    const preview = screen.getByRole("button", {
+      name: "Read full description",
+    });
+    await userEvent.click(preview);
+    expect(
+      screen.getByRole("dialog", { name: "Description" }),
+    ).toHaveTextContent("A short description.");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Description" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(preview).toHaveFocus();
+  },
+);

@@ -3,7 +3,7 @@
 /** Keeps reader experiments separate from the author's saved example. */
 import { AnimatePresence } from "motion/react";
 import Dialog from "@/components/Common/Dialog";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Dialog as DialogRoot,
   DialogContent,
@@ -44,6 +44,21 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
   const [source, setSource] = useState(playground.source);
   const [args, setArgs] = useState(playground.arguments);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [descriptionClamped, setDescriptionClamped] = useState(false);
+  const descriptionPreview = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const element = descriptionPreview.current;
+
+    if (!element) return;
+
+    const measure = () =>
+      setDescriptionClamped(element.scrollHeight > element.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [playground.description]);
   const [argumentEntry, setArgumentEntry] = useState("");
   const [argumentError, setArgumentError] = useState("");
   const [resetOpen, setResetOpen] = useState(false);
@@ -82,15 +97,18 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
 
   return (
     <div className="flex w-full flex-col gap-4 px-4 py-4 md:h-[calc(100dvh-3rem)] md:min-h-0 md:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-3">
-          <h1 className="max-w-[25%] min-w-0 shrink-0 truncate text-lg font-medium md:max-w-[30%]">
+      <header className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:gap-3">
+          <h1 className="w-full min-w-0 text-lg font-medium wrap-anywhere md:w-auto md:max-w-[30%] md:shrink-0 md:truncate md:wrap-normal">
             <MetadataText value={playground.title} />
           </h1>
-          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+          <span
+            aria-hidden="true"
+            className="hidden shrink-0 text-muted-foreground md:inline"
+          >
             ·
           </span>
-          <p className="max-w-[20%] min-w-0 shrink-0 truncate text-sm text-muted-foreground md:max-w-[25%]">
+          <p className="min-w-0 text-sm wrap-anywhere text-muted-foreground md:max-w-[25%] md:shrink-0 md:truncate md:wrap-normal">
             <Link
               href={`/users/${encodeURIComponent(playground.author.username)}`}
               className="text-muted-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
@@ -98,33 +116,44 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
               {playground.author.display_name || playground.author.username}
             </Link>
           </p>
-          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+          <span
+            aria-hidden="true"
+            className="hidden shrink-0 text-muted-foreground md:inline"
+          >
             ·
           </span>
           <button
             type="button"
             onClick={() => setDescriptionOpen(true)}
             aria-label="Read full description"
-            className="min-w-0 cursor-pointer truncate text-left text-sm text-muted-foreground transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+            className="min-w-0 cursor-pointer text-left text-sm text-muted-foreground transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none md:truncate"
           >
-            <MetadataText value={playground.description} />
+            <span
+              ref={descriptionPreview}
+              className="line-clamp-2 wrap-anywhere md:line-clamp-none md:truncate md:wrap-normal"
+            >
+              <MetadataText value={playground.description} />
+            </span>
+            {descriptionClamped && (
+              <span className="mt-1 block underline md:hidden">Read more</span>
+            )}
           </button>
           {playground.tags.length > 0 && (
             <>
               <span
                 aria-hidden="true"
-                className="shrink-0 text-muted-foreground"
+                className="hidden shrink-0 text-muted-foreground md:inline"
               >
                 ·
               </span>
               <ul
                 aria-label="Tags"
-                className="flex max-w-[25%] min-w-0 items-center gap-2 overflow-x-auto md:max-w-[35%]"
+                className="flex min-w-0 flex-wrap items-center gap-2 md:max-w-[35%] md:flex-nowrap md:overflow-x-auto"
               >
                 {playground.tags.map((tag) => (
                   <li
                     key={tag}
-                    className="shrink-0 rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground"
+                    className="max-w-full shrink-0 rounded-full bg-secondary px-2 py-1 text-xs wrap-anywhere text-secondary-foreground md:max-w-none md:wrap-normal"
                   >
                     <Link
                       href={`/browse?tags=${encodeURIComponent(tag)}`}
@@ -138,7 +167,7 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
             </>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 md:justify-start">
           {isAuthor && (
             <LinkButton
               variant="default"

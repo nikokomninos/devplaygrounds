@@ -8,7 +8,7 @@ const exec = promisify(execFile);
 const cwd = resolve(__dirname, "../../..");
 
 // Seed only disposable local records; never mutate a developer's profile.
-async function django(code: string) {
+export async function django(code: string) {
   await exec(
     "docker",
     [
