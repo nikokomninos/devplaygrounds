@@ -65,7 +65,7 @@ function Filters({ language, tags, mobile = false, onApply }: FiltersProps) {
     <div className="space-y-6">
       <fieldset>
         <legend className="mb-3 text-sm font-medium">Language</legend>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-xs">
           <Checkbox
             checked={selectedLanguage === "cpp"}
             onCheckedChange={(checked) => {
@@ -104,7 +104,7 @@ function Filters({ language, tags, mobile = false, onApply }: FiltersProps) {
             choices.map((tag) => (
               <label
                 key={tag}
-                className="flex items-center gap-2 text-sm break-all"
+                className="flex items-center gap-2 text-xs break-all"
               >
                 <Checkbox
                   checked={selectedTags.includes(tag)}
