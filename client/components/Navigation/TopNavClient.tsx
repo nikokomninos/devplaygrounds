@@ -1,12 +1,17 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
+import { MobileSearchContext } from "./NavigationSearch";
+import { Button } from "@/components/ui/button";
+import searchIcon from "@iconify-icons/tabler/search";
 import { usePathname } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useTheme } from "next-themes";
@@ -43,6 +48,9 @@ export default function TopNavClient({
   mobileAccount,
 }: TopNavClientProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const [generation, setGeneration] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -50,6 +58,21 @@ export default function TopNavClient({
   const mobileMenu = useRef<HTMLDivElement>(null);
   const { theme, setTheme } = useTheme();
   const reduceMotion = useReducedMotion();
+
+  const openSearch = useCallback(() => {
+    // Finish modal cleanup during the tap so mobile browsers can focus the input.
+    restoreFocus.current = false;
+    flushSync(() => {
+      setIsMobileOpen(false);
+      setGeneration((value) => value + 1);
+      setSearchOpen(true);
+    });
+    searchInput.current?.focus({ preventScroll: true });
+  }, []);
+  const closeSearch = useCallback(() => {
+    flushSync(() => setSearchOpen(false));
+    searchTrigger.current?.focus({ preventScroll: true });
+  }, []);
 
   // Route changes and React Activity must not leave a hidden modal active.
   useLayoutEffect(
@@ -95,190 +118,228 @@ export default function TopNavClient({
   }, [isMobileOpen]);
 
   return (
-    <DialogPrimitive.Root
-      open={isMobileOpen}
-      onOpenChange={(open) => {
-        if (open) restoreFocus.current = true;
-        setIsMobileOpen(open);
+    <MobileSearchContext.Provider
+      value={{
+        open: searchOpen,
+        setOpen: setSearchOpen,
+        input: searchInput,
+        trigger: searchTrigger,
+        openSearch,
+        closeSearch,
       }}
     >
-      <nav className="relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground md:h-12 md:px-8">
-        <Logo />
-        <div className="ml-auto flex min-w-0 items-center gap-2 md:absolute md:left-1/2 md:w-[24%] md:-translate-x-1/2 lg:w-[32%]">
-          {search}
-        </div>
-        <div className="hidden items-center gap-3 md:flex">
-          <div className="flex items-center gap-1">
-            <TopNavEntry href="/browse">Browse</TopNavEntry>
-            {dashboard}
-            {navigation.map(({ label, links }) => (
-              <TopNavDropdown key={label} label={label}>
-                {links.map((link) => (
-                  <DropdownMenuItem key={link.href} asChild>
-                    <Link href={link.href}>{link.label}</Link>
-                  </DropdownMenuItem>
-                ))}
-              </TopNavDropdown>
-            ))}
-          </div>
-          <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
-          <ThemeMenu />
-          {account}
-        </div>
-        <DialogPrimitive.Trigger asChild>
-          <button
-            ref={trigger}
-            type="button"
-            aria-label="Open navigation"
-            aria-expanded={isMobileOpen}
-            aria-controls="mobile-navigation"
-            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none md:hidden"
+      <DialogPrimitive.Root
+        open={isMobileOpen}
+        onOpenChange={(open) => {
+          if (open) restoreFocus.current = true;
+          setIsMobileOpen(open);
+        }}
+      >
+        <nav
+          data-mobile-search-open={searchOpen ? "" : undefined}
+          className={
+            searchOpen
+              ? "relative z-50 w-full border-b border-border bg-card px-2 py-2 text-card-foreground"
+              : "relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground md:h-12 md:px-8"
+          }
+        >
+          {!searchOpen && <Logo />}
+          <div
+            className={
+              searchOpen
+                ? "w-full"
+                : "ml-auto flex min-w-0 items-center gap-2 md:absolute md:left-1/2 md:w-[24%] md:-translate-x-1/2 lg:w-[32%]"
+            }
           >
-            <Icon
-              icon={menu2Icon}
-              width={24}
-              height={24}
-              aria-hidden="true"
-              className={`transition-transform duration-150 motion-reduce:transition-none ${isMobileOpen ? "rotate-90" : ""}`}
-            />
-          </button>
-        </DialogPrimitive.Trigger>
-      </nav>
-      <AnimatePresence key={generation}>
-        {isMobileOpen && (
-          <DialogPrimitive.Portal forceMount>
-            <DialogPrimitive.Content
-              forceMount
-              ref={mobileMenu}
-              aria-describedby={undefined}
-              onEscapeKeyDown={(event) => {
-                // Clerk's portalled popover handles Escape outside Radix's layer stack.
-                if (
-                  document.querySelector(
-                    ".cl-userButtonPopoverCard, .cl-modalContent",
+            {search}
+          </div>
+          <div
+            className={
+              searchOpen ? "hidden" : "hidden items-center gap-3 md:flex"
+            }
+          >
+            <div className="flex items-center gap-1">
+              <TopNavEntry href="/browse">Browse</TopNavEntry>
+              {dashboard}
+              {navigation.map(({ label, links }) => (
+                <TopNavDropdown key={label} label={label}>
+                  {links.map((link) => (
+                    <DropdownMenuItem key={link.href} asChild>
+                      <Link href={link.href}>{link.label}</Link>
+                    </DropdownMenuItem>
+                  ))}
+                </TopNavDropdown>
+              ))}
+            </div>
+            <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
+            <ThemeMenu />
+            {account}
+          </div>
+          {!searchOpen && (
+            <DialogPrimitive.Trigger asChild>
+              <button
+                ref={trigger}
+                type="button"
+                aria-label="Open navigation"
+                aria-expanded={isMobileOpen}
+                aria-controls="mobile-navigation"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none md:hidden"
+              >
+                <Icon
+                  icon={menu2Icon}
+                  width={24}
+                  height={24}
+                  aria-hidden="true"
+                  className={`transition-transform duration-150 motion-reduce:transition-none ${isMobileOpen ? "rotate-90" : ""}`}
+                />
+              </button>
+            </DialogPrimitive.Trigger>
+          )}
+        </nav>
+        <AnimatePresence key={generation}>
+          {isMobileOpen && (
+            <DialogPrimitive.Portal forceMount>
+              <DialogPrimitive.Content
+                forceMount
+                ref={mobileMenu}
+                aria-describedby={undefined}
+                onEscapeKeyDown={(event) => {
+                  // Clerk's portalled popover handles Escape outside Radix's layer stack.
+                  if (
+                    document.querySelector(
+                      ".cl-userButtonPopoverCard, .cl-modalContent",
+                    )
                   )
-                )
-                  event.preventDefault();
-              }}
-              className="fixed inset-0 z-50 md:hidden"
-              onPointerDownOutside={(event) => {
-                if (
-                  event.target instanceof Element &&
-                  event.target.closest(
-                    ".cl-userButtonPopoverCard, .cl-modalBackdrop",
+                    event.preventDefault();
+                }}
+                className="fixed inset-0 z-50 md:hidden"
+                onPointerDownOutside={(event) => {
+                  if (
+                    event.target instanceof Element &&
+                    event.target.closest(
+                      ".cl-userButtonPopoverCard, .cl-modalBackdrop",
+                    )
                   )
-                )
+                    event.preventDefault();
+                }}
+                onOpenAutoFocus={(event) => {
                   event.preventDefault();
-              }}
-              onOpenAutoFocus={(event) => {
-                event.preventDefault();
-                mobileMenu.current
-                  ?.querySelector<HTMLAnchorElement>('a[href="/browse"]')
-                  ?.focus();
-              }}
-              onCloseAutoFocus={(event) => {
-                event.preventDefault();
+                  mobileMenu.current
+                    ?.querySelector<HTMLAnchorElement>('a[href="/browse"]')
+                    ?.focus();
+                }}
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
 
-                if (window.matchMedia("(min-width: 48rem)").matches) {
-                  if (document.activeElement === document.body) {
-                    trigger.current
-                      ?.closest("nav")
-                      ?.querySelector<HTMLAnchorElement>('a[href="/"]')
-                      ?.focus();
+                  if (window.matchMedia("(min-width: 48rem)").matches) {
+                    if (document.activeElement === document.body) {
+                      trigger.current
+                        ?.closest("nav")
+                        ?.querySelector<HTMLAnchorElement>('a[href="/"]')
+                        ?.focus();
+                    }
+                  } else if (restoreFocus.current) {
+                    trigger.current?.focus();
                   }
-                } else if (restoreFocus.current) {
-                  trigger.current?.focus();
-                }
-              }}
-            >
-              <DialogPrimitive.Title className="sr-only">
-                Mobile navigation
-              </DialogPrimitive.Title>
-              <nav
-                aria-label="Mobile"
-                className="relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground"
+                }}
               >
-                <Logo />
-                <div className="ml-auto flex min-w-0 items-center gap-2">
-                  {search}
-                </div>
-                <DialogPrimitive.Close asChild>
-                  <button
-                    type="button"
-                    aria-label="Close navigation"
-                    aria-expanded="true"
-                    aria-controls="mobile-navigation"
-                    className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-                  >
-                    <motion.span
-                      aria-hidden="true"
-                      initial={{ rotate: 0 }}
-                      animate={{ rotate: 90 }}
-                      exit={{ rotate: 0 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.15 }}
+                <DialogPrimitive.Title className="sr-only">
+                  Mobile navigation
+                </DialogPrimitive.Title>
+                <nav
+                  aria-label="Mobile"
+                  className="relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground"
+                >
+                  <Logo />
+                  <div className="ml-auto flex min-w-0 items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Open search"
+                      className="size-11 [&_svg]:size-5"
+                      onClick={openSearch}
                     >
-                      <Icon icon={menu2Icon} width={24} height={24} />
-                    </motion.span>
-                  </button>
-                </DialogPrimitive.Close>
-              </nav>
-              <motion.div
-                id="mobile-navigation"
-                className="fixed inset-x-0 top-10.5 bottom-0 overflow-y-auto overscroll-contain bg-background px-8 py-6 md:hidden"
-                initial={reduceMotion ? false : { opacity: 0, y: -2 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: reduceMotion ? 0 : -2 }}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : {
-                        type: "spring",
-                        stiffness: 500,
-                        damping: 28,
-                        mass: 0.6,
-                        opacity: { duration: 0.12 },
-                      }
-                }
-              >
-                <div className="mx-auto max-w-sm">
-                  <MobileNavEntry href="/browse">Browse</MobileNavEntry>
-                  {mobileDashboard}
-                  {navigation.map(({ label, links }) => (
-                    <MobileNavDropdown key={label} label={label}>
-                      {links.map((link) => (
-                        <Link
-                          key={link.href}
-                          href={link.href}
-                          className="flex min-h-11 items-center text-sm transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                      <Icon icon={searchIcon} width={20} aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <DialogPrimitive.Close asChild>
+                    <button
+                      type="button"
+                      aria-label="Close navigation"
+                      aria-expanded="true"
+                      aria-controls="mobile-navigation"
+                      className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                    >
+                      <motion.span
+                        aria-hidden="true"
+                        initial={{ rotate: 0 }}
+                        animate={{ rotate: 90 }}
+                        exit={{ rotate: 0 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.15 }}
+                      >
+                        <Icon icon={menu2Icon} width={24} height={24} />
+                      </motion.span>
+                    </button>
+                  </DialogPrimitive.Close>
+                </nav>
+                <motion.div
+                  id="mobile-navigation"
+                  className="fixed inset-x-0 top-10.5 bottom-0 overflow-y-auto overscroll-contain bg-background px-8 py-6 md:hidden"
+                  initial={reduceMotion ? false : { opacity: 0, y: -2 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: reduceMotion ? 0 : -2 }}
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : {
+                          type: "spring",
+                          stiffness: 500,
+                          damping: 28,
+                          mass: 0.6,
+                          opacity: { duration: 0.12 },
+                        }
+                  }
+                >
+                  <div className="mx-auto max-w-sm">
+                    <MobileNavEntry href="/browse">Browse</MobileNavEntry>
+                    {mobileDashboard}
+                    {navigation.map(({ label, links }) => (
+                      <MobileNavDropdown key={label} label={label}>
+                        {links.map((link) => (
+                          <Link
+                            key={link.href}
+                            href={link.href}
+                            className="flex min-h-11 items-center text-sm transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                          >
+                            {link.label}
+                          </Link>
+                        ))}
+                      </MobileNavDropdown>
+                    ))}
+                    <MobileNavDropdown label="Theme">
+                      {["Light", "Dark", "System"].map((label) => (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={theme === label.toLowerCase()}
+                          onClick={() => {
+                            setTheme(label.toLowerCase());
+                            setIsMobileOpen(false);
+                          }}
+                          className="flex min-h-11 w-full cursor-pointer items-center text-left text-sm transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
                         >
-                          {link.label}
-                        </Link>
+                          {label}
+                        </button>
                       ))}
                     </MobileNavDropdown>
-                  ))}
-                  <MobileNavDropdown label="Theme">
-                    {["Light", "Dark", "System"].map((label) => (
-                      <button
-                        key={label}
-                        type="button"
-                        aria-pressed={theme === label.toLowerCase()}
-                        onClick={() => {
-                          setTheme(label.toLowerCase());
-                          setIsMobileOpen(false);
-                        }}
-                        className="flex min-h-11 w-full cursor-pointer items-center text-left text-sm transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </MobileNavDropdown>
-                  {mobileAccount}
-                </div>
-              </motion.div>
-            </DialogPrimitive.Content>
-          </DialogPrimitive.Portal>
-        )}
-      </AnimatePresence>
-    </DialogPrimitive.Root>
+                    {mobileAccount}
+                  </div>
+                </motion.div>
+              </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+          )}
+        </AnimatePresence>
+      </DialogPrimitive.Root>
+    </MobileSearchContext.Provider>
   );
 }

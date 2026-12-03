@@ -9,7 +9,7 @@ interface SiteLayoutProps {
 export default function SiteLayout({ children }: SiteLayoutProps) {
   return (
     <NavigationGuard>
-      <header>
+      <header className="has-[[data-mobile-search-open]]:sticky has-[[data-mobile-search-open]]:top-0 has-[[data-mobile-search-open]]:z-50">
         <TopNav />
       </header>
       <PageTransition>

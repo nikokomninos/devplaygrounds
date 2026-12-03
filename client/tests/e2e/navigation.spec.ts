@@ -223,15 +223,13 @@ test("mobile navigation contains focus, dismisses nested search first, and relea
 
   const searchTrigger = menu.getByRole("button", { name: "Open search" });
   await searchTrigger.click();
-  const searchDialog = page.getByRole("dialog", {
-    name: "Search",
-    exact: true,
-  });
-  await expect(searchDialog.getByRole("textbox")).toBeFocused();
+  await expect(menu).toHaveCount(0);
+  await expect(
+    page.getByRole("textbox", { name: "Search playgrounds and users" }),
+  ).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(searchDialog).toHaveCount(0);
-  await expect(menu).toBeVisible();
-  await expect(searchTrigger).toBeFocused();
+  await expect(page.getByRole("button", { name: "Open search" })).toBeFocused();
+  await trigger.click();
   await menu.getByRole("button", { name: "About", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
@@ -347,10 +345,172 @@ test.describe("authenticated mobile navigation", () => {
         page.getByRole("button", { name: "Open navigation" }),
       ).toBeFocused();
       await expect(source).toHaveValue(/unsaved/);
+      await page.getByRole("button", { name: "Open search" }).click();
+      const query = page.getByRole("textbox", {
+        name: "Search playgrounds and users",
+      });
+      await query.fill("guarded query");
+      await page.getByRole("button", { name: "Submit search" }).click();
+      await expect(confirmation).toBeVisible();
+      await page
+        .getByRole("search", { includeHidden: true })
+        .evaluate((element) => {
+          (element as HTMLFormElement).requestSubmit();
+          (element as HTMLFormElement).requestSubmit();
+        });
+      await expect(confirmation).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(confirmation).toHaveCount(0);
+      await expect(query).toHaveValue("guarded query");
+      await expect(query).toBeFocused();
+      await expect(
+        page.getByRole("button", { name: "Back from search" }),
+      ).toBeVisible();
+      await expect(source).toHaveValue(/unsaved/);
+      await page.getByRole("button", { name: "Submit search" }).click();
+      await confirmation
+        .getByRole("button", { name: "Continue", exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/search\?q=guarded\+query&scope=all$/);
+      await expect(
+        page.getByRole("button", { name: "Back from search" }),
+      ).toHaveCount(0);
     } finally {
       await page.request.delete(
         `/api/playgrounds/${saved.id}?version=${saved.version}`,
       );
     }
   });
+});
+
+test("mobile search stays pinned, retains input, and hands off to desktop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/browse");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page
+    .getByRole("dialog", { name: "Mobile navigation", exact: true })
+    .getByRole("button", { name: "Open search" })
+    .click();
+  const input = page.getByRole("textbox", {
+    name: "Search playgrounds and users",
+  });
+  const back = page.getByRole("button", { name: "Back from search" });
+  await expect(input).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "devplaygrounds", exact: true }),
+  ).toHaveCount(0);
+  await input.fill("concept");
+  await page
+    .getByRole("combobox", { name: "Search scope" })
+    .selectOption("title");
+  const queryBox = await input.boundingBox();
+  const scopeBox = await page
+    .getByRole("combobox", { name: "Search scope" })
+    .boundingBox();
+  expect(scopeBox!.y).toBeGreaterThanOrEqual(queryBox!.y);
+  expect(scopeBox!.y + scopeBox!.height).toBeLessThanOrEqual(
+    queryBox!.y + queryBox!.height,
+  );
+  expect(
+    await input.evaluate((element) => getComputedStyle(element).fontSize),
+  ).toBe("14px");
+  expect(
+    await page
+      .locator("header")
+      .filter({ has: page.getByRole("search") })
+      .boundingBox()
+      .then((box) => box!.height),
+  ).toBeLessThan(80);
+  expect(
+    await page
+      .getByRole("main")
+      .boundingBox()
+      .then((box) => box!.y),
+  ).toBeGreaterThanOrEqual(scopeBox!.y + scopeBox!.height);
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect
+    .poll(() =>
+      page
+        .locator("header")
+        .filter({ has: page.getByRole("search") })
+        .boundingBox()
+        .then((box) => Math.round(box!.y)),
+    )
+    .toBe(0);
+  await page.getByRole("heading", { name: "Playgrounds", exact: true }).click();
+  await expect(back).toBeVisible();
+  await input.focus();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(back).toHaveCount(0);
+  await expect(input).toHaveValue("concept");
+  await expect(input).toBeFocused();
+  await expect(
+    page.getByRole("combobox", { name: "Search scope" }),
+  ).toHaveValue("title");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "Open search" })).toBeVisible();
+  await page.getByRole("button", { name: "Open search" }).click();
+  await expect(input).toHaveValue("concept");
+  await back.click();
+  await expect(page.getByRole("button", { name: "Open search" })).toBeFocused();
+  await page.getByRole("button", { name: "Open search" }).click();
+  await page.getByRole("combobox", { name: "Search scope" }).click();
+  await page.keyboard.press("Escape");
+  await expect(back).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(back).toHaveCount(0);
+  await page.getByRole("button", { name: "Open search" }).click();
+  await input.press("Enter");
+  await expect(page).toHaveURL(/\/search\?q=concept&scope=title$/);
+  await expect(back).toHaveCount(0);
+  await expect(
+    page.getByLabel("Search playgrounds and users", { exact: true }),
+  ).not.toBeFocused();
+  await page.getByRole("button", { name: "Open search" }).click();
+  await input.fill("   ");
+  await page.getByRole("button", { name: "Submit search" }).click();
+  await expect(page).toHaveURL(/\/browse$/);
+  await expect(back).toHaveCount(0);
+});
+
+test("closing mobile search fades out before restoring the normal header", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/browse");
+  await page.getByRole("button", { name: "Open search" }).click();
+  await expect
+    .poll(() =>
+      page
+        .getByRole("search")
+        .evaluate((element) => Number(getComputedStyle(element).opacity)),
+    )
+    .toBe(1);
+  const samples = await page.evaluate(async () => {
+    const form = document.querySelector<HTMLFormElement>(
+      'form[role="search"]',
+    )!;
+    document
+      .querySelector<HTMLButtonElement>('[aria-label="Back from search"]')!
+      .click();
+    const values: number[] = [];
+
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame);
+      if (document.querySelector("[data-mobile-search-open]"))
+        values.push(Number(getComputedStyle(form).opacity));
+    }
+
+    return values;
+  });
+  expect(samples.some((opacity) => opacity < 0.9)).toBe(true);
+  await expect(
+    page.getByRole("button", { name: "Back from search" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open search" })).toBeFocused();
 });

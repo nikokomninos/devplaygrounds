@@ -318,15 +318,14 @@ test("mobile search and filters apply together without changing the URL early", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/browse");
   await page.getByRole("button", { name: "Open search", exact: true }).click();
-  const searchDialog = page.getByRole("dialog", {
-    name: "Search",
-    exact: true,
-  });
-  await searchDialog
+  const searchForm = page.getByRole("search", { name: "Public search" });
+  await searchForm
     .getByRole("textbox", { name: "Search playgrounds and users" })
     .fill(`${discovery.token} binary`);
-  await searchDialog.getByRole("button", { name: "Submit search" }).click();
-  await expect(searchDialog).toHaveCount(0);
+  await searchForm.getByRole("button", { name: "Submit search" }).click();
+  await expect(
+    page.getByRole("button", { name: "Back from search" }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("heading", {
       name: `${discovery.token} Binary only`,

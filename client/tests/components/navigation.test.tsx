@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ReactNode } from "react";
 import TopNavClient from "@/components/Navigation/TopNavClient";
+import NavigationSearch from "@/components/Navigation/NavigationSearch";
+import NavigationGuard from "@/components/Common/NavigationGuard";
 import DashboardLink from "@/components/Navigation/DashboardLink";
 import AuthControls from "@/components/Navigation/AuthControls";
 
@@ -16,12 +18,21 @@ vi.mock("@clerk/nextjs", () => ({
   ),
 }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+const route = vi.hoisted(() => ({
+  pathname: "/browse",
+  params: "",
+  push: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  usePathname: () => route.pathname,
+  useSearchParams: () => new URLSearchParams(route.params),
+  useRouter: () => ({ push: route.push }),
+}));
 
-function navigation(initialSignedIn: boolean | null) {
+function navigation(initialSignedIn: boolean | null, withSearch = false) {
   return (
     <TopNavClient
-      search={null}
+      search={withSearch ? <NavigationSearch /> : null}
       dashboard={<DashboardLink initialSignedIn={initialSignedIn} />}
       account={<AuthControls initialSignedIn={initialSignedIn} />}
       mobileDashboard={
@@ -33,6 +44,9 @@ function navigation(initialSignedIn: boolean | null) {
 }
 
 beforeEach(() => {
+  route.pathname = "/browse";
+  route.params = "";
+  route.push.mockClear();
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({
@@ -181,4 +195,80 @@ test("hiding navigation releases the modal and does not reopen it on return", as
   expect(
     screen.getByRole("button", { name: "Open navigation" }),
   ).toHaveAttribute("aria-expanded", "false");
+});
+
+test("mobile search replaces the header and retains unsubmitted input on reopening", async () => {
+  const user = userEvent.setup();
+  render(<NavigationGuard>{navigation(false, true)}</NavigationGuard>);
+  await user.click(screen.getByRole("button", { name: "Open search" }));
+  const input = screen.getByRole("textbox", {
+    name: "Search playgrounds and users",
+  });
+  expect(input).toHaveFocus();
+  expect(
+    screen.queryByRole("dialog", { name: "Search" }),
+  ).not.toBeInTheDocument();
+  await user.type(input, "concept");
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Search scope" }),
+    "title",
+  );
+  await user.click(screen.getByRole("button", { name: "Back from search" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Open search" })).toHaveFocus(),
+  );
+  await user.click(screen.getByRole("button", { name: "Open search" }));
+  expect(input).toHaveValue("concept");
+  expect(screen.getByRole("combobox", { name: "Search scope" })).toHaveValue(
+    "title",
+  );
+});
+
+test("search submits explicitly with existing filters and resets pagination", async () => {
+  route.pathname = "/search";
+  route.params =
+    "q=old&scope=all&language=cpp&tags=algorithms&sort=updated&page=3";
+  const user = userEvent.setup();
+  render(<NavigationGuard>{navigation(false, true)}</NavigationGuard>);
+  await user.click(screen.getByRole("button", { name: "Open search" }));
+  const input = screen.getByRole("textbox", {
+    name: "Search playgrounds and users",
+  });
+  await user.clear(input);
+  await user.type(input, "  concepts  ");
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Search scope" }),
+    "title",
+  );
+  expect(route.push).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Submit search" }));
+  await waitFor(() =>
+    expect(route.push).toHaveBeenCalledWith(
+      "/search?q=concepts&scope=title&language=cpp&tags=algorithms&sort=updated",
+    ),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Back from search" }),
+  ).not.toBeInTheDocument();
+});
+
+test("navigation resets unsubmitted search to the new URL", async () => {
+  const user = userEvent.setup();
+  const scene = () => (
+    <NavigationGuard>{navigation(false, true)}</NavigationGuard>
+  );
+  const { rerender } = render(scene());
+  await user.click(screen.getByRole("button", { name: "Open search" }));
+  await user.type(screen.getByRole("textbox"), "unsent");
+  route.pathname = "/search";
+  route.params = "q=from-url&scope=tags";
+  rerender(scene());
+  expect(
+    screen.queryByRole("button", { name: "Back from search" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Open search" }));
+  expect(screen.getByRole("textbox")).toHaveValue("from-url");
+  expect(screen.getByRole("combobox", { name: "Search scope" })).toHaveValue(
+    "tags",
+  );
 });

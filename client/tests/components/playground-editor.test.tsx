@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { Activity } from "react";
 import PlaygroundEditor from "@/components/Playgrounds/PlaygroundEditor";
+import TopNavClient from "@/components/Navigation/TopNavClient";
 import NavigationSearch from "@/components/Navigation/NavigationSearch";
 import NavigationGuard from "@/components/Common/NavigationGuard";
 import { playground } from "../fixtures/playgrounds";
@@ -1127,9 +1128,23 @@ test("publication validation errors preserve saved visibility and local content"
 });
 
 test("searching from a dirty draft asks before leaving and Cancel preserves edits", async () => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
   render(
     <NavigationGuard>
-      <NavigationSearch />
+      <TopNavClient
+        search={<NavigationSearch />}
+        dashboard={null}
+        account={null}
+        mobileDashboard={null}
+        mobileAccount={null}
+      />
       <PlaygroundEditor initial={playground} accountId="author" />
     </NavigationGuard>,
   );
