@@ -16,20 +16,13 @@ import { usePathname } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import Link from "next/link";
 import { Icon } from "@iconify/react/offline";
 import menu2Icon from "@iconify-icons/tabler/menu-2";
 import Logo from "./Logo";
 import ThemeMenu from "./ThemeMenu";
-import TopNavDropdown from "./TopNavDropdown";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import MobileNavDropdown from "./MobileNavDropdown";
 import TopNavEntry from "./TopNavEntry";
 import MobileNavEntry from "./MobileNavEntry";
-
-const navigation = [
-  { label: "About", links: [{ label: "FAQ", href: "/faq" }] },
-];
 
 interface TopNavClientProps {
   search: ReactNode;
@@ -161,15 +154,6 @@ export default function TopNavClient({
             <div className="flex items-center gap-1">
               <TopNavEntry href="/browse">Browse</TopNavEntry>
               {dashboard}
-              {navigation.map(({ label, links }) => (
-                <TopNavDropdown key={label} label={label}>
-                  {links.map((link) => (
-                    <DropdownMenuItem key={link.href} asChild>
-                      <Link href={link.href}>{link.label}</Link>
-                    </DropdownMenuItem>
-                  ))}
-                </TopNavDropdown>
-              ))}
             </div>
             <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
             <ThemeMenu />
@@ -303,19 +287,7 @@ export default function TopNavClient({
                   <div className="mx-auto max-w-sm">
                     <MobileNavEntry href="/browse">Browse</MobileNavEntry>
                     {mobileDashboard}
-                    {navigation.map(({ label, links }) => (
-                      <MobileNavDropdown key={label} label={label}>
-                        {links.map((link) => (
-                          <Link
-                            key={link.href}
-                            href={link.href}
-                            className="flex min-h-11 items-center text-sm transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-                          >
-                            {link.label}
-                          </Link>
-                        ))}
-                      </MobileNavDropdown>
-                    ))}
+
                     <MobileNavDropdown label="Theme">
                       {["Light", "Dark", "System"].map((label) => (
                         <button

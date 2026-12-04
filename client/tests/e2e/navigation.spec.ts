@@ -100,28 +100,28 @@ test.describe("touch controls", () => {
   });
 });
 
-test("navigation opens on hover and keeps FAQ available without a filled hover surface", async ({
+test("About and FAQ are absent from desktop and mobile navigation", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "About", exact: true }).hover();
-  const faq = page.getByRole("menuitem", { name: "FAQ" });
-  await faq.hover();
-  await expect(faq).toBeVisible();
-  const typography = (element: HTMLElement | SVGElement) => ({
-    size: getComputedStyle(element).fontSize,
-    weight: getComputedStyle(element).fontWeight,
-  });
-
-  expect(await faq.evaluate(typography)).toEqual(
-    await page
-      .getByRole("button", { name: "About", exact: true })
-      .evaluate(typography),
-  );
-
-  expect(
-    await faq.evaluate((element) => getComputedStyle(element).backgroundColor),
-  ).toBe("rgba(0, 0, 0, 0)");
+  await expect(
+    page.getByRole("button", { name: "About", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Browse", exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const menu = page.getByRole("dialog", { name: "Mobile navigation" });
+  await expect(
+    menu.getByRole("button", { name: "About", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    menu.getByRole("link", { name: "FAQ", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    menu.getByRole("link", { name: "Browse", exact: true }),
+  ).toBeVisible();
 });
 
 test("theme trigger stays highlighted and clickable while its menu is open", async ({
@@ -230,7 +230,7 @@ test("mobile navigation contains focus, dismisses nested search first, and relea
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Open search" })).toBeFocused();
   await trigger.click();
-  await menu.getByRole("button", { name: "About", exact: true }).click();
+  await menu.getByRole("button", { name: "Theme", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();
