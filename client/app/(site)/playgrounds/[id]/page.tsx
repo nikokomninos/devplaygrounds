@@ -1,3 +1,11 @@
+import { playgroundMetadata } from "@/lib/server/share-metadata";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/playgrounds/[id]">) {
+  return playgroundMetadata((await params).id);
+}
+
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Spinner from "@/components/Common/Spinner";

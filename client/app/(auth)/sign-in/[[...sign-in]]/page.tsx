@@ -1,3 +1,12 @@
+import { shareMetadata, accountDescription } from "@/lib/share-metadata";
+
+export const metadata = shareMetadata(
+  "Sign in",
+  accountDescription,
+  undefined,
+  true,
+);
+
 import Spinner from "@/components/Common/Spinner";
 import { Suspense } from "react";
 import { SignIn } from "@clerk/nextjs";

@@ -45,14 +45,19 @@ export async function requireOnboardedProfile(returnTo: string) {
 export async function getPublicProfile(
   username: string,
 ): Promise<PublicProfile> {
-  const response = await fetch(
-    `${process.env.API_URL}/api/users/${encodeURIComponent(username)}`,
-    { cache: "no-store", signal: AbortSignal.timeout(10_000) },
-  );
+  const response = await getPublicProfileResponse(username);
 
   if (response.status === 404) notFound();
 
   if (!response.ok) throw new Error("Unable to load this profile.");
 
   return response.json();
+}
+
+/** Anonymous profile response shared by page and metadata error handling. */
+export async function getPublicProfileResponse(username: string) {
+  return fetch(
+    `${process.env.API_URL}/api/users/${encodeURIComponent(username)}`,
+    { cache: "no-store", signal: AbortSignal.timeout(10_000) },
+  );
 }

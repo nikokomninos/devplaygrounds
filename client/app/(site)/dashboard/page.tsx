@@ -1,3 +1,12 @@
+import { shareMetadata, accountDescription } from "@/lib/share-metadata";
+
+export const metadata = shareMetadata(
+  "Dashboard",
+  accountDescription,
+  undefined,
+  true,
+);
+
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import LinkButton from "@/components/Common/LinkButton";

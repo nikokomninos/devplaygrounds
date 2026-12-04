@@ -1,3 +1,7 @@
+import { shareMetadata, siteDescription } from "@/lib/share-metadata";
+
+export const metadata = shareMetadata("devplaygrounds", siteDescription, "/");
+
 /** Introduces reading and authoring through a static, runnable-example preview. */
 import Link from "next/link";
 import { Icon } from "@iconify/react/offline";
@@ -80,7 +84,7 @@ export default function Home() {
         >
           <div className="grid md:grid-cols-2">
             <div className="min-w-0 border-b border-border p-5 sm:p-8 md:border-r md:border-b-0">
-              <p className="text-xs text-muted-foreground">Explanation</p>
+              <p className="text-xs text-muted-foreground">Documentation</p>
               <h2 className="mt-4 text-xl font-semibold">{example.title}</h2>
               {example.explanation.map((paragraph) => (
                 <p key={paragraph} className="mt-3 text-sm leading-relaxed">

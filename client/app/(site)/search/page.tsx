@@ -1,3 +1,12 @@
+import { shareMetadata, discoveryDescription } from "@/lib/share-metadata";
+
+export const metadata = shareMetadata(
+  "Search",
+  discoveryDescription,
+  undefined,
+  true,
+);
+
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Discovery from "@/components/Discovery/Discovery";

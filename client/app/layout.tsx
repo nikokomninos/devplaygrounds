@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
+import { shareMetadata, siteDescription } from "@/lib/share-metadata";
 import "./globals.css";
 
 import { ThemeProvider } from "next-themes";
 import { ClerkProvider } from "@clerk/nextjs";
 
-export const metadata: Metadata = {
-  title: "devplaygrounds",
-  description: "The community for all types of code playgrounds",
-};
+export const metadata = shareMetadata("devplaygrounds", siteDescription);
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

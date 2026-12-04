@@ -1,3 +1,12 @@
+import { shareMetadata, discoveryDescription } from "@/lib/share-metadata";
+
+export const metadata = shareMetadata(
+  "Browse playgrounds",
+  discoveryDescription,
+  "/browse",
+  false,
+);
+
 import { Suspense } from "react";
 import Discovery from "@/components/Discovery/Discovery";
 import Spinner from "@/components/Common/Spinner";

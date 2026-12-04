@@ -1,3 +1,12 @@
+import { shareMetadata, accountDescription } from "@/lib/share-metadata";
+
+export const metadata = shareMetadata(
+  "Edit playground",
+  accountDescription,
+  undefined,
+  true,
+);
+
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";

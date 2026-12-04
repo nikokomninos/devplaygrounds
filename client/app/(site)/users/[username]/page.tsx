@@ -1,3 +1,11 @@
+import { profileMetadata } from "@/lib/server/share-metadata";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/users/[username]">) {
+  return profileMetadata((await params).username);
+}
+
 import PlaygroundCard from "@/components/Playgrounds/PlaygroundCard";
 import { listPublicPlaygrounds } from "@/lib/server/playgrounds";
 import Spinner from "@/components/Common/Spinner";
