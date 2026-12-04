@@ -97,3 +97,32 @@ test("onboarding retries validation failures and navigates only after claiming a
     expect.objectContaining({ method: "POST", body: '{"username":"alice"}' }),
   );
 });
+
+test("onboarding returns to Create after a successful claim", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(profile)));
+  render(<OnboardingForm returnTo="/playgrounds/new" />);
+
+  await userEvent.type(screen.getByLabelText("Username"), "alice");
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith("/playgrounds/new"),
+  );
+});
+
+test("an expired onboarding session preserves Create through signing in again", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json({}, { status: 401 })),
+  );
+  render(<OnboardingForm returnTo="/playgrounds/new" />);
+
+  await userEvent.type(screen.getByLabelText("Username"), "alice");
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+  expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/sign-in?redirect_url=%2Fonboarding%3FreturnTo%3D%252Fplaygrounds%252Fnew",
+  );
+  expect(router.replace).not.toHaveBeenCalled();
+});

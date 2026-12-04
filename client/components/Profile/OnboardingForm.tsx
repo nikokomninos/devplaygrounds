@@ -8,7 +8,11 @@ import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
 import { saveProfile, type ProfileFormErrors } from "@/lib/profile-form";
 
-export default function OnboardingForm() {
+export default function OnboardingForm({
+  returnTo = "/dashboard",
+}: {
+  returnTo?: string;
+}) {
   const router = useRouter();
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
@@ -33,7 +37,7 @@ export default function OnboardingForm() {
     setSignedOut(Boolean(result.signedOut));
 
     if (result.profile) {
-      router.replace("/dashboard");
+      router.replace(returnTo);
       router.refresh();
     } else {
       submitting.current = false;
@@ -87,7 +91,7 @@ export default function OnboardingForm() {
           )}
           {signedOut && (
             <Link
-              href="/sign-in?redirect_url=%2Fonboarding"
+              href={`/sign-in?redirect_url=${encodeURIComponent(`/onboarding?returnTo=${encodeURIComponent(returnTo)}`)}`}
               className="block text-sm underline underline-offset-4 transition-opacity duration-150 hover:opacity-85 focus-visible:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
             >
               Sign in

@@ -30,7 +30,14 @@ export async function requireProfile(returnTo: string) {
 export async function requireOnboardedProfile(returnTo: string) {
   const profile = await requireProfile(returnTo);
 
-  if (!profile.onboarding_complete) redirect("/onboarding");
+  if (!profile.onboarding_complete) {
+    const destination =
+      returnTo === "/dashboard"
+        ? "/onboarding"
+        : `/onboarding?returnTo=${encodeURIComponent(returnTo)}`;
+
+    redirect(destination);
+  }
 
   return profile;
 }

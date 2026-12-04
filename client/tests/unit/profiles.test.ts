@@ -66,3 +66,38 @@ test("public reads encode usernames, disable caching, and distinguish missing pr
     "Unable to load this profile",
   );
 });
+
+test("Create survives required onboarding while Dashboard keeps ordinary onboarding", async () => {
+  vi.mocked(forwardToDjango).mockResolvedValue(
+    Response.json({ ...profile, username: null, onboarding_complete: false }),
+  );
+
+  await expect(requireOnboardedProfile("/playgrounds/new")).rejects.toThrow(
+    "redirect:/onboarding?returnTo=%2Fplaygrounds%2Fnew",
+  );
+});
+
+test("onboarding accepts internal destinations and rejects external URLs and auth loops", async () => {
+  const { onboardingDestination } = await import("@/lib/profiles");
+
+  expect(onboardingDestination("/playgrounds/new")).toBe("/playgrounds/new");
+  expect(onboardingDestination("/browse?sort=newest")).toBe(
+    "/browse?sort=newest",
+  );
+
+  for (const unsafe of [
+    undefined,
+    ["/playgrounds/new"],
+    "https://example.com",
+    "//example.com",
+    "/\\example.com",
+    "/%2f%2fexample.com",
+    "/\n/example.com",
+    "/onboarding",
+    "/sign-in",
+    "/foo/../onboarding",
+    "/",
+  ]) {
+    expect(onboardingDestination(unsafe)).toBe("/dashboard");
+  }
+});

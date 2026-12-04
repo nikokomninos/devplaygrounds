@@ -14,6 +14,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html suppressHydrationWarning lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col tracking-tight">
         <ClerkProvider
+          signInFallbackRedirectUrl="/dashboard"
+          signUpFallbackRedirectUrl="/dashboard"
           appearance={{
             variables: {
               colorBackground: "var(--popover)",

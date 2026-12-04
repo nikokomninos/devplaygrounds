@@ -1,0 +1,10 @@
+{
+  "title": "Add up three prices",
+  "source": "#include <iostream>\n\nint main() {\n    int first = 12;\n    int second = 8;\n    int third = 5;\n    int total = first + second + third;\n\n    std::cout << \"Total: $\" << total << '\\n';\n}\n",
+  "output": "Total: $25",
+  "explanation": [
+    "Store three whole-dollar prices in variables, then add them together.",
+    "The prices are $12, $8, and $5. Their total is $25.",
+    "Changing any of the three prices changes the total."
+  ]
+}
