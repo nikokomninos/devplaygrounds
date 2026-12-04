@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import Dialog from "@/components/Common/Dialog";
-import { NativeSelect as Select } from "@/components/ui/native-select";
+import { Select, SelectItem } from "@/components/ui/select";
 import {
   defaultPreferences,
   useEditorPreferences,
@@ -51,14 +51,14 @@ export default function EditorSettings() {
                 <Select
                   aria-label="Editor theme"
                   value={preferences.theme}
-                  onChange={(event) =>
-                    update({ ...preferences, theme: event.target.value })
+                  onValueChange={(value) =>
+                    update({ ...preferences, theme: value })
                   }
                 >
                   {Object.entries(editorThemes).map(([key, label]) => (
-                    <option key={key} value={key}>
+                    <SelectItem key={key} value={key}>
                       {label}
-                    </option>
+                    </SelectItem>
                   ))}
                 </Select>
               </label>
@@ -67,17 +67,17 @@ export default function EditorSettings() {
                 <Select
                   aria-label="Indent width"
                   value={preferences.tabSize}
-                  onChange={(event) =>
+                  onValueChange={(value) =>
                     update({
                       ...preferences,
-                      tabSize: Number(event.target.value) as 2 | 4 | 8,
+                      tabSize: Number(value) as 2 | 4 | 8,
                     })
                   }
                 >
                   {[2, 4, 8].map((size) => (
-                    <option key={size} value={size}>
+                    <SelectItem key={size} value={String(size)}>
                       {size} spaces
-                    </option>
+                    </SelectItem>
                   ))}
                 </Select>
               </label>
@@ -113,18 +113,18 @@ export default function EditorSettings() {
                 <Select
                   aria-label="Font size"
                   value={preferences.fontSize}
-                  onChange={(event) =>
+                  onValueChange={(value) =>
                     update({
                       ...preferences,
-                      fontSize: Number(event.target.value),
+                      fontSize: Number(value),
                     })
                   }
                 >
                   {Array.from({ length: 13 }, (_, index) => index + 12).map(
                     (size) => (
-                      <option key={size} value={size}>
+                      <SelectItem key={size} value={String(size)}>
                         {size}px
-                      </option>
+                      </SelectItem>
                     ),
                   )}
                 </Select>

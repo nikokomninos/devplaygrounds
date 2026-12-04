@@ -404,9 +404,8 @@ test("mobile search stays pinned, retains input, and hands off to desktop", asyn
     page.getByRole("link", { name: "devplaygrounds", exact: true }),
   ).toHaveCount(0);
   await input.fill("concept");
-  await page
-    .getByRole("combobox", { name: "Search scope" })
-    .selectOption("title");
+  await page.getByRole("combobox", { name: "Search scope" }).click();
+  await page.getByRole("option", { name: "Title", exact: true }).click();
   const queryBox = await input.boundingBox();
   const scopeBox = await page
     .getByRole("combobox", { name: "Search scope" })
@@ -448,9 +447,10 @@ test("mobile search stays pinned, retains input, and hands off to desktop", asyn
   await expect(back).toHaveCount(0);
   await expect(input).toHaveValue("concept");
   await expect(input).toBeFocused();
-  await expect(
-    page.getByRole("combobox", { name: "Search scope" }),
-  ).toHaveValue("title");
+  await expect(page.getByRole("combobox", { name: "Search scope" })).toHaveText(
+    "Title",
+    { useInnerText: true },
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: "Open search" })).toBeVisible();
   await page.getByRole("button", { name: "Open search" }).click();

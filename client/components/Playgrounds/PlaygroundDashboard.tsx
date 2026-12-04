@@ -1,7 +1,7 @@
 "use client";
 import Spinner from "@/components/Common/Spinner";
 
-import { NativeSelect as Select } from "@/components/ui/native-select";
+import { Select, SelectItem } from "@/components/ui/select";
 
 import { useRouter } from "next/navigation";
 import LinkButton from "@/components/Common/LinkButton";
@@ -49,16 +49,14 @@ export default function PlaygroundDashboard({
           <Select
             aria-label="Playgrounds per page"
             value={data.size}
-            onChange={(event) =>
-              router.push(
-                href(0, Number(event.target.value) as PlaygroundPage["size"]),
-              )
+            onValueChange={(value) =>
+              router.push(href(0, Number(value) as PlaygroundPage["size"]))
             }
           >
             {[10, 25, 50].map((size) => (
-              <option key={size} value={size}>
+              <SelectItem key={size} value={String(size)}>
                 {size}
-              </option>
+              </SelectItem>
             ))}
           </Select>
         </label>

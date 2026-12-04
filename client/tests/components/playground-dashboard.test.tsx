@@ -41,7 +41,11 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
     expect.stringContaining("status=DRAFT"),
   );
 
-  expect(screen.getByLabelText("Playgrounds per page")).toHaveValue("10");
+  expect(
+    screen
+      .getByLabelText("Playgrounds per page")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("10");
   await user.click(screen.getByRole("button", { name: "Playground actions" }));
   expect(
     screen.queryByRole("button", { name: "Copy link" }),

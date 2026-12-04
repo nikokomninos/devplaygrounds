@@ -324,7 +324,8 @@ test.describe("authenticated private drafts", () => {
         .getByRole("button", { name: "Editor settings", exact: true })
         .click();
 
-      await page.getByLabel("Font size").selectOption("20");
+      await page.getByLabel("Font size").click();
+      await page.getByRole("option", { name: "20px", exact: true }).click();
       await page.getByLabel("Word wrap", { exact: true }).check();
       await page.getByLabel("Vim mode", { exact: true }).check();
       await page.getByRole("button", { name: "Close Editor settings" }).click();
@@ -420,7 +421,9 @@ test.describe("authenticated private drafts", () => {
         .getByRole("button", { name: "Editor settings", exact: true })
         .click();
 
-      await expect(page.getByLabel("Font size")).toHaveValue("20");
+      await expect(page.getByLabel("Font size")).toHaveText("20px", {
+        useInnerText: true,
+      });
       await expect(page.getByLabel("Word wrap", { exact: true })).toBeChecked();
       await page.getByLabel("Vim mode", { exact: true }).check();
       await page.getByRole("button", { name: "Close Editor settings" }).click();

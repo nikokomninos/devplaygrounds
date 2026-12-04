@@ -246,7 +246,8 @@ for (const theme of ["light", "dark"]) {
       await page
         .getByRole("button", { name: "Editor settings", exact: true })
         .click();
-      await page.getByLabel("Font size").selectOption("18");
+      await page.getByLabel("Font size").click();
+      await page.getByRole("option", { name: "18px", exact: true }).click();
       await page.getByRole("button", { name: "Close Editor settings" }).click();
       const editor = page.getByRole("textbox", { name: "C++ source code" });
       await editor.focus();
@@ -281,7 +282,9 @@ for (const theme of ["light", "dark"]) {
       await page
         .getByRole("button", { name: "Editor settings", exact: true })
         .click();
-      await expect(page.getByLabel("Font size")).toHaveValue("18");
+      await expect(page.getByLabel("Font size")).toHaveText("18px", {
+        useInnerText: true,
+      });
       await page.getByRole("button", { name: "Close Editor settings" }).click();
       await expect(entry).toHaveValue("pending argument");
     });

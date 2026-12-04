@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import EditorSettings from "@/components/Playgrounds/EditorSettings";
@@ -26,7 +20,11 @@ test("preferences persist across editors and reset without sending playground re
   vi.stubGlobal("fetch", fetch);
   const view = render(<EditorSettings />);
   await open();
-  await userEvent.selectOptions(screen.getByLabelText("Font size"), "20");
+  await userEvent.click(screen.getByLabelText("Font size"));
+  await userEvent.click(screen.getByRole("option", { name: "20px" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
+  );
   await userEvent.click(screen.getByLabelText("Word wrap"));
   await userEvent.click(screen.getByLabelText("Vim mode"));
   expect(JSON.parse(localStorage.getItem(storageKey)!)).toMatchObject({
@@ -38,13 +36,21 @@ test("preferences persist across editors and reset without sending playground re
   view.unmount();
   render(<EditorSettings />);
   await open();
-  expect(screen.getByLabelText("Font size")).toHaveValue("20");
+  expect(
+    screen
+      .getByLabelText("Font size")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("20px");
   expect(screen.getByLabelText("Vim mode")).toBeChecked();
   await userEvent.click(
     screen.getByRole("button", { name: "Restore defaults" }),
   );
 
-  expect(screen.getByLabelText("Font size")).toHaveValue("13");
+  expect(
+    screen
+      .getByLabelText("Font size")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("13px");
   expect(screen.getByLabelText("Vim mode")).not.toBeChecked();
   expect(screen.getByLabelText("Word wrap")).not.toBeChecked();
   expect(fetch).not.toHaveBeenCalled();
@@ -57,7 +63,11 @@ test.each([
   localStorage.setItem(storageKey, raw);
   render(<EditorSettings />);
   await open();
-  expect(screen.getByLabelText("Font size")).toHaveValue("13");
+  expect(
+    screen
+      .getByLabelText("Font size")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("13px");
   expect(screen.getByLabelText("Vim mode")).not.toBeChecked();
 });
 
@@ -73,7 +83,11 @@ test("another tab's preference changes update the open settings", async () => {
     window.dispatchEvent(new StorageEvent("storage", { key: storageKey }));
   });
 
-  expect(screen.getByLabelText("Font size")).toHaveValue("22");
+  expect(
+    screen
+      .getByLabelText("Font size")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("22px");
   expect(screen.getByLabelText("Word wrap")).toBeChecked();
 });
 
@@ -84,7 +98,11 @@ test("unavailable storage reads use defaults and leave settings usable", async (
 
   render(<EditorSettings />);
   await open();
-  expect(screen.getByLabelText("Font size")).toHaveValue("13");
+  expect(
+    screen
+      .getByLabelText("Font size")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("13px");
   await userEvent.click(screen.getByLabelText("Word wrap"));
   expect(screen.getByLabelText("Word wrap")).toBeChecked();
 });
@@ -101,12 +119,15 @@ test("blocked writes still apply preferences immediately", async () => {
 
   render(<EditorSettings />);
   await open();
-  fireEvent.change(screen.getByLabelText("Font size"), {
-    target: { value: "24" },
-  });
+  await userEvent.click(screen.getByLabelText("Font size"));
+  await userEvent.click(screen.getByRole("option", { name: "24px" }));
 
   await waitFor(() =>
-    expect(screen.getByLabelText("Font size")).toHaveValue("24"),
+    expect(
+      screen
+        .getByLabelText("Font size")
+        .querySelector("[data-slot=select-value]"),
+    ).toHaveTextContent("24px"),
   );
 });
 
@@ -122,13 +143,29 @@ test("old preferences gain new defaults without losing existing choices", async 
   );
 
   await open();
-  expect(screen.getByLabelText("Font size")).toHaveValue("17");
+  expect(
+    screen
+      .getByLabelText("Font size")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("17px");
   expect(screen.getByLabelText("Word wrap")).toBeChecked();
   expect(screen.getByLabelText("Line numbers")).toBeChecked();
   expect(screen.getByLabelText("Minimap")).not.toBeChecked();
-  expect(screen.getByLabelText("Indent width")).toHaveValue("4");
-  expect(screen.getByLabelText("Editor theme")).toHaveValue("follow-app");
-  await userEvent.selectOptions(screen.getByLabelText("Indent width"), "8");
+  expect(
+    screen
+      .getByLabelText("Indent width")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("4 spaces");
+  expect(
+    screen
+      .getByLabelText("Editor theme")
+      .querySelector("[data-slot=select-value]"),
+  ).toHaveTextContent("Follow app");
+  await userEvent.click(screen.getByLabelText("Indent width"));
+  await userEvent.click(screen.getByRole("option", { name: "8 spaces" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
+  );
   expect(JSON.parse(localStorage.getItem(storageKey)!)).toMatchObject({
     fontSize: 17,
     wordWrap: true,

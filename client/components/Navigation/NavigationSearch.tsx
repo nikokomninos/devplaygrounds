@@ -19,7 +19,7 @@ import { Icon } from "@iconify/react/offline";
 import searchIcon from "@iconify-icons/tabler/search";
 import arrowLeftIcon from "@iconify-icons/tabler/arrow-left";
 import { useNavigationGuard } from "@/components/Common/NavigationGuard";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select, SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 
 interface MobileSearchState {
@@ -131,7 +131,7 @@ export default function NavigationSearch() {
       )
         return;
 
-      // Let the native picker consume its first Escape before closing search.
+      // Let the scope dropdown consume Escape before closing search.
       if (scopeExpanded.current) {
         scopeExpanded.current = false;
 
@@ -237,42 +237,25 @@ export default function NavigationSearch() {
           />
           <label className="contents">
             <span className="sr-only">Scope</span>
-            <NativeSelect
+            <Select
               name="scope"
               aria-label="Search scope"
               value={draft.scope}
-              onPointerDown={() => {
-                scopeExpanded.current = !scopeExpanded.current;
+              onOpenChange={(next) => {
+                scopeExpanded.current = next;
               }}
-              onKeyDown={(event) => {
-                if (
-                  event.key === " " ||
-                  event.key === "Enter" ||
-                  (event.altKey && event.key === "ArrowDown")
-                )
-                  scopeExpanded.current = true;
-              }}
-              onKeyUp={(event) => {
-                if (event.key === "Escape") scopeExpanded.current = false;
-              }}
-              onBlur={() => {
-                scopeExpanded.current = false;
-              }}
-              onChange={(event) => {
-                scopeExpanded.current = false;
-                setDraft({ ...draft, scope: event.target.value });
-              }}
+              onValueChange={(value) => setDraft({ ...draft, scope: value })}
               className={
                 open
                   ? "h-8 max-w-20 pointer-coarse:h-8"
                   : "h-6 max-w-20 pointer-coarse:h-8"
               }
             >
-              <option value="all">All</option>
-              <option value="title">Title</option>
-              <option value="tags">Tags</option>
-              <option value="users">Users</option>
-            </NativeSelect>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="title">Title</SelectItem>
+              <SelectItem value="tags">Tags</SelectItem>
+              <SelectItem value="users">Users</SelectItem>
+            </Select>
           </label>
           <Button
             type="submit"

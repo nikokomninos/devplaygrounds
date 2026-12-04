@@ -13,7 +13,7 @@ import Spinner from "@/components/Common/Spinner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select, SelectItem } from "@/components/ui/select";
 import type { DiscoveryPage, DiscoveryResults } from "@/lib/discovery";
 
 interface FiltersProps {
@@ -200,17 +200,17 @@ function Pagination({ data, label, onPage, onSize }: PaginationProps) {
       </div>
       <label className="flex items-center gap-2 text-sm">
         Per Page
-        <NativeSelect
+        <Select
           aria-label="Results per page"
           value={data.size}
-          onChange={(event) => onSize(Number(event.target.value))}
+          onValueChange={(value) => onSize(Number(value))}
         >
           {[10, 25, 50].map((size) => (
-            <option key={size} value={size}>
+            <SelectItem key={size} value={String(size)}>
               {size}
-            </option>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </Select>
       </label>
     </nav>
   );
@@ -354,15 +354,17 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
               )}
               <label className="ml-auto flex items-center gap-2 text-sm">
                 Sort
-                <NativeSelect
+                <Select
                   aria-label="Sort playgrounds"
                   value={sort}
-                  onChange={(event) => navigate({ sort: event.target.value })}
+                  onValueChange={(value) => navigate({ sort: value })}
                 >
-                  {query && <option value="relevance">Relevance</option>}
-                  <option value="published">Recently Published</option>
-                  <option value="updated">Recently Updated</option>
-                </NativeSelect>
+                  {query && (
+                    <SelectItem value="relevance">Relevance</SelectItem>
+                  )}
+                  <SelectItem value="published">Recently Published</SelectItem>
+                  <SelectItem value="updated">Recently Updated</SelectItem>
+                </Select>
               </label>
             </div>
           )}

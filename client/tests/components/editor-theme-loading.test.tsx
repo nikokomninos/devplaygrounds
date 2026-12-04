@@ -40,7 +40,11 @@ async function mount() {
 test("failed theme loading can be retried without replacing content", async () => {
   load.mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce("nord");
   await mount();
-  await userEvent.selectOptions(screen.getByLabelText("Editor theme"), "nord");
+  await userEvent.click(screen.getByLabelText("Editor theme"));
+  await userEvent.click(screen.getByRole("option", { name: "Nord" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
+  );
   await userEvent.click(
     screen.getByRole("button", { name: "Close Editor settings" }),
   );
@@ -66,11 +70,16 @@ test("late theme results cannot override a newer selection", async () => {
     .mockResolvedValueOnce("dracula");
 
   await mount();
-  await userEvent.selectOptions(screen.getByLabelText("Editor theme"), "nord");
+  await userEvent.click(screen.getByLabelText("Editor theme"));
+  await userEvent.click(screen.getByRole("option", { name: "Nord" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
+  );
   await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
-  await userEvent.selectOptions(
-    screen.getByLabelText("Editor theme"),
-    "dracula",
+  await userEvent.click(screen.getByLabelText("Editor theme"));
+  await userEvent.click(screen.getByRole("option", { name: "Dracula" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
   );
 
   await waitFor(() => expect(setTheme).toHaveBeenCalledWith("dracula"));

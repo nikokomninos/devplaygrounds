@@ -147,7 +147,8 @@ test("navigation submits scopes and explains literal source matches safely", asy
   }
 
   await search.fill(`${discovery.token} tree`);
-  await scope.selectOption("title");
+  await scope.click();
+  await page.getByRole("option", { name: "Title", exact: true }).click();
   await page.getByRole("button", { name: "Submit search" }).click();
   await expect(
     page.getByText("No playgrounds found.", { exact: true }),
@@ -158,7 +159,8 @@ test("navigation submits scopes and explains literal source matches safely", asy
   await expect(search).toHaveValue(`${discovery.token} tree`);
 
   await search.fill(discovery.secondTag);
-  await scope.selectOption("tags");
+  await scope.click();
+  await page.getByRole("option", { name: "Tags", exact: true }).click();
   await search.press("Enter");
   await expect(
     page.getByRole("heading", {
@@ -233,9 +235,8 @@ test("desktop filters combine tags and survive Users scope and reload", async ({
     page.getByRole("navigation", { name: "Users pages" }),
   ).toContainText("2 results");
 
-  await page
-    .getByRole("combobox", { name: "Search scope" })
-    .selectOption("all");
+  await page.getByRole("combobox", { name: "Search scope" }).click();
+  await page.getByRole("option", { name: "All", exact: true }).click();
   await search.press("Enter");
   await expect(
     page.getByRole("checkbox", { name: discovery.secondTag, exact: true }),
@@ -265,9 +266,10 @@ test("desktop filters combine tags and survive Users scope and reload", async ({
       exact: true,
     }),
   ).toBeVisible();
+  await page.getByRole("combobox", { name: "Sort playgrounds" }).click();
   await page
-    .getByRole("combobox", { name: "Sort playgrounds" })
-    .selectOption("updated");
+    .getByRole("option", { name: "Recently Updated", exact: true })
+    .click();
   await expect(
     page
       .getByRole("article")
@@ -303,9 +305,8 @@ test("pagination and profile navigation preserve the search URL", async ({
   await page.goBack();
   await expect(page).toHaveURL(searchUrl);
   await expect(pages).toContainText("Page 2 of 2");
-  await pages
-    .getByRole("combobox", { name: "Results per page" })
-    .selectOption("25");
+  await pages.getByRole("combobox", { name: "Results per page" }).click();
+  await page.getByRole("option", { name: "25", exact: true }).click();
   await expect(pages).toContainText("Page 1 of 1");
   await expect(results.getByRole("article")).toHaveCount(13);
   expect(new URL(page.url()).searchParams.has("page")).toBe(false);

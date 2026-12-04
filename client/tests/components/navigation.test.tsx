@@ -209,9 +209,10 @@ test("mobile search replaces the header and retains unsubmitted input on reopeni
     screen.queryByRole("dialog", { name: "Search" }),
   ).not.toBeInTheDocument();
   await user.type(input, "concept");
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: "Search scope" }),
-    "title",
+  await user.click(screen.getByRole("combobox", { name: "Search scope" }));
+  await user.click(screen.getByRole("option", { name: "Title" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
   );
   await user.click(screen.getByRole("button", { name: "Back from search" }));
   await waitFor(() =>
@@ -219,9 +220,9 @@ test("mobile search replaces the header and retains unsubmitted input on reopeni
   );
   await user.click(screen.getByRole("button", { name: "Open search" }));
   expect(input).toHaveValue("concept");
-  expect(screen.getByRole("combobox", { name: "Search scope" })).toHaveValue(
-    "title",
-  );
+  expect(
+    screen.getByRole("combobox", { name: "Search scope" }),
+  ).toHaveTextContent("Title");
 });
 
 test("search submits explicitly with existing filters and resets pagination", async () => {
@@ -236,9 +237,10 @@ test("search submits explicitly with existing filters and resets pagination", as
   });
   await user.clear(input);
   await user.type(input, "  concepts  ");
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: "Search scope" }),
-    "title",
+  await user.click(screen.getByRole("combobox", { name: "Search scope" }));
+  await user.click(screen.getByRole("option", { name: "Title" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
   );
   expect(route.push).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Submit search" }));
@@ -268,7 +270,7 @@ test("navigation resets unsubmitted search to the new URL", async () => {
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Open search" }));
   expect(screen.getByRole("textbox")).toHaveValue("from-url");
-  expect(screen.getByRole("combobox", { name: "Search scope" })).toHaveValue(
-    "tags",
-  );
+  expect(
+    screen.getByRole("combobox", { name: "Search scope" }),
+  ).toHaveTextContent("Tags");
 });
