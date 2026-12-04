@@ -137,8 +137,11 @@ jobs:
 
       - name: Check release configuration
         env:
+          PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-        run: test "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY#pk_live_}" != "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+        run: |
+          test -n "$PUBLIC_ORIGIN"
+          test "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY#pk_live_}" != "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
 
       - name: Provision and verify sandbox
         run: sudo bash worker/provision.sh
@@ -159,5 +162,6 @@ jobs:
       - name: Publish production release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
         run: bash scripts/publish-release.sh

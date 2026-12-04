@@ -39,6 +39,7 @@ class PublishReleaseTests(unittest.TestCase):
             'GITHUB_ACTOR': 'owner',
             'GITHUB_TOKEN': 'fixture-only',
             'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY': 'pk_live_fixture',
+            'PUBLIC_ORIGIN': 'https://example.com',
         }
         docker = commands / 'docker'
         docker.write_text('''#!/usr/bin/env python3
@@ -84,6 +85,20 @@ printf '%s\\trefs/heads/main\\n' "$RELEASE_TEST_HEAD"
             'client': 'ghcr.io/owner/playground-client@sha256:' + 'a' * 64,
             'server': 'ghcr.io/owner/playground-server@sha256:' + 'b' * 64,
         })
+
+    def test_client_build_receives_public_origin(self):
+        result, calls = self.publish()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        client_build = next(call for call in calls if call[0] == 'build' and call[-1] == './client')
+        self.assertIn('PUBLIC_ORIGIN', client_build)
+
+    def test_missing_origin_is_rejected_before_registry_login(self):
+        self.environment.pop('PUBLIC_ORIGIN')
+        result, calls = self.publish()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [])
 
     def test_failed_image_push_does_not_promote_release(self):
         self.environment['RELEASE_TEST_FAIL_SERVER'] = '1'

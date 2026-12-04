@@ -8,6 +8,7 @@ cd -- "$(dirname -- "$0")/.."
 : "${GITHUB_TOKEN:?}"
 : "${GITHUB_ACTOR:?}"
 : "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:?}"
+: "${PUBLIC_ORIGIN:?}"
 
 if [[ $NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY != pk_live_* ]]; then
   echo 'The release requires a production Clerk publishable key.' >&2
@@ -26,7 +27,7 @@ for component in client server; do
     --label "org.opencontainers.image.revision=$GITHUB_SHA")
 
   if [[ $component == client ]]; then
-    arguments+=(--build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY --build-arg API_URL=http://127.0.0.1:8080)
+    arguments+=(--build-arg PUBLIC_ORIGIN --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY --build-arg API_URL=http://127.0.0.1:8080)
   fi
 
   docker build "${arguments[@]}" -t "$registry-$component:$GITHUB_SHA" "./$component"
