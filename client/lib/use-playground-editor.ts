@@ -30,7 +30,7 @@ const starterContent: PlaygroundContent = {
   arguments: "",
   tags: [],
   source:
-    '#include <iostream>\n\nint main() {\n    std::cout << "Hello, world!\\n";\n}\n',
+    '#include <iostream>\n\nint main() {\n    std::cout << "Hello, world!\\n";\n    return 0;\n}\n',
 };
 
 /** Copies editable fields so saved identity and version never enter a save body. */
