@@ -53,7 +53,7 @@ class ExecutionConflict(APIException):
 
 
 class ExecutionSubmitSerializer(serializers.Serializer):
-    language = serializers.ChoiceField(choices=["cpp"], default="cpp")
+    language = serializers.ChoiceField(choices=Playground.Language.choices, default="cpp")
     source = UTF8TextField(max_bytes=65536, allow_blank=True, trim_whitespace=False)
     arguments = TextField(allow_blank=True, trim_whitespace=False, default="")
     rows = serializers.IntegerField(min_value=1, max_value=200, default=24)
@@ -165,7 +165,7 @@ class ExecutionSubmitView(ExecutionAPIView):
         serializer = ExecutionSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
-        language = values.pop("language")
+        language = values["language"]
         playground_id = values.pop("playground_id", None)
 
         # Forwarded addresses are not trusted by default: peers sharing the BFF
@@ -205,7 +205,7 @@ class ExecutionSubmitView(ExecutionAPIView):
             if outstanding.filter(peer_ip=peer).count() >= 3 or recent.filter(peer_ip=peer).count() >= 30 or recent.filter(**requester).count() >= 10:
                 raise ExecutionLimited()
 
-            job = ExecutionJob.objects.create(**requester, editor_session=editor, playground_id=playground_id, peer_ip=peer, created_at=now, last_seen_at=now, **values)
+            job = ExecutionJob.objects.create(toolchain="cpython-3.14.10" if language == "python" else "gcc-14.2.0-c++23", **requester, editor_session=editor, playground_id=playground_id, peer_ip=peer, created_at=now, last_seen_at=now, **values)
 
         return Response(public_job(job), status=202, headers={"Location": f"/api/executions/{job.id}"})
 
@@ -398,7 +398,7 @@ class WorkerClaimView(WorkerAPIView):
             job.lease_expires_at = now+timedelta(seconds=180)
             job.save()
 
-            return Response({"id": str(job.id), "lease": str(job.lease), "lease_expires_at": job.lease_expires_at, "owner": job.owner_identity, "editor": str(job.editor_session), "source": job.source, "arguments": job.arguments, "rows": job.rows, "cols": job.cols})
+            return Response({"id": str(job.id), "lease": str(job.lease), "lease_expires_at": job.lease_expires_at, "owner": job.owner_identity, "editor": str(job.editor_session), "language": job.language, "source": job.source, "arguments": job.arguments, "rows": job.rows, "cols": job.cols})
 
 
 class WorkerControlView(WorkerAPIView):

@@ -25,6 +25,7 @@ import (
 )
 
 type sessionRequest struct {
+	Language  string   `json:"language"`
 	Source    string   `json:"source"`
 	Arguments []string `json:"arguments"`
 	Type      string   `json:"type"`
@@ -216,6 +217,20 @@ func runSession(work string) error {
 		return err
 	}
 
+	filename := "main.cpp"
+	if request.Language == "python" {
+		filename = "main.py"
+		checkContext, checkCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer checkCancel()
+		version, err := exec.CommandContext(checkContext, "/opt/devplaygrounds/python/3.14.10/bin/python3.14", "-I", "-S", "--version").Output()
+
+		if err != nil || strings.TrimSpace(string(version)) != "Python 3.14.10" {
+			return fmt.Errorf("expected CPython 3.14.10; provision the pinned runtime")
+		}
+	} else if request.Language != "" && request.Language != "cpp" {
+		return fmt.Errorf("unsupported execution language")
+	}
+
 	if len(request.Source) > 65536 || len(request.Arguments) > 64 {
 		return fmt.Errorf("invalid request size")
 	}
@@ -242,7 +257,7 @@ func runSession(work string) error {
 		return err
 	}
 
-	if err := os.WriteFile(filepath.Join(work, "main.cpp"), []byte(request.Source), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(work, filename), []byte(request.Source), 0644); err != nil {
 		return err
 	}
 
@@ -278,11 +293,14 @@ func runSession(work string) error {
 	}()
 
 	// The only shared mount is this session's size-bounded tmpfs, never the host root.
-	compile := exec.Command("/usr/local/bin/nsjail", "--config", "/etc/devplaygrounds/compile.cfg", "--log", "/dev/null", "--bindmount", work+":/session", "--", "/usr/bin/g++-14", "-std=c++23", "-O0", "-fdiagnostics-color=never", "/session/main.cpp", "-o", "/session/program")
-	outcome, err := sessionPhase(ctx, compile, false, &remaining, encode, controls, nil)
+	outcome := "SUCCESS"
+	if request.Language != "python" {
+		compile := exec.Command("/usr/local/bin/nsjail", "--config", "/etc/devplaygrounds/compile.cfg", "--log", "/dev/null", "--bindmount", work+":/session", "--", "/usr/bin/g++-14", "-std=c++23", "-O0", "-fdiagnostics-color=never", "/session/main.cpp", "-o", "/session/program")
+		outcome, err = sessionPhase(ctx, compile, false, &remaining, encode, controls, nil)
 
-	if err != nil {
-		return err
+		if err != nil {
+			return err
+		}
 	}
 
 	if outcome == "SUCCESS" {
@@ -293,6 +311,12 @@ func runSession(work string) error {
 		}
 
 		run := exec.Command("/usr/local/bin/nsjail", "--config", "/etc/devplaygrounds/run.cfg", "--log", "/dev/null", "--bindmount_ro", work+":/session", "--", "/usr/local/libexec/playground-terminal")
+		if request.Language == "python" {
+			run.Args = append(run.Args, "/opt/devplaygrounds/python/3.14.10/bin/python3.14", "-I", "-S", "-B", "-u", "-X", "utf8", "/session/main.py")
+		} else {
+			run.Args = append(run.Args, "/session/program")
+		}
+
 		run.Args = append(run.Args, request.Arguments...)
 		if request.Rows == 0 {
 			request.Rows = 24

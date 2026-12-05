@@ -19,7 +19,7 @@ export interface Language {
   starter: string;
 }
 
-// Saved C++ records remain readable while the public catalog is loading or unavailable.
+// Saved records remain readable while the public catalog is loading or unavailable.
 export const cpp: Language = {
   key: "cpp",
   name: "C++",
@@ -31,6 +31,16 @@ export const cpp: Language = {
     '#include <iostream>\n\nint main() {\n    std::cout << "Hello, world!\\n";\n    return 0;\n}\n',
 };
 
+export const python: Language = {
+  key: "python",
+  name: "Python",
+  label: "Python 3.14",
+  filename: "main.py",
+  editor_language: "python",
+  execution_available: true,
+  starter: 'print("Hello, world!")\n',
+};
+
 interface LanguageCatalog {
   languages: Language[] | null;
   error: boolean;
@@ -38,7 +48,7 @@ interface LanguageCatalog {
 }
 
 const Catalog = createContext<LanguageCatalog>({
-  languages: [cpp],
+  languages: [cpp, python],
   error: false,
   retry: () => {},
 });
@@ -110,16 +120,14 @@ export function useLanguage(key: string) {
   const { languages } = useLanguages();
   return (
     languages?.find((language) => language.key === key) ??
-    (key === "cpp"
-      ? cpp
-      : {
-          key,
-          name: key,
-          label: key,
-          filename: "source",
-          editor_language: "plaintext",
-          execution_available: false,
-          starter: "",
-        })
+    [cpp, python].find((language) => language.key === key) ?? {
+      key,
+      name: key,
+      label: key,
+      filename: "source",
+      editor_language: "plaintext",
+      execution_available: false,
+      starter: "",
+    }
   );
 }

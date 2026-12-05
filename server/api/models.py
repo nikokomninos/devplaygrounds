@@ -35,6 +35,7 @@ class Tag(models.Model):
 class Playground(models.Model):
     class Language(models.TextChoices):
         CPP = "cpp", "C++23"
+        PYTHON = "python", "Python 3.14"
 
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
@@ -126,6 +127,7 @@ class ExecutionJob(models.Model):
     anonymous_visitor = models.UUIDField(null=True, blank=True)
     editor_session = models.UUIDField()
     playground = models.ForeignKey(Playground, null=True, blank=True, on_delete=models.SET_NULL)
+    language = models.CharField(max_length=20, choices=Playground.Language.choices, default="cpp")
     source = models.TextField()
     arguments = models.JSONField(default=list)
     rows = models.PositiveSmallIntegerField(default=24)

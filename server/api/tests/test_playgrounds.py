@@ -39,6 +39,22 @@ class PlaygroundTests(TestCase):
 
         return response.json()
 
+    def test_python_can_be_saved_reopened_published_and_filtered(self):
+        saved = self.create_draft(language="python", source='print("Hello, world!")\n')
+        reopened = self.client.get(f"/api/me/playgrounds/{saved['id']}")
+
+        self.assertEqual(reopened.json()["language"], "python")
+        self.assertEqual(reopened.json()["language_label"], "Python 3.14")
+        published = self.client.post(f"/api/playgrounds/{saved['id']}/publish", {"version": saved["version"]}, format="json")
+
+        self.assertEqual(published.status_code, 200, published.content)
+        public = APIClient()
+        self.assertEqual(public.get(f"/api/playgrounds/{saved['id']}").json()["source"], 'print("Hello, world!")\n')
+        result = public.get("/api/discovery?language=python").json()["playgrounds"]
+
+        self.assertEqual([item["id"] for item in result["items"]], [saved["id"]])
+        self.assertEqual(public.get("/api/discovery?language=cpp").json()["playgrounds"]["totalElements"], 0)
+
     def test_author_can_create_and_reopen_a_private_draft(self):
         payload = draft_payload()
         response = self.client.post("/api/playgrounds", payload, format="json")
@@ -179,7 +195,7 @@ class PlaygroundTests(TestCase):
             ("title", "x" * 121), ("description", "x" * 501),
             ("markdown", "x" * 50_001),
             ("source", "é" * 32_769), ("arguments", "é" * 2_049),
-            ("language", "python"), ("language", None),
+            ("language", "unsupported"), ("language", None),
             ("tags", ["a"]), ("tags", ["x" * 31]),
             ("tags", ["c++"]), ("tags", ["café"]),
             ("tags", [f"tag{i}" for i in range(6)]), ("tags", "not a list"),
@@ -356,12 +372,16 @@ class PlaygroundTests(TestCase):
         response = self.client.get("/api/languages")
         self.assertEqual(response.status_code, 200)
         languages = response.json()
-        self.assertEqual(len(languages), 1)
+        self.assertEqual(len(languages), 2)
         self.assertEqual({key: languages[0][key] for key in ("key", "label", "filename", "execution_available")}, {
             "key": "cpp", "label": "C++23", "filename": "main.cpp", "execution_available": True,
         })
         self.assertEqual(languages[0]["name"], "C++")
         self.assertIn("return 0;", languages[0]["starter"])
+        self.assertEqual(languages[1], {
+            "key": "python", "name": "Python", "label": "Python 3.14", "filename": "main.py",
+            "editor_language": "python", "execution_available": True, "starter": 'print("Hello, world!")\n',
+        })
 
     def test_mutations_and_listing_enforce_access_even_for_invalid_payloads(self):
         saved = self.create_draft()

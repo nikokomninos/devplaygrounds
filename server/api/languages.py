@@ -6,6 +6,11 @@ LANGUAGES = {
         "editor_language": "cpp", "execution_available": True,
         "starter": '#include <iostream>\n\nint main() {\n    std::cout << "Hello, world!\\n";\n    return 0;\n}\n',
     },
+    "python": {
+        "key": "python", "name": "Python", "label": "Python 3.14", "filename": "main.py",
+        "editor_language": "python", "execution_available": True,
+        "starter": 'print("Hello, world!")\n',
+    },
 }
 
 

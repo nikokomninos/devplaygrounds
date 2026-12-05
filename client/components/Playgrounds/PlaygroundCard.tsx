@@ -12,7 +12,8 @@ import ProfileAvatar from "@/components/Profile/ProfileAvatar";
 import { useRouter } from "next/navigation";
 import SourcePreview from "./SourcePreview";
 import { Icon } from "@iconify/react/offline";
-import cppIcon from "@iconify-icons/tabler/brand-cpp";
+import cppIcon from "@iconify-icons/kineticons/cpp-logo-filled";
+import pythonIcon from "@iconify-icons/kineticons/python-logo-filled";
 import maximizeIcon from "@iconify-icons/tabler/arrows-maximize";
 import {
   Tooltip,
@@ -42,6 +43,11 @@ import type {
   Playground,
   ApiProblem,
 } from "@/lib/playgrounds";
+
+const languageIcons: Record<string, typeof cppIcon> = {
+  cpp: cppIcon,
+  python: pythonIcon,
+};
 
 interface PlaygroundCardProps {
   playground: PlaygroundSummary;
@@ -191,7 +197,7 @@ export default function PlaygroundCard({
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="relative z-20 flex cursor-text items-center gap-2 text-sm select-text">
           <Icon
-            icon={playground.language === "cpp" ? cppIcon : codeIcon}
+            icon={languageIcons[playground.language] ?? codeIcon}
             width={24}
             height={24}
             aria-hidden="true"

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.22",
+    "@iconify-icons/kineticons": "2.0.0",
     "@iconify-icons/tabler": "^2.0.5",
     "@iconify/react": "^6.0.4",
     "@monaco-editor/react": "^4.7.0",

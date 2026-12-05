@@ -83,3 +83,29 @@ The Compose `execution-reconciler` service runs `python manage.py reconcile_exec
 `worker/socket_test.go` exercises real PTY WebSocket I/O, takeover rejection, and disconnect termination. `worker/input_limit_test.go` verifies the aggregate 64 KiB input budget. `server/api/tests/test_terminal.py` tests the public ASGI relay, origin rejection, invalid/expired/wrong-job tickets, identity forwarding, ordered bytes, and upstream closure. Existing job admission/lease tests still apply. Linux integration with the race detector passed in 24.254 seconds after this change; the separate two-minute wall gate was not repeated because its enforcement is unchanged.
 
 A local browser measurement used a raw-mode C++ reader/writer and timed input events until xterm's DOM output changed. Five original samples were 506.0, 334.1, 260.3, 207.6, and 270.3 ms; five live-transport samples were 18.5, 5.6, 14.4, 3.9, and 12.6 ms. These are small development measurements, not a production latency guarantee; original input included a short burst, while the new samples were spaced. No input text or credentials were included in the timing output.
+
+## Python runtime
+
+Python sessions execute one `main.py` directly using CPython 3.14.10. The interpreter is installed at `/opt/devplaygrounds/python/3.14.10`, separately from Ubuntu's system Python. `worker/provision-python.sh` downloads the official source archive, verifies its pinned SHA-256 checksum, builds without pip, and checks required native-module imports. `worker/provision.sh` invokes it during fresh provisioning. The source and checksum come from https://www.python.org/downloads/release/python-31410/.
+
+The trusted terminal launcher accepts a worker-selected executable and argument array. Python uses `-I -S -B -u -X utf8`: isolated imports, no site initialization or bytecode caches, unbuffered UTF-8 I/O. User arguments follow `/session/main.py` literally. Syntax errors and tracebacks use the terminal; nonzero exits produce runtime errors. Missing or mismatched interpreters are infrastructure failures. Python uses the existing runtime CPU, memory, wall, process, output, input, and scratch limits; there is no separate compilation phase. Standard-library features remain subject to namespace and network restrictions.
+
+### Updating an existing execution VM
+
+Transfer only the worker directory to the Ubuntu 24.04 ARM64/AMD64 VM. In that checkout, build the Python runtime before the maintenance window:
+
+```sh
+sudo bash provision-python.sh
+```
+
+When no execution sessions are active, stop the application worker and install/test the updated execution components:
+
+```sh
+sudo systemctl stop playground-worker
+sudo env CC=gcc-14 SANDBOX_INTEGRATION=1 go test -count=1 -v -timeout 60s ./...
+sudo env CC=gcc-14 SANDBOX_WALL_TEST=1 go test -run 'Test(Session|Python)WallDeadline' -count=1 -v -timeout 260s
+```
+
+The integration setup installs the current worker binary, terminal launcher, and runtime sandbox policy. Apply Django migration `0009` before deploying the matching application code or restarting the worker. Deploy the client/backend together with the catalog change; do not advertise Python against an old worker. Restart `playground-worker` only after tests pass. Verify a Python and a C++ browser execution after deployment.
+
+A patch update must change the exact pin in provisioning, worker version checking/launch arguments, the read-only sandbox mount, and backend toolchain metadata together, then repeat both architecture checks. Existing saved Python playgrounds follow the installed patch. Do not mark ticket 23 complete until production AMD64 verification is recorded.

@@ -104,7 +104,7 @@ class DiscoveryTests(TestCase):
         page = self.public.get("/api/discovery", {"q": "person", "scope": "users", "page": 1}).json()["users"]
         self.assertEqual([person["username"] for person in page["items"]], ["person_10", "person_11"])
 
-        for params in ({"page": -1}, {"size": 7}, {"scope": "regex"}, {"language": "python"}, {"tags": ["bad tag"]}, {"q": "x" * 501}):
+        for params in ({"page": -1}, {"size": 7}, {"scope": "regex"}, {"language": "unsupported"}, {"tags": ["bad tag"]}, {"q": "x" * 501}):
             with self.subTest(params=params):
                 self.assertEqual(self.public.get("/api/discovery", params).status_code, 400)
 

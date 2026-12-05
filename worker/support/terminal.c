@@ -5,7 +5,7 @@
 #include <sys/wait.h>
 
 int main(int argc, char **argv) {
-    (void)argc;
+    if (argc < 2) return 125;
     int gate[2];
 
     if (pipe(gate)) return 125;
@@ -23,8 +23,7 @@ int main(int argc, char **argv) {
 
         close(gate[0]);
         signal(SIGTTOU, SIG_DFL);
-        argv[0] = "/session/program";
-        execv(argv[0], argv);
+        execv(argv[1], argv + 1);
 
         _exit(125);
     }

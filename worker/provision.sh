@@ -27,6 +27,7 @@ apt-get install -y --no-install-recommends \
   g++-14=14.2.0-4ubuntu2~24.04.1 git make pkg-config \
   libprotobuf-dev protobuf-compiler libnl-route-3-dev flex bison golang-go
 test "$(g++-14 -dumpfullversion)" = 14.2.0
+bash ./provision-python.sh
 build=$(mktemp -d)
 # Building nsjail needs temporary sources, not a permanent checkout in the worker.
 trap 'rm -rf -- "$build"' EXIT

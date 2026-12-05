@@ -84,6 +84,7 @@ func sessionHandler(key string) http.Handler {
 
 		if r.URL.Path == "/sessions" && r.Method == "POST" {
 			var start struct {
+				Language  string   `json:"language"`
 				JobID     string   `json:"id"`
 				Source    string   `json:"source"`
 				Arguments []string `json:"arguments"`
@@ -91,7 +92,7 @@ func sessionHandler(key string) http.Handler {
 				Cols      uint16   `json:"cols"`
 			}
 
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 512*1024)).Decode(&start) != nil || len(start.Source) > 65536 || len(start.Arguments) > 64 {
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 512*1024)).Decode(&start) != nil || (start.Language != "" && start.Language != "cpp" && start.Language != "python") || len(start.Source) > 65536 || len(start.Arguments) > 64 {
 				http.Error(w, "Invalid source or arguments", http.StatusBadRequest)
 
 				return

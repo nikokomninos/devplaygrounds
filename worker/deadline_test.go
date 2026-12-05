@@ -11,6 +11,16 @@ import (
 
 // Opt in separately because this verifies the actual two-minute wall deadline.
 func TestSessionWallDeadline(t *testing.T) {
+	checkWallDeadline(t, "cpp", "#include <unistd.h>\nint main(){for(;;)pause();}")
+}
+
+func TestPythonWallDeadline(t *testing.T) {
+	checkWallDeadline(t, "python", "import time\ntime.sleep(200)\n")
+}
+
+func checkWallDeadline(t *testing.T, language, source string) {
+	t.Helper()
+
 	if os.Getenv("SANDBOX_WALL_TEST") != "1" {
 		t.Skip("set SANDBOX_WALL_TEST=1 in Linux")
 	}
@@ -24,7 +34,7 @@ func TestSessionWallDeadline(t *testing.T) {
 	}
 
 	defer cmd.Process.Kill()
-	json.NewEncoder(input).Encode(map[string]string{"source": "#include <unistd.h>\nint main(){for(;;)pause();}"})
+	json.NewEncoder(input).Encode(map[string]string{"language": language, "source": source})
 	started := time.Now()
 	outcome := ""
 	scanner := bufio.NewScanner(output)

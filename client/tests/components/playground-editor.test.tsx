@@ -33,18 +33,22 @@ vi.mock("next/navigation", () => ({
   usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
+interface EditorBoundaryProps {
+  ariaLabel?: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
 vi.mock("next/dynamic", () => ({
   default: () =>
     function EditorBoundary({
       value,
       onChange,
-    }: {
-      value: string;
-      onChange: (value: string) => void;
-    }) {
+      ariaLabel = "C++ source code",
+    }: EditorBoundaryProps) {
       return (
         <textarea
-          aria-label="C++ source code"
+          aria-label={ariaLabel}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -1747,11 +1751,33 @@ test("arguments alone require confirmation and same-language Apply preserves the
   );
   await waitFor(() =>
     expect(
-      screen.getByRole("textbox", { name: "C++ source code" }),
+      screen.getByRole("textbox", { name: "Python source code" }),
     ).toHaveValue(python.starter),
   );
   expect(
     screen.queryByRole("button", { name: "Remove argument 1: keep" }),
   ).not.toBeInTheDocument();
   expect(await documentationEditor()).toHaveValue("# Keep documentation");
+});
+
+test("saved Python retains its runtime label and source when the catalog is unavailable", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  render(
+    <LanguagesProvider>
+      <NavigationGuard>
+        <PlaygroundEditor
+          initial={{
+            ...playground,
+            language: "python",
+            source: 'print("saved")\n',
+          }}
+          accountId="author"
+        />
+      </NavigationGuard>
+    </LanguagesProvider>,
+  );
+  expect(
+    screen.getByRole("textbox", { name: "Python source code" }),
+  ).toHaveValue('print("saved")\n');
+  expect(screen.getByText("main.py · Python 3.14")).toBeVisible();
 });

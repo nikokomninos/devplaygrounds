@@ -113,24 +113,6 @@ test.describe("language creation", () => {
   test("edited source replacement is confirmed atomically", async ({
     page,
   }) => {
-    await page.route("**/api/languages", async (route) => {
-      const response = await route.fetch();
-      const languages = await response.json();
-      await route.fulfill({
-        json: [
-          ...languages,
-          {
-            ...languages[0],
-            key: "python",
-            name: "Python",
-            label: "Python test runtime",
-            editor_language: "python",
-            filename: "main.py",
-            starter: "print(1)",
-          },
-        ],
-      });
-    });
     await page.goto("/playgrounds/new");
     const settings = page.getByRole("dialog", { name: "Playground settings" });
     const select = settings.getByRole("combobox", { name: "Language" });
@@ -166,9 +148,11 @@ test.describe("language creation", () => {
       .click();
     await expect(settings).toHaveCount(0);
     await expect(
-      page.getByText("main.py · Python test runtime", { exact: true }),
+      page.getByText("main.py · Python 3.14", { exact: true }),
     ).toBeVisible();
-    await expect(page.locator(".view-lines")).toContainText("print(1)");
+    await expect(page.locator(".view-lines")).toContainText(
+      'print("Hello, world!")',
+    );
   });
 });
 
@@ -197,24 +181,6 @@ for (const width of [390, 1280]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 850 });
-    await page.route("**/api/languages", async (route) => {
-      const response = await route.fetch();
-      const languages = await response.json();
-      await route.fulfill({
-        json: [
-          ...languages,
-          {
-            ...languages[0],
-            key: "python",
-            name: "Python",
-            label: "Python test runtime",
-            filename: "main.py",
-            editor_language: "python",
-            starter: "print(1)",
-          },
-        ],
-      });
-    });
     await page.route("**/api/discovery?**", (route) =>
       route.fulfill({
         json: {

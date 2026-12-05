@@ -11,6 +11,9 @@ importers:
       '@clerk/nextjs':
         specifier: ^7.9.22
         version: 7.9.22(next@16.4.1(@babel/core@7.29.7)(@playwright/test@1.64.1)(@types/node@24.19.2)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@iconify-icons/kineticons':
+        specifier: 2.0.0
+        version: 2.0.0
       '@iconify-icons/tabler':
         specifier: ^2.0.5
         version: 2.0.5
@@ -412,6 +415,9 @@ packages:
   '@humanwhocodes/retry@0.4.3':
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
+
+  '@iconify-icons/kineticons@2.0.0':
+    resolution: {integrity: sha512-Xgrvi3TPeSjLKjtI7C5LiL2GIDHb0NSNg1sMtLOoPqhvICRm5OhfWzOvhixTjX+IhBaEtcJ27lOwbqxCgP1EKw==}
 
   '@iconify-icons/tabler@2.0.5':
     resolution: {integrity: sha512-Y9XUXxODilL8/vmf4Liyxj8BtokeF5eyjS9GewtRmwoNgsE5jpP9tE+msgqAFukRyL5VD+1iEgv/xmdBEJSQ/w==}
@@ -4035,6 +4041,10 @@ snapshots:
   '@humanwhocodes/module-importer@1.0.1': {}
 
   '@humanwhocodes/retry@0.4.3': {}
+
+  '@iconify-icons/kineticons@2.0.0':
+    dependencies:
+      '@iconify/types': 2.0.0
 
   '@iconify-icons/tabler@2.0.5':
     dependencies:

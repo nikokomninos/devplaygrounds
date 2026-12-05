@@ -14,6 +14,7 @@ import (
 )
 
 type claimedJob struct {
+	Language  string   `json:"language"`
 	ID        string   `json:"id"`
 	Lease     string   `json:"lease"`
 	Owner     string   `json:"owner"`
