@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguages } from "@/lib/languages";
+
 /** Shares URL-driven public results and filters between Browse and search. */
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -17,13 +19,18 @@ import { Select, SelectItem } from "@/components/ui/select";
 import type { DiscoveryPage, DiscoveryResults } from "@/lib/discovery";
 
 interface FiltersProps {
-  language: string;
+  language: string[];
   tags: string[];
   mobile?: boolean;
-  onApply: (language: string, tags: string[]) => void;
+  onApply: (language: string[], tags: string[]) => void;
 }
 
 function Filters({ language, tags, mobile = false, onApply }: FiltersProps) {
+  const {
+    languages,
+    error: languageError,
+    retry: retryLanguages,
+  } = useLanguages();
   const [draftLanguage, setDraftLanguage] = useState(language);
   const [draftTags, setDraftTags] = useState(tags);
   const [query, setQuery] = useState("");
@@ -65,18 +72,34 @@ function Filters({ language, tags, mobile = false, onApply }: FiltersProps) {
     <div className="space-y-6">
       <fieldset>
         <legend className="mb-3 text-sm font-medium">Language</legend>
-        <label className="flex items-center gap-2 text-xs">
-          <Checkbox
-            checked={selectedLanguage === "cpp"}
-            onCheckedChange={(checked) => {
-              const next = checked === true ? "cpp" : "";
-
-              if (mobile) setDraftLanguage(next);
-              else onApply(next, selectedTags);
-            }}
-          />
-          C++23
-        </label>
+        {languageError ? (
+          <div role="alert">
+            <p>Unable to load languages.</p>
+            <Button onClick={retryLanguages}>Retry languages</Button>
+          </div>
+        ) : !languages ? (
+          <p role="status">Loading languages…</p>
+        ) : (
+          languages.map((item) => (
+            <label
+              key={item.key}
+              className="mb-2 flex items-center gap-2 text-xs"
+            >
+              <Checkbox
+                checked={selectedLanguage.includes(item.key)}
+                onCheckedChange={(checked) => {
+                  const next =
+                    checked === true
+                      ? [...selectedLanguage, item.key]
+                      : selectedLanguage.filter((value) => value !== item.key);
+                  if (mobile) setDraftLanguage(next);
+                  else onApply(next, selectedTags);
+                }}
+              />
+              {item.name}
+            </label>
+          ))
+        )}
       </fieldset>
       <fieldset>
         <legend className="mb-3 text-sm font-medium">Tags</legend>
@@ -234,7 +257,15 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
   const usersOnly = query !== "" && params.get("scope") === "users";
   const scope = query ? (params.get("scope") ?? "all") : "all";
   const sort = params.get("sort") ?? (query ? "relevance" : "published");
-  const language = params.get("language") ?? "";
+  const language = [...new Set(params.getAll("language"))];
+  const {
+    languages,
+    error: languageError,
+    retry: retryLanguages,
+  } = useLanguages();
+  const invalidLanguages = languages
+    ? language.filter((key) => !languages.some((item) => item.key === key))
+    : [];
   const tags = params.getAll("tags");
   const [mobileFilters, setMobileFilters] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -295,13 +326,13 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
     router.push(`${pathname}?${next}`, { scroll: false });
   }
 
-  function applyFilters(nextLanguage: string, nextTags: string[]) {
+  function applyFilters(nextLanguage: string[], nextTags: string[]) {
     navigate({ language: nextLanguage, tags: nextTags });
     setMobileFilters(false);
   }
 
   const data = current?.data;
-  const filterCount = tags.length + (language ? 1 : 0);
+  const filterCount = tags.length + language.length;
   const hasUsers = Boolean(query) && (scope === "all" || usersOnly);
   const filterKey = `${language}:${tags.join(",")}`;
 
@@ -373,15 +404,21 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
               aria-label="Active filters"
               className="mb-6 flex flex-wrap items-center gap-2"
             >
-              {language && (
+              {language.map((key) => (
                 <Button
+                  key={key}
                   variant="outline"
-                  onClick={() => applyFilters("", tags)}
-                  aria-label="Remove C++23 filter"
+                  onClick={() =>
+                    applyFilters(
+                      language.filter((item) => item !== key),
+                      tags,
+                    )
+                  }
+                  aria-label={`Remove ${languages?.find((item) => item.key === key)?.name ?? key} filter`}
                 >
-                  C++23 ×
+                  {languages?.find((item) => item.key === key)?.name ?? key} ×
                 </Button>
-              )}
+              ))}
               {tags.map((tag) => (
                 <Button
                   key={tag}
@@ -397,12 +434,31 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
                   {tag} ×
                 </Button>
               ))}
-              <Button variant="ghost" onClick={() => applyFilters("", [])}>
+              <Button variant="ghost" onClick={() => applyFilters([], [])}>
                 Clear all
               </Button>
             </div>
           )}
-          {!current ? (
+          {invalidLanguages.length ? (
+            <div role="alert">
+              <p>Some selected language filters are unavailable.</p>
+              <Button
+                onClick={() =>
+                  applyFilters(
+                    language.filter((key) => !invalidLanguages.includes(key)),
+                    tags,
+                  )
+                }
+              >
+                Remove language filter
+              </Button>
+            </div>
+          ) : languageError ? (
+            <div role="alert">
+              <p>Unable to load languages.</p>
+              <Button onClick={retryLanguages}>Retry languages</Button>
+            </div>
+          ) : !languages || !current ? (
             <Spinner label="Loading discovery results" />
           ) : current.error ? (
             <div role="alert" className="rounded-md border border-border p-6">
@@ -565,7 +621,7 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
                           {filterCount > 0 && (
                             <Button
                               variant="outline"
-                              onClick={() => applyFilters("", [])}
+                              onClick={() => applyFilters([], [])}
                             >
                               Clear filters
                             </Button>

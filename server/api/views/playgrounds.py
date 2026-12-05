@@ -1,4 +1,5 @@
 """Handles private authoring, publication, and version-checked mutations."""
+from api.languages import LANGUAGES, supported_language_keys
 
 from http import HTTPStatus
 from uuid import UUID
@@ -108,10 +109,7 @@ class LanguageView(ProblemAPIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response([{
-            "key": "cpp", "label": "C++23", "filename": "main.cpp",
-            "execution_available": True,
-        }])
+        return Response([LANGUAGES[key] for key in supported_language_keys()])
 
 
 class PlaygroundCreateView(PlaygroundAPIView):
@@ -217,6 +215,9 @@ class PlaygroundMutationView(PlaygroundAPIView):
             # The locked version prevents overwriting changes saved in another tab.
             if content.pop("version") != playground.version:
                 raise VersionConflict()
+
+            if content["language"] != playground.language:
+                raise ValidationError({"language": "Language cannot be changed after saving."})
 
             if playground.status == Playground.Status.PUBLISHED:
                 validate_published_content(content)

@@ -21,6 +21,7 @@ interface SelectProps extends Omit<
   children: React.ReactNode;
   value: string | number;
   name?: string;
+  placeholder?: string;
   onValueChange: (value: string) => void;
   onOpenChange?: (open: boolean) => void;
 }
@@ -32,6 +33,7 @@ export function Select({
   children,
   value,
   name,
+  placeholder,
   disabled,
   onValueChange,
   onOpenChange,
@@ -88,7 +90,10 @@ export function Select({
             </span>
           ))}
           <span className="col-start-1 row-start-1 truncate">
-            <SelectPrimitive.Value data-slot="select-value">
+            <SelectPrimitive.Value
+              data-slot="select-value"
+              placeholder={placeholder}
+            >
               {selected?.props.children}
             </SelectPrimitive.Value>
           </span>

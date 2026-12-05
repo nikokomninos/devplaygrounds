@@ -46,6 +46,13 @@ class ExecutionAPIContext:
 
 
 class ExecutionTests(ExecutionAPIContext, TestCase):
+    def test_unsupported_execution_language_never_reaches_cpp_worker(self):
+        response = self.client.post("/api/executions", {"source": "print(1)", "language": "python"}, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("language", response.json()["errors"])
+
+
     def test_terminal_ticket_is_bound_to_the_requesting_editor(self):
         from django.core import signing
 

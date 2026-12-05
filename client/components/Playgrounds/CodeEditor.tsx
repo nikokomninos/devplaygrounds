@@ -49,12 +49,16 @@ function applyAppTheme(theme: string | undefined) {
 }
 
 interface CodeEditorProps {
+  ariaLabel?: string;
+  language?: string;
   value: string;
   onChange: (value: string) => void;
   onSave: () => void;
 }
 
 export default function CodeEditor({
+  language = "cpp",
+  ariaLabel,
   value,
   onChange,
   onSave,
@@ -204,7 +208,7 @@ export default function CodeEditor({
         <Editor
           value={value}
           onChange={(next) => onChange(next ?? "")}
-          language="cpp"
+          language={language}
           height="100%"
           theme={activeTheme}
           beforeMount={() => {
@@ -224,7 +228,9 @@ export default function CodeEditor({
           }}
           loading={<Spinner label="Loading code editor" />}
           options={{
-            ariaLabel: "C++ source code",
+            ariaLabel:
+              ariaLabel ??
+              `${language === "cpp" ? "C++" : language} source code`,
             editContext: false,
             automaticLayout: true,
             minimap: { enabled: preferences.minimap },

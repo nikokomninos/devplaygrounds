@@ -12,6 +12,7 @@ interface ExecutionTerminalProps {
   argumentsControl: ReactNode;
   accountId: string | null;
   source: string;
+  language?: string;
   arguments: string;
   playgroundId?: string;
   disabled: boolean;
@@ -562,6 +563,7 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
       const response = await request("", {
         ...captured,
         playground_id: props.playgroundId,
+        language: props.language ?? "cpp",
         rows: term.rows,
         cols: term.cols,
       });

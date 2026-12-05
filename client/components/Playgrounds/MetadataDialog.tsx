@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguages, useLanguage } from "@/lib/languages";
+import { Select, SelectItem } from "@/components/ui/select";
+
 /** Keeps metadata edits local until Apply; closing can discard unapplied changes. */
 
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -21,6 +24,9 @@ import {
 
 interface MetadataDialogProps {
   initial: PlaygroundMetadata;
+  requireLanguage?: boolean;
+  languageLocked?: boolean;
+  languageChangeBlocked?: boolean;
   deleteAction?: ReactNode;
   onApply: (value: PlaygroundMetadata) => void;
   onClose: () => void;
@@ -29,11 +35,20 @@ interface MetadataDialogProps {
 
 export default function MetadataDialog({
   initial,
+  requireLanguage = false,
+  languageLocked = false,
+  languageChangeBlocked = false,
   deleteAction,
   onApply,
   onClose,
   onDirtyChange,
 }: MetadataDialogProps) {
+  const {
+    languages,
+    error: languageError,
+    retry: retryLanguages,
+  } = useLanguages();
+  const languageInfo = useLanguage(initial.language ?? "cpp");
   const reducedMotion = useReducedMotion();
   const { confirm, confirmation } = useConfirmation();
   const [original] = useState(initial);
@@ -77,6 +92,15 @@ export default function MetadataDialog({
   }
 
   function apply() {
+    if (
+      requireLanguage &&
+      !languageLocked &&
+      (!draft.language ||
+        !languages?.some((item) => item.key === draft.language))
+    ) {
+      setError("Choose a supported language.");
+      return;
+    }
     const tags = withTag();
 
     if (!tags) return;
@@ -93,10 +117,20 @@ export default function MetadataDialog({
       return;
     }
 
-    onApply({ title, description, tags });
+    onApply({
+      title,
+      description,
+      tags,
+      ...(requireLanguage ? { language: draft.language } : {}),
+    });
   }
 
   async function dismiss() {
+    if (requireLanguage && !initial.language) {
+      onClose();
+      return;
+    }
+
     if (!dirty || (await confirm("Discard unapplied metadata changes?")))
       onClose();
   }
@@ -112,6 +146,70 @@ export default function MetadataDialog({
             apply();
           }}
         >
+          {requireLanguage && (
+            <div className="space-y-2">
+              {languageLocked ? (
+                <p className="text-sm font-medium">Language</p>
+              ) : (
+                <label
+                  className="block text-sm font-medium"
+                  htmlFor={`${fieldId}-language`}
+                >
+                  Language
+                </label>
+              )}
+              {languageLocked ? (
+                <>
+                  <p className="text-sm">{languageInfo.label}</p>
+                  <p className="text-xs">
+                    Language cannot be changed after saving. Create a new
+                    playground to use another language.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Select
+                    id={`${fieldId}-language`}
+                    aria-label="Language"
+                    placeholder="Choose a language"
+                    value={draft.language ?? ""}
+                    disabled={!languages || languageChangeBlocked}
+                    onValueChange={(language) =>
+                      setDraft({ ...draft, language })
+                    }
+                  >
+                    {(languages ?? []).map((language) => (
+                      <SelectItem key={language.key} value={language.key}>
+                        {language.name}
+                      </SelectItem>
+                    ))}
+                  </Select>
+                  {draft.language && (
+                    <p className="text-xs">
+                      {
+                        languages?.find((item) => item.key === draft.language)
+                          ?.label
+                      }
+                    </p>
+                  )}
+                  {languageChangeBlocked && (
+                    <p className="text-xs">
+                      Language cannot change while a save is pending or needs
+                      recovery.
+                    </p>
+                  )}
+                  {languageError ? (
+                    <div role="alert">
+                      <p>Unable to load languages.</p>
+                      <Button onClick={retryLanguages}>Retry languages</Button>
+                    </div>
+                  ) : (
+                    !languages && <p role="status">Loading languages…</p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {(["title", "description"] as const).map((field) => (
             <div key={field} className="flex flex-col gap-1 text-sm">
               <div className="flex items-center gap-1">
@@ -223,7 +321,11 @@ export default function MetadataDialog({
             {deleteAction}
             <div className="ml-auto flex gap-2">
               <Button onClick={onClose}>Cancel</Button>
-              <Button type="submit" variant="constructive">
+              <Button
+                type="submit"
+                variant="constructive"
+                disabled={requireLanguage && !languageLocked && !languages}
+              >
                 Apply
               </Button>
             </div>

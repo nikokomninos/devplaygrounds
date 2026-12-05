@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/languages";
+
 /** Presents the authoring workspace; mutation safety belongs to the editor hook. */
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
@@ -53,6 +55,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
   const [metadataOpen, setMetadataOpen] = useState(initial === null);
   const [metadataDirty, setMetadataDirty] = useState(false);
   const editor = usePlaygroundEditor(initial, accountId, metadataOpen);
+  const language = useLanguage(editor.values.language);
   const [preview, setPreview] = useState(true);
   const router = useRouter();
   const reduceMotion = useReducedMotion();
@@ -238,12 +241,19 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
               </>
             }
             initial={editor.values}
-            onApply={(metadata) => {
-              editor.applyMetadata(metadata);
+            requireLanguage
+            languageLocked={Boolean(editor.saved)}
+            languageChangeBlocked={editor.languageChangeBlocked}
+            onApply={async (metadata) => {
+              if (!(await editor.applyMetadata(metadata))) return;
               setMetadataDirty(false);
               setMetadataOpen(false);
             }}
             onClose={() => {
+              if (!editor.initialized) {
+                allowNavigation();
+                router.replace("/dashboard");
+              }
               setMetadataDirty(false);
               setMetadataOpen(false);
             }}
@@ -345,7 +355,11 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           className="flex h-[clamp(24rem,70svh,32rem)] min-h-0 min-w-0 flex-col overflow-y-auto rounded-md border border-border bg-card md:h-auto md:rounded-none md:border-0"
         >
           <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 text-xs">
-            <span>main.cpp · C++23</span>
+            <span>
+              {editor.initialized
+                ? `${language.filename} · ${language.label}`
+                : "Choose a language in settings"}
+            </span>
             <div className="flex items-center gap-2">
               <span className="whitespace-nowrap">
                 {new TextEncoder()
@@ -358,6 +372,8 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           </div>
           <div className="flex min-h-40 flex-1 flex-col">
             <CodeEditor
+              ariaLabel={`${language.name || "Program"} source code`}
+              language={language.editor_language}
               value={editor.values.source}
               onChange={(value) => editor.setField("source", value)}
               onSave={editor.save}
@@ -365,11 +381,16 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           </div>
           {fieldMessage("source")}
           <ExecutionTerminal
+            language={language.key}
             accountId={accountId}
             source={editor.values.source}
             arguments={editor.argumentText}
             playgroundId={editor.saved?.id}
-            disabled={editor.accountChanged}
+            disabled={
+              editor.accountChanged ||
+              !editor.initialized ||
+              !language.execution_available
+            }
             argumentsControl={
               <ArgumentControls
                 values={editor.argumentValues}

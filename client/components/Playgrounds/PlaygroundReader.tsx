@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/languages";
+
 /** Keeps reader experiments separate from the author's saved example. */
 import { AnimatePresence } from "motion/react";
 import Dialog from "@/components/Common/Dialog";
@@ -41,6 +43,7 @@ export default function PlaygroundReader(props: PlaygroundReaderProps) {
 }
 
 function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
+  const language = useLanguage(playground.language);
   const [source, setSource] = useState(playground.source);
   const [args, setArgs] = useState(playground.arguments);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
@@ -272,7 +275,9 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
           className="flex h-[clamp(24rem,70svh,32rem)] min-h-0 min-w-0 flex-col overflow-y-auto rounded-md border border-border bg-card md:h-auto md:rounded-none md:border-0"
         >
           <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 text-xs">
-            <span>main.cpp · C++23</span>
+            <span>
+              {language.filename} · {language.label}
+            </span>
             <div className="flex items-center gap-2">
               <span className="whitespace-nowrap">
                 {new TextEncoder().encode(source).length.toLocaleString()} /
@@ -282,9 +287,16 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
             </div>
           </div>
           <div ref={sourceEditor} className="flex min-h-40 flex-1 flex-col">
-            <CodeEditor value={source} onChange={setSource} onSave={() => {}} />
+            <CodeEditor
+              ariaLabel={`${language.name || "Program"} source code`}
+              language={language.editor_language}
+              value={source}
+              onChange={setSource}
+              onSave={() => {}}
+            />
           </div>
           <ExecutionTerminal
+            language={language.key}
             accountId={userId ?? null}
             source={source}
             arguments={argumentText}

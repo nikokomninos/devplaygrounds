@@ -130,3 +130,19 @@ class DiscoveryTests(TestCase):
         self.assertIsNotNone(description["match"])
         self.assertEqual(description["match"]["field"], "description")
         self.assertIn("needle", description["match"]["text"])
+
+    def test_every_repeated_language_is_validated(self):
+        result = self.public.get('/api/discovery?language=unsupported&language=cpp')
+
+        self.assertEqual(result.status_code, 400)
+
+    def test_language_filters_use_or_with_supported_test_catalog(self):
+        from unittest.mock import patch
+        from api.languages import LANGUAGES
+
+        cpp = self.create(title='C++ result')
+        with patch.dict(LANGUAGES, {'python': {**LANGUAGES['cpp'], 'key': 'python'}}):
+            python = self.create(title='Python result', language='python')
+            result = self.public.get('/api/discovery?language=cpp&language=python&language=cpp').json()
+
+            self.assertEqual({item['id'] for item in result['playgrounds']['items']}, {cpp['id'], python['id']})

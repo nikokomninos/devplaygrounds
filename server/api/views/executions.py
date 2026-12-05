@@ -53,6 +53,7 @@ class ExecutionConflict(APIException):
 
 
 class ExecutionSubmitSerializer(serializers.Serializer):
+    language = serializers.ChoiceField(choices=["cpp"], default="cpp")
     source = UTF8TextField(max_bytes=65536, allow_blank=True, trim_whitespace=False)
     arguments = TextField(allow_blank=True, trim_whitespace=False, default="")
     rows = serializers.IntegerField(min_value=1, max_value=200, default=24)
@@ -164,6 +165,7 @@ class ExecutionSubmitView(ExecutionAPIView):
         serializer = ExecutionSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
+        language = values.pop("language")
         playground_id = values.pop("playground_id", None)
 
         # Forwarded addresses are not trusted by default: peers sharing the BFF
@@ -178,7 +180,10 @@ class ExecutionSubmitView(ExecutionAPIView):
                 if request.user is not None and request.user.username:
                     access |= Q(author=request.user)
 
-                get_object_or_404(Playground.objects.select_for_update().filter(access), pk=playground_id)
+                playground = get_object_or_404(Playground.objects.select_for_update().filter(access), pk=playground_id)
+
+                if playground.language != language:
+                    raise serializers.ValidationError({"language": "Execution language must match the playground."})
 
             ExecutionQueue.objects.select_for_update().get_or_create(pk=1)
             now = timezone.now()

@@ -3,7 +3,7 @@ import { parseArguments } from "./arguments";
 export interface PlaygroundContent {
   title: string;
   description: string;
-  language: "cpp";
+  language: string;
   markdown: string;
   source: string;
   arguments: string;
@@ -13,7 +13,7 @@ export interface PlaygroundContent {
 export type PlaygroundMetadata = Pick<
   PlaygroundContent,
   "title" | "description" | "tags"
->;
+> & { language?: string };
 
 /** Normalizes tags before checking their spelling and count. */
 export function normalizeTags(tags: string[]) {
@@ -90,6 +90,7 @@ export interface Playground extends PlaygroundContent {
 }
 
 export interface PublicPlayground extends Playground {
+  language_label?: string;
   author: { username: string; display_name: string };
 }
 

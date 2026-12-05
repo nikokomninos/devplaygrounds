@@ -49,6 +49,7 @@ test("public record previews never fall back to account reads", async () => {
       title: "Use `vector<int>`",
       description: "A public example",
       language: "cpp",
+      language_label: "C++23",
       author: { username: "alice", display_name: "Alice" },
     }),
   );

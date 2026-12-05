@@ -1,4 +1,5 @@
 """Searches current published content and public profiles without a second index."""
+from api.languages import supported_language_keys
 
 import re
 
@@ -14,10 +15,16 @@ from api.views.playgrounds import ProblemAPIView
 
 
 class DiscoveryQuerySerializer(PlaygroundListQuerySerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        fields["language"].child.choices = supported_language_keys()
+
+        return fields
+
     q = serializers.CharField(max_length=500, allow_blank=True, default="")
     scope = serializers.ChoiceField(choices=["all", "title", "tags", "users"], default="all")
     sort = serializers.ChoiceField(choices=["relevance", "published", "updated"], required=False)
-    language = serializers.ChoiceField(choices=Playground.Language.values, required=False, allow_blank=True)
+    language = serializers.ListField(child=serializers.ChoiceField(choices=Playground.Language.values), max_length=50, required=False)
     tags = serializers.ListField(child=serializers.RegexField(r"^[a-z0-9_-]{2,30}$"), max_length=50, required=False)
 
 
@@ -119,7 +126,7 @@ class DiscoveryView(ProblemAPIView):
             users = users.filter(Q(username__icontains=word) | Q(display_name__icontains=word))
 
         if params.get("language"):
-            playgrounds = playgrounds.filter(language=params["language"])
+            playgrounds = playgrounds.filter(language__in=set(params["language"]))
 
         for tag in params.get("tags", []):
             playgrounds = playgrounds.filter(Exists(Tag.objects.filter(playgrounds=OuterRef("pk"), name=tag)))

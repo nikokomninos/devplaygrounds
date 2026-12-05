@@ -28,7 +28,7 @@ export async function playgroundMetadata(id: string) {
       previewText(playground.author.display_name, Infinity) ||
       `@${playground.author.username}`;
     const title = previewText(playground.title, Infinity);
-    const description = `${previewText(playground.description)} By ${author} · ${playground.language === "cpp" ? "C++23" : playground.language}.`;
+    const description = `${previewText(playground.description)} By ${author} · ${playground.language_label ?? playground.language}.`;
 
     return shareMetadata(
       title,

@@ -1,3 +1,4 @@
+from api.languages import LANGUAGES, supported_language_keys
 import re
 from collections.abc import Mapping
 
@@ -46,6 +47,12 @@ class UTF8TextField(TextField):
 
 
 class PlaygroundContentSerializer(serializers.Serializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        fields["language"].choices = supported_language_keys()
+
+        return fields
+
     title = TextField(max_length=120, allow_blank=True)
     description = TextField(max_length=500, allow_blank=True)
     language = serializers.ChoiceField(choices=Playground.Language.choices)
@@ -103,6 +110,11 @@ class PlaygroundCreateSerializer(PlaygroundContentSerializer):
 
 
 class PlaygroundSerializer(serializers.ModelSerializer):
+    language_label = serializers.SerializerMethodField()
+
+    def get_language_label(self, playground):
+        return LANGUAGES.get(playground.language, {}).get("label", playground.language)
+
     tags = serializers.SerializerMethodField()
 
     def get_tags(self, playground):
@@ -111,7 +123,7 @@ class PlaygroundSerializer(serializers.ModelSerializer):
     class Meta:
         model = Playground
         fields = (
-            "id", "title", "description", "language", "markdown", "source", "arguments",
+            "id", "title", "description", "language", "language_label", "markdown", "source", "arguments",
             "tags", "status", "version", "public_version", "created_at", "updated_at", "published_at",
         )
         read_only_fields = fields

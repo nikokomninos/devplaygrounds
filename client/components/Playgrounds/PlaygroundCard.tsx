@@ -1,4 +1,8 @@
 "use client";
+
+import codeIcon from "@iconify-icons/tabler/code";
+import { useLanguage } from "@/lib/languages";
+
 import MetadataText from "./MetadataText";
 import { useConfirmation } from "@/components/Common/use-confirmation";
 
@@ -83,6 +87,7 @@ export default function PlaygroundCard({
   dateValue,
   onTagClick,
 }: PlaygroundCardProps) {
+  const language = useLanguage(playground.language);
   const router = useRouter();
   const refresh = onChange ?? router.refresh;
   const Title = publicView ? "h3" : "h2";
@@ -185,8 +190,13 @@ export default function PlaygroundCard({
       {confirmation}
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="relative z-20 flex cursor-text items-center gap-2 text-sm select-text">
-          <Icon icon={cppIcon} width={24} height={24} aria-hidden="true" />
-          C++23
+          <Icon
+            icon={playground.language === "cpp" ? cppIcon : codeIcon}
+            width={24}
+            height={24}
+            aria-hidden="true"
+          />
+          {language.name}
         </span>
         <div className="relative z-20 flex items-center gap-2">
           {!publicView && (
@@ -344,6 +354,7 @@ export default function PlaygroundCard({
           className={`${publicView ? "max-h-30" : "h-30 leading-5"} overflow-hidden pr-7 font-mono text-xs`}
         >
           <SourcePreview
+            language={language.editor_language}
             source={playground.source_preview || "// Empty source"}
           />
         </pre>
@@ -370,7 +381,7 @@ export default function PlaygroundCard({
             {source ? (
               <>
                 <p className="mb-3 text-sm">
-                  Updated{" "}
+                  <span>{language.label} · </span>Updated{" "}
                   <time dateTime={source.updated_at}>
                     {new Date(source.updated_at).toLocaleString()}
                   </time>
@@ -383,7 +394,10 @@ export default function PlaygroundCard({
                   tabIndex={0}
                   className="max-h-[60dvh] overflow-auto rounded-sm border border-border bg-card p-4 font-mono text-sm text-card-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  <SourcePreview source={source.source || "// Empty source"} />
+                  <SourcePreview
+                    language={language.editor_language}
+                    source={source.source || "// Empty source"}
+                  />
                 </pre>
               </>
             ) : sourceProblem ? (

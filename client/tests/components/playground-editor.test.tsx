@@ -1,3 +1,4 @@
+import { cpp, LanguagesProvider } from "@/lib/languages";
 import {
   act,
   within,
@@ -18,7 +19,12 @@ import { parseArguments } from "@/lib/arguments";
 
 const { auth, router } = vi.hoisted(() => ({
   auth: { isLoaded: true, userId: "author" as string | null },
-  router: { push: vi.fn(), refresh: vi.fn(), bfcacheId: "first" },
+  router: {
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    bfcacheId: "first",
+  },
 }));
 
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => auth }));
@@ -89,7 +95,14 @@ async function openMetadata() {
 }
 
 async function applyMetadata() {
-  await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+  const select = screen.queryByRole("combobox", {
+    name: "Language",
+  });
+  if (select && select.hasAttribute("data-placeholder")) {
+    await userEvent.click(select);
+    await userEvent.click(screen.getByRole("option", { name: "C++" }));
+  }
+  await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
@@ -103,6 +116,11 @@ async function changeTitle(title: string) {
 }
 
 async function cancelMetadata() {
+  const language = screen.queryByRole("combobox", { name: "Language" });
+  if (language?.hasAttribute("data-placeholder")) {
+    await applyMetadata();
+    return;
+  }
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
@@ -767,7 +785,7 @@ test("multiline metadata stays a literal paragraph in the rendered preview", asy
   ).toBe("P");
 });
 
-test("first-save responses preserve metadata and generated documentation applied during the request", async () => {
+test("first-save responses preserve metadata applied during the request after initialization", async () => {
   let finish!: (response: Response) => void;
   const fetch = vi.fn<typeof window.fetch>(
     () =>
@@ -782,7 +800,7 @@ test("first-save responses preserve metadata and generated documentation applied
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   const submitted = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
   await changeTitle("Applied while saving");
-  expect(await documentationEditor()).toHaveValue("# Applied while saving");
+  expect(await documentationEditor()).toHaveValue("");
 
   await act(async () =>
     finish(Response.json({ ...playground, ...submitted }, { status: 201 })),
@@ -792,7 +810,7 @@ test("first-save responses preserve metadata and generated documentation applied
     screen.getByRole("heading", { name: "Applied while saving" }),
   ).toBeVisible();
 
-  expect(await documentationEditor()).toHaveValue("# Applied while saving");
+  expect(await documentationEditor()).toHaveValue("");
 
   expect(screen.getByText("Unsaved changes")).toBeVisible();
 });
@@ -1608,4 +1626,132 @@ test("server-rejected published updates preserve pending argument text outside c
   expect(
     screen.queryByRole("button", { name: /Remove argument/ }),
   ).not.toBeInTheDocument();
+});
+
+test("new playground requires an explicit choice and initial Cancel returns to Dashboard", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  mount(null);
+
+  expect(screen.getByRole("combobox", { name: "Language" })).toHaveAttribute(
+    "data-placeholder",
+  );
+  expect(screen.getByLabelText("Save")).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+  expect(screen.getByText("Choose a supported language.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(router.replace).toHaveBeenCalledWith("/dashboard");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+async function mountLanguageChoices() {
+  const python = {
+    ...cpp,
+    key: "python",
+    name: "Python",
+    label: "Python test runtime",
+    editor_language: "python",
+    filename: "main.py",
+    starter: 'print("Hello")\n',
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json([cpp, python])),
+  );
+  render(
+    <LanguagesProvider>
+      <NavigationGuard>
+        <PlaygroundEditor initial={null} accountId="author" />
+      </NavigationGuard>
+    </LanguagesProvider>,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("combobox", { name: "Language" })).toBeEnabled(),
+  );
+  return python;
+}
+
+test("language switching replaces starters but edited source requires atomic confirmation", async () => {
+  const python = await mountLanguageChoices();
+  await applyMetadata();
+  const source = screen.getByRole("textbox", { name: "C++ source code" });
+  expect(source).toHaveValue(cpp.starter);
+  await userEvent.clear(source);
+  await userEvent.type(source, "// author changes");
+  await openMetadata();
+  await userEvent.click(screen.getByRole("combobox", { name: "Language" }));
+  await userEvent.click(screen.getByRole("option", { name: "Python" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
+  const confirmation = await screen.findByRole("alertdialog");
+  await userEvent.click(
+    within(confirmation).getByRole("button", { name: "Cancel" }),
+  );
+  expect(source).toHaveValue("// author changes");
+  await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
+  await userEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Change language",
+    }),
+  );
+  await waitFor(() => expect(source).toHaveValue(python.starter));
+  expect(screen.getByText("main.py · Python test runtime")).toBeVisible();
+});
+
+test("an uncertain first save keeps language selection locked", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("lost response")));
+  mount(null);
+  await applyMetadata();
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled(),
+  );
+  await openMetadata();
+  expect(screen.getByRole("combobox", { name: "Language" })).toBeDisabled();
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        "Language cannot change while a save is pending or needs recovery.",
+      ),
+    ).toBeVisible(),
+  );
+});
+
+test("arguments alone require confirmation and same-language Apply preserves them", async () => {
+  const python = await mountLanguageChoices();
+  await userEvent.type(screen.getByLabelText("Title"), "Keep documentation");
+  await applyMetadata();
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  await userEvent.type(
+    await screen.findByRole("textbox", { name: "Add argument" }),
+    "keep{Enter}",
+  );
+  await openMetadata();
+  await applyMetadata();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Remove argument 1: keep" }),
+  ).toBeInTheDocument();
+  await openMetadata();
+  await userEvent.click(screen.getByRole("combobox", { name: "Language" }));
+  await userEvent.click(screen.getByRole("option", { name: "Python" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
+  const confirmation = await screen.findByRole("alertdialog");
+  await userEvent.click(
+    within(confirmation).getByRole("button", { name: "Cancel" }),
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
+  await userEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Change language",
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("textbox", { name: "C++ source code" }),
+    ).toHaveValue(python.starter),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Remove argument 1: keep" }),
+  ).not.toBeInTheDocument();
+  expect(await documentationEditor()).toHaveValue("# Keep documentation");
 });

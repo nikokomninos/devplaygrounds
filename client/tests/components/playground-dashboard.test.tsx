@@ -34,7 +34,7 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
   ).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Binary search" })).toBeVisible();
 
-  expect(screen.getByText("C++23")).toBeVisible();
+  expect(screen.getByText("C++")).toBeVisible();
   expect(screen.getByText("Find an item in a sorted list.")).toBeVisible();
   expect(screen.getByRole("link", { name: "Drafts" })).toHaveAttribute(
     "href",
@@ -226,7 +226,7 @@ test("public profile cards link the entire surface and only expose author contro
       canManage={false}
     />,
   );
-  expect(screen.getByText("C++23")).toBeVisible();
+  expect(screen.getByText("C++")).toBeVisible();
   expect(screen.getByRole("link", { name: "Binary search" })).toHaveAttribute(
     "href",
     `/playgrounds/${playground.id}`,

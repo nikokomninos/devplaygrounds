@@ -181,9 +181,9 @@ test("desktop filters combine tags and survive Users scope and reload", async ({
   discovery,
 }) => {
   await page.goto(`/search?q=${discovery.token}+binary`);
-  await page.getByRole("checkbox", { name: "C++23", exact: true }).click();
+  await page.getByRole("checkbox", { name: "C++", exact: true }).click();
   await expect(
-    page.getByRole("checkbox", { name: "C++23", exact: true }),
+    page.getByRole("checkbox", { name: "C++", exact: true }),
   ).toBeChecked();
   await page
     .getByRole("textbox", { name: "Search tags" })
@@ -249,7 +249,7 @@ test("desktop filters combine tags and survive Users scope and reload", async ({
   ).toHaveCount(0);
   await page.reload();
   await expect(
-    page.getByRole("checkbox", { name: "C++23", exact: true }),
+    page.getByRole("checkbox", { name: "C++", exact: true }),
   ).toBeChecked();
   await expect(
     page.getByRole("checkbox", { name: discovery.firstTag, exact: true }),
@@ -337,7 +337,7 @@ test("mobile search and filters apply together without changing the URL early", 
 
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const filters = page.getByRole("dialog", { name: "Filters", exact: true });
-  await filters.getByRole("checkbox", { name: "C++23", exact: true }).check();
+  await filters.getByRole("checkbox", { name: "C++", exact: true }).check();
   await filters
     .getByRole("textbox", { name: "Search tags" })
     .fill(discovery.token);

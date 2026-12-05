@@ -355,10 +355,13 @@ class PlaygroundTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION="Bearer invalid")
         response = self.client.get("/api/languages")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), [{
-            "key": "cpp", "label": "C++23", "filename": "main.cpp",
-            "execution_available": True,
-        }])
+        languages = response.json()
+        self.assertEqual(len(languages), 1)
+        self.assertEqual({key: languages[0][key] for key in ("key", "label", "filename", "execution_available")}, {
+            "key": "cpp", "label": "C++23", "filename": "main.cpp", "execution_available": True,
+        })
+        self.assertEqual(languages[0]["name"], "C++")
+        self.assertIn("return 0;", languages[0]["starter"])
 
     def test_mutations_and_listing_enforce_access_even_for_invalid_payloads(self):
         saved = self.create_draft()
@@ -457,3 +460,19 @@ class PlaygroundTests(TestCase):
         response = self.client.get("/api/me/playgrounds?page=999999999999999999999999")
         self.assertEqual(response.status_code, 400)
         self.assertIn("page", response.json()["errors"])
+
+    def test_saved_language_is_immutable_with_supported_test_catalog(self):
+        from unittest.mock import patch
+        from api.languages import LANGUAGES
+
+        saved = self.create_draft()
+        payload = draft_payload(language='python')
+        payload.pop('request_id')
+        payload['version'] = saved['version']
+
+        with patch.dict(LANGUAGES, {'python': {**LANGUAGES['cpp'], 'key': 'python'}}):
+            result = self.client.put(f"/api/playgrounds/{saved['id']}", payload, format='json')
+
+        self.assertEqual(result.status_code, 400)
+        self.assertIn('language', result.json()['errors'])
+        self.assertEqual(self.client.get(f"/api/me/playgrounds/{saved['id']}").json()['language'], 'cpp')

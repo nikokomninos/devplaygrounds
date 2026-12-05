@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguages } from "./languages";
+
 /** Owns playground edits, save retries, conflict recovery, and deletion. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
@@ -25,12 +27,11 @@ import {
 const starterContent: PlaygroundContent = {
   title: "",
   description: "",
-  language: "cpp",
+  language: "",
   markdown: "",
   arguments: "",
   tags: [],
-  source:
-    '#include <iostream>\n\nint main() {\n    std::cout << "Hello, world!\\n";\n    return 0;\n}\n',
+  source: "",
 };
 
 /** Copies editable fields so saved identity and version never enter a save body. */
@@ -65,6 +66,8 @@ export function usePlaygroundEditor(
     contentOf(initial ?? starterContent),
   );
 
+  const { languages } = useLanguages();
+  const [initialized, setInitialized] = useState(initial !== null);
   const latest = useRef(values);
   const [argumentEntry, setEntry] = useState("");
   const pendingArgument = useRef("");
@@ -169,6 +172,8 @@ export function usePlaygroundEditor(
     content: PlaygroundContent;
   } | null>(null);
 
+  const [creationPending, setCreationPending] = useState(false);
+
   const dirty =
     saved === null || !same(values, contentOf(saved)) || argumentEntry !== "";
   const accountChanged = isLoaded && Boolean(userId) && userId !== accountId;
@@ -239,8 +244,57 @@ export function usePlaygroundEditor(
     );
   }
 
-  function applyMetadata(metadata: PlaygroundMetadata) {
+  async function applyMetadata(metadata: PlaygroundMetadata) {
     const current = latest.current;
+    const languageKey = metadata.language ?? current.language;
+    const language = languages?.find((item) => item.key === languageKey);
+
+    const switching = languageKey !== current.language;
+
+    if (
+      (switching || !initialized) &&
+      (!language || !language.execution_available)
+    )
+      return false;
+
+    if (
+      switching &&
+      (saved || pending.current || creation.current || conflicted)
+    )
+      return false;
+
+    if (switching && initialized) {
+      const oldStarter = languages?.find(
+        (item) => item.key === current.language,
+      )?.starter;
+
+      if (
+        (current.source !== oldStarter ||
+          current.arguments ||
+          pendingArgument.current) &&
+        !(await confirm(
+          "This replaces your source with the new language starter and clears arguments. Documentation and other settings are preserved.",
+          {
+            title: "Change language and replace source?",
+            actionLabel: "Change language",
+            actionVariant: "destructive",
+          },
+        ))
+      )
+        return false;
+    }
+
+    if (
+      latest.current !== current ||
+      (switching && (pending.current || creation.current))
+    )
+      return false;
+
+    if (switching) {
+      pendingArgument.current = "";
+      setEntry("");
+    }
+
     let markdown = current.markdown;
 
     if (generationEligible.current && !markdown) {
@@ -256,8 +310,17 @@ export function usePlaygroundEditor(
     }
 
     generationEligible.current = false;
-    latest.current = { ...current, ...metadata, markdown };
+    latest.current = {
+      ...current,
+      ...metadata,
+      language: languageKey,
+      markdown,
+      source: switching && language ? language.starter : current.source,
+      arguments: switching ? "" : current.arguments,
+    };
     setValues(latest.current);
+    setInitialized(true);
+    return true;
   }
 
   function identify(record: Playground) {
@@ -289,7 +352,14 @@ export function usePlaygroundEditor(
 
   /** Saves a snapshot while keeping later edits and recoverable creation identity. */
   async function save() {
-    if (saveBlocked || pending.current || !isLoaded || conflicted || !dirty)
+    if (
+      !initialized ||
+      saveBlocked ||
+      pending.current ||
+      !isLoaded ||
+      conflicted ||
+      !dirty
+    )
       return;
 
     if (userId !== accountId) {
@@ -409,6 +479,7 @@ export function usePlaygroundEditor(
         content: snapshot,
       };
 
+      setCreationPending(true);
       const attempt = creation.current;
       const result = await createPlayground(
         { ...attempt.content, request_id: attempt.requestId },
@@ -424,8 +495,10 @@ export function usePlaygroundEditor(
           result.problem.status >= 400 &&
           result.problem.status < 500 &&
           result.problem.status !== 410
-        )
+        ) {
           creation.current = null;
+          setCreationPending(false);
+        }
 
         return;
       }
@@ -592,6 +665,7 @@ export function usePlaygroundEditor(
     Boolean(saved) && !busy && !deleting && !accountChanged && !conflicted;
 
   const canSave =
+    initialized &&
     !busy &&
     !deleting &&
     !saveBlocked &&
@@ -608,6 +682,8 @@ export function usePlaygroundEditor(
 
   return {
     confirmation,
+    initialized,
+    languageChangeBlocked: busy || deleting || conflicted || creationPending,
     values,
     setField,
     argumentEntry,

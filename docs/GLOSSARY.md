@@ -46,3 +46,9 @@ Initial playground documentation derived from its title and description, before 
 
 **Execution session**:
 One run of a captured program and its arguments, including compilation, interactive input/output, and termination. Later editor changes do not alter that session.
+
+**Playground language**:
+The author-selected programming language and compiler/runtime family for a playground. It can change before the first save and is fixed for saved drafts and published playgrounds.
+
+**Supported language**:
+A language available for creating and running playgrounds on the platform. Planned languages are not supported languages until their authoring and execution support is ready.
