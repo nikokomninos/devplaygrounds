@@ -109,3 +109,9 @@ sudo env CC=gcc-14 SANDBOX_WALL_TEST=1 go test -run 'Test(Session|Python)WallDea
 The integration setup installs the current worker binary, terminal launcher, and runtime sandbox policy. Apply Django migration `0009` before deploying the matching application code or restarting the worker. Deploy the client/backend together with the catalog change; do not advertise Python against an old worker. Restart `playground-worker` only after tests pass. Verify a Python and a C++ browser execution after deployment.
 
 A patch update must change the exact pin in provisioning, worker version checking/launch arguments, the read-only sandbox mount, and backend toolchain metadata together, then repeat both architecture checks. Existing saved Python playgrounds follow the installed patch. Do not mark ticket 23 complete until production AMD64 verification is recorded.
+
+### Production Python verification
+
+December 5, 2026: Ubuntu 24.04.5 AMD64 passed the complete real sandbox suite in 30.894 seconds, with C++ and Python wall-deadline checks passing at 120.16 and 120.09 seconds. Public-site interactive executions passed for both languages; disposable verification records were removed. CPython 3.14.10 is installed separately from system Python and the normal production worker is active.
+
+Run privileged integration builds with `umask 022`. The sandbox UID must be able to execute the trusted terminal launcher (mode 755). An initial maintenance shell using `umask 077` produced a root-only launcher and caused both runtime paths to fail; the rollback restored prior components, and rerunning with normal permissions passed. This was a test-installation permission issue, not a sandbox-policy change.

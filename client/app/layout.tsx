@@ -1,7 +1,7 @@
 import { shareMetadata, siteDescription } from "@/lib/share-metadata";
 import "./globals.css";
 
-import { ThemeProvider } from "next-themes";
+import AppThemeProvider from "@/components/Common/AppThemeProvider";
 import { ClerkProvider } from "@clerk/nextjs";
 
 export const metadata = shareMetadata("devplaygrounds", siteDescription);
@@ -33,9 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             },
           }}
         >
-          <ThemeProvider attribute="data-theme" defaultTheme="dark">
-            {children}
-          </ThemeProvider>
+          <AppThemeProvider>{children}</AppThemeProvider>
         </ClerkProvider>
       </body>
     </html>
