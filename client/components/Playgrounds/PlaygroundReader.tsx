@@ -153,7 +153,7 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
               </span>
               <ul
                 aria-label="Tags"
-                className="flex min-w-0 flex-wrap items-center gap-2 md:max-w-[35%] md:flex-nowrap md:overflow-x-auto"
+                className="flex min-w-0 [scrollbar-width:none] flex-wrap items-center gap-2 md:max-w-[35%] md:flex-nowrap md:overflow-x-auto [&::-webkit-scrollbar]:hidden"
               >
                 {playground.tags.map((tag) => (
                   <li

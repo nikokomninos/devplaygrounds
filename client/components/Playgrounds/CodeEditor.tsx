@@ -261,7 +261,7 @@ export default function CodeEditor({
       <div
         ref={status}
         aria-label="Vim status"
-        className="border-t border-border px-3 text-sm [&_input]:bg-background [&_input]:text-foreground [&_input]:outline-ring [&_span]:text-foreground!"
+        className="border-t border-border bg-documentation px-3 text-sm text-documentation-foreground [&_input]:bg-documentation [&_input]:text-foreground [&_input]:outline-ring [&_span]:text-foreground!"
       />
       {themeError && (
         <div role="alert" className="px-3 text-xs">

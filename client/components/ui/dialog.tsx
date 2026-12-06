@@ -81,7 +81,7 @@ function DialogContent({
           transition: { duration: reduce ? 0 : 0.12, ease: "easeIn" },
         }}
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-md border border-border bg-popover p-6 text-popover-foreground shadow-lg",
+          "fixed top-[50%] left-[50%] z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-md border border-border bg-popover p-6 text-popover-foreground shadow-lg outline-0",
           className,
         )}
         {...props}
