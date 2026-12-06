@@ -11,13 +11,18 @@ import example from "@/lib/landing-example.json";
 import "./LandingPreview.css";
 
 const frames = [
-  { price: "5;", duration: 3000 },
-  { price: "5", duration: 200 },
-  { price: "", duration: 250 },
-  { price: "9", duration: 200 },
-  { price: "9;", duration: 1000 },
-  { price: "9;", duration: 1200 },
-  { price: "9;", duration: 6500 },
+  { price: "5;", duration: 3000, output: example.output },
+  { price: "5", duration: 200, output: example.output },
+  { price: "", duration: 250, output: example.output },
+  { price: "9", duration: 200, output: example.output },
+  { price: "9;", duration: 1000, output: example.output },
+  { price: "9;", duration: 1200, output: example.output },
+  { price: "9;", duration: 6500, output: "Total: $29" },
+  { price: "9", duration: 200, output: "Total: $29" },
+  { price: "", duration: 250, output: "Total: $29" },
+  { price: "5", duration: 200, output: "Total: $29" },
+  { price: "5;", duration: 1000, output: "Total: $29" },
+  { price: "5;", duration: 1200, output: "Total: $29" },
 ];
 
 /** Demonstrates an edit and its result without starting a real execution session. */
@@ -28,7 +33,7 @@ export default function LandingPreview() {
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
-  const frame = reducedMotion ? frames.length - 1 : step;
+  const frame = reducedMotion ? 6 : step;
   const source = example.source.replace(
     "third = 5;",
     `third = ${frames[frame].price}`,
@@ -127,12 +132,12 @@ export default function LandingPreview() {
             <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
               <h3>Output</h3>
               <span>
-                {frame === 5 ? "Running…" : "Process exited with code 0"}
+                {frame === 5 || frame === 11
+                  ? "Running…"
+                  : "Process exited with code 0"}
               </span>
             </div>
-            <pre className="mt-3 text-sm">
-              {frame === 6 ? "Total: $29" : example.output}
-            </pre>
+            <pre className="mt-3 text-sm">{frames[frame].output}</pre>
           </div>
         </div>
       </div>
