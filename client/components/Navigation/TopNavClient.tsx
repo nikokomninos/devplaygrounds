@@ -41,10 +41,12 @@ export default function TopNavClient({
   mobileAccount,
 }: TopNavClientProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setSearchOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
+  const landing = pathname === "/";
+  const searchOpen = !landing && mobileSearchOpen;
   const [generation, setGeneration] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(true);
@@ -133,7 +135,9 @@ export default function TopNavClient({
           className={
             searchOpen
               ? "relative z-50 w-full border-b border-border bg-card px-2 py-2 text-card-foreground"
-              : "relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground md:h-12 md:px-8"
+              : landing
+                ? "relative z-50 mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 text-foreground sm:px-8 md:h-16"
+                : "relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground md:h-12 md:px-8"
           }
         >
           {!searchOpen && <Logo />}
@@ -144,7 +148,7 @@ export default function TopNavClient({
                 : "ml-auto flex min-w-0 items-center gap-2 md:absolute md:left-1/2 md:w-[24%] md:-translate-x-1/2 lg:w-[32%]"
             }
           >
-            {search}
+            {!landing && search}
           </div>
           <div
             className={
@@ -153,7 +157,7 @@ export default function TopNavClient({
           >
             <div className="flex items-center gap-1">
               <TopNavEntry href="/browse">Browse</TopNavEntry>
-              {dashboard}
+              {!landing && dashboard}
             </div>
             <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
             <ThemeMenu />
@@ -232,19 +236,25 @@ export default function TopNavClient({
                 </DialogPrimitive.Title>
                 <nav
                   aria-label="Mobile"
-                  className="relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground"
+                  className={
+                    landing
+                      ? "relative z-50 flex h-14 w-full items-center justify-between bg-background px-4 text-foreground sm:px-8"
+                      : "relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground"
+                  }
                 >
                   <Logo />
                   <div className="ml-auto flex min-w-0 items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Open search"
-                      className="size-11 pointer-coarse:size-11 [&_svg]:size-5"
-                      onClick={openSearch}
-                    >
-                      <Icon icon={searchIcon} width={20} aria-hidden="true" />
-                    </Button>
+                    {!landing && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Open search"
+                        className="size-11 pointer-coarse:size-11 [&_svg]:size-5"
+                        onClick={openSearch}
+                      >
+                        <Icon icon={searchIcon} width={20} aria-hidden="true" />
+                      </Button>
+                    )}
                   </div>
                   <DialogPrimitive.Close asChild>
                     <button
@@ -268,7 +278,7 @@ export default function TopNavClient({
                 </nav>
                 <motion.div
                   id="mobile-navigation"
-                  className="fixed inset-x-0 top-10.5 bottom-0 overflow-y-auto overscroll-contain bg-background px-8 py-6 md:hidden"
+                  className={`fixed inset-x-0 bottom-0 overflow-y-auto overscroll-contain bg-background px-8 py-6 md:hidden ${landing ? "top-14" : "top-10.5"}`}
                   initial={reduceMotion ? false : { opacity: 0, y: -2 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: reduceMotion ? 0 : -2 }}
@@ -286,7 +296,7 @@ export default function TopNavClient({
                 >
                   <div className="mx-auto max-w-sm">
                     <MobileNavEntry href="/browse">Browse</MobileNavEntry>
-                    {mobileDashboard}
+                    {!landing && mobileDashboard}
 
                     <MobileNavDropdown label="Theme">
                       {["Light", "Dark", "System"].map((label) => (

@@ -133,4 +133,10 @@ sudo env CC=gcc-14 SANDBOX_INTEGRATION=1 go test -count=1 -v -timeout 60s ./...
 sudo env CC=gcc-14 SANDBOX_WALL_TEST=1 go test -run TestJavaScriptWallDeadline -count=1 -v -timeout 135s
 ```
 
-Patch updates must change the provisioning pin/checksums, worker version check/launch path, read-only runtime mount, and backend toolchain metadata together. Repeat ARM64 and AMD64 checks before enabling the updated runtime. Ticket 24 remains awaiting production AMD64 verification after the separate committed rollout.
+Patch updates must change the provisioning pin/checksums, worker version check/launch path, read-only runtime mount, and backend toolchain metadata together. Repeat ARM64 and AMD64 checks before enabling the updated runtime. Production AMD64 verification is recorded below.
+
+### Production Node.js verification
+
+Frontend/backend revision `06f574f7750ad3fb5bffbfdb0ab410ecd9490482` and migration `0010` were verified before provisioning the host runtime. Ubuntu AMD64 passed the complete real sandbox suite in 36.474 seconds, including existing C++/Python behavior and JavaScript isolation/resource/lifecycle checks. The JavaScript wall-deadline check passed at 120.10 seconds. Node.js 26.14.0 is installed separately from system tools; the normal worker build is active.
+
+Public-site interactive executions passed for JavaScript, Python, and C++ in both Firefox and Chromium, including JavaScript autocomplete and zero uncaught browser errors. Durable outcomes were `COMPLETED/SUCCESS` for all six runs. Temporary verification records were removed, and no session workspaces or running session units remained afterward. Prior worker components are retained in `/var/backups/devplaygrounds-06f574f-before-node-tests`; root-owned provisioning, integration, and deadline logs use `/var/log/devplaygrounds-node-06f574f-*`.

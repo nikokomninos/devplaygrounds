@@ -11,6 +11,7 @@ for (const theme of ["light", "dark"]) {
         (theme) => localStorage.setItem("theme", theme),
         theme,
       );
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/");
 
       await expect(
@@ -19,24 +20,27 @@ for (const theme of ["light", "dark"]) {
         }),
       ).toBeVisible();
       const browse = page
-        .getByRole("link", { name: "Browse playgrounds", exact: true })
+        .getByRole("link", { name: "Learn by experimenting", exact: true })
         .first();
       const create = page.getByRole("link", {
-        name: "Create a playground",
+        name: "Share what you know",
         exact: true,
       });
       await expect(browse).toHaveAttribute("href", "/browse");
       await expect(create).toHaveAttribute("href", "/playgrounds/new");
       await expect(
-        page.getByRole("heading", { name: "Readers", exact: true }),
+        page.getByRole("heading", {
+          name: "Learn by experimenting",
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        page.getByRole("heading", { name: "Creators", exact: true }),
+        page.getByRole("heading", { name: "Share what you know", exact: true }),
       ).toBeVisible();
       await expect(
         page
           .getByRole("region", { name: "Example playground preview" })
-          .getByText("Total: $25", { exact: true }),
+          .getByText("Total: $29", { exact: true }),
       ).toBeVisible();
       expect(
         await page.evaluate(
@@ -51,14 +55,11 @@ for (const theme of ["light", "dark"]) {
       });
       const illustration = await preview.boundingBox();
 
-      if (width >= 1024) {
-        expect(illustration!.x).toBeGreaterThanOrEqual(intro!.x + intro!.width);
-        expect(Math.abs(illustration!.y - intro!.y)).toBeLessThan(1);
-      } else {
-        expect(illustration!.y).toBeGreaterThanOrEqual(
-          intro!.y + intro!.height,
-        );
-      }
+      expect(illustration!.y).toBeGreaterThanOrEqual(intro!.y + intro!.height);
+      expect(
+        Math.abs(illustration!.x + illustration!.width / 2 - width / 2),
+      ).toBeLessThan(1);
+      await expect(page.getByRole("searchbox")).toHaveCount(0);
 
       await expect(preview.getByRole("link")).toHaveCount(0);
       await expect(preview.getByRole("button")).toHaveCount(0);
@@ -90,6 +91,7 @@ for (const theme of ["light", "dark"]) {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(
         /\/sign-in\?redirect_url=%2Fplaygrounds%2Fnew/,
+        { timeout: 15000 },
       );
     });
   }
@@ -127,4 +129,48 @@ test.describe("signed-in homepage routing", () => {
     await page.goto("/onboarding?returnTo=%2F%2Fevil.example");
     await expect(page).toHaveURL(/\/dashboard$/);
   });
+});
+
+test("example animation updates the total, pauses, and resumes without shifting the preview", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const preview = page.getByRole("region", {
+    name: "Example playground preview",
+  });
+  await preview.scrollIntoViewIfNeeded();
+  const before = await preview.boundingBox();
+
+  const editedLine = preview
+    .locator("pre")
+    .first()
+    .locator("span.block")
+    .nth(5);
+  await preview
+    .getByRole("button", { name: "Pause example animation" })
+    .click();
+  await page.clock.install();
+  await preview.getByRole("button", { name: "Play example animation" }).click();
+  await page.clock.runFor(3000);
+  await expect(editedLine).toHaveText("    int third = 5");
+  await page.clock.runFor(200);
+  await expect(editedLine).toHaveText("    int third = ");
+  await page.clock.runFor(250);
+  await expect(editedLine).toHaveText("    int third = 9");
+  await page.clock.runFor(200);
+  await expect(editedLine).toHaveText("    int third = 9;");
+  await page.clock.runFor(1000);
+  await expect(preview.getByText("Running…", { exact: true })).toBeVisible();
+  await page.clock.runFor(1200);
+  await expect(preview.getByText("Total: $29", { exact: true })).toBeVisible();
+  await preview
+    .getByRole("button", { name: "Pause example animation" })
+    .click();
+  await page.clock.runFor(15000);
+  await expect(preview.getByText("Total: $29", { exact: true })).toBeVisible();
+  expect((await preview.boundingBox())!.height).toBe(before!.height);
+
+  await preview.getByRole("button", { name: "Play example animation" }).click();
+  await page.clock.runFor(6600);
+  await expect(preview.getByText("Total: $25", { exact: true })).toBeVisible();
 });

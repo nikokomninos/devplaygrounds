@@ -10,6 +10,7 @@
 down into sub-steps and providing code snippets.
 - Always use the ponytail skill when writing code
 - Consult the docs/ directory for general repository information
+- Never use em dashes when writing
 
 ## Simplicity
 
