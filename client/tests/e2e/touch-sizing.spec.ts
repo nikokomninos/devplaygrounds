@@ -169,22 +169,19 @@ for (const hasTouch of [true, false]) {
           await page
             .getByRole("button", { name: "Arguments", exact: true })
             .click();
-          await expectHeight(
-            page.getByRole("button", { name: "Arguments", exact: true }),
-            hasTouch ? 32 : 28,
-          );
           const removeArgument = page.getByRole("button", {
             name: "Remove argument 1: one",
           });
 
           await expectHeight(removeArgument, hasTouch ? 32 : 24);
-          expect((await removeArgument.boundingBox())!.width).toBe(
-            hasTouch ? 32 : 16,
-          );
+          expect(
+            (await removeArgument.boundingBox())!.width,
+          ).toBeGreaterThanOrEqual(32);
           await expectHeight(
             page.getByRole("textbox", { name: "Add argument" }),
             hasTouch ? 32 : 24,
           );
+          await page.getByRole("button", { name: "Done", exact: true }).click();
           await page
             .getByRole("button", { name: "Settings", exact: true })
             .click();

@@ -15,75 +15,32 @@ test.beforeEach(async ({ page }, info) => {
   );
 });
 
-test("Arguments transitions do not reset opacity", async ({ page }) => {
+test("Arguments dialog preserves pending input and restores focus", async ({
+  page,
+}) => {
   await page.goto("/playgrounds/new");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  const toggle = page.getByRole("button", { name: "Arguments", exact: true });
-  // Capture rendered opacity: Firefox can reset native fades just before removal.
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const samples = page.evaluate(async () => {
-      const frames: { expanded: boolean; opacity: number; duration: string }[] =
-        [];
-      const start = performance.now();
-      await new Promise<void>((resolve) => {
-        function sample() {
-          const button = document.querySelector(
-            'button[aria-label="Arguments"]',
-          );
-          if (button) {
-            const expanded = button.getAttribute("aria-expanded") === "true";
-            const element = expanded
-              ? document.getElementById("command-line-arguments")!
-              : button.parentElement!;
-            const style = getComputedStyle(element);
-            frames.push({
-              expanded,
-              opacity: Number(style.opacity),
-              duration: style.transitionDuration,
-            });
-          }
-          if (performance.now() - start < 500) requestAnimationFrame(sample);
-          else resolve();
-        }
-        requestAnimationFrame(sample);
-      });
-      return frames;
-    });
-    await toggle.click();
-    const frames = await samples;
+  const trigger = page.getByRole("button", { name: "Arguments", exact: true });
 
-    const outgoing = attempt % 2 !== 0;
-    const fading = frames.filter((frame) => frame.expanded === outgoing);
-    expect(
-      fading.some(
-        (frame, index) =>
-          index > 0 && fading[index - 1].opacity < 0.2 && frame.opacity > 0.8,
-      ),
-      "Outgoing Arguments control flashed back to opaque",
-    ).toBe(false);
-    expect(
-      frames.some(
-        (frame) => frame.expanded !== outgoing && frame.opacity > 0.8,
-      ),
-    ).toBe(true);
-    const entering = frames.filter((frame) => frame.expanded !== outgoing);
-    expect(
-      entering.some(
-        (frame, index) =>
-          index > 0 && entering[index - 1].opacity > 0.8 && frame.opacity < 0.2,
-      ),
-    ).toBe(false);
-    await expect(toggle).toHaveAttribute(
-      "aria-expanded",
-      attempt % 2 === 0 ? "true" : "false",
-    );
-    if (attempt === 0)
-      await page
-        .getByRole("textbox", { name: "Add argument" })
-        .fill("preserved entry");
-    if (attempt === 2)
-      await expect(
-        page.getByRole("textbox", { name: "Add argument" }),
-      ).toHaveValue("preserved entry");
+  for (const close of ["Done", "Escape", "Close arguments", "outside"]) {
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Arguments", exact: true });
+    const input = dialog.getByRole("textbox", { name: "Add argument" });
+    await expect(dialog).toBeVisible();
+    if (close !== "Done") await expect(input).toHaveValue("preserved entry");
+    await input.fill("preserved entry");
+
+    if (close === "Escape") await page.keyboard.press("Escape");
+    else if (close === "outside") await page.mouse.click(5, 5);
+    else await dialog.getByRole("button", { name: close, exact: true }).click();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveText("Arguments (1)");
   }
+
+  await trigger.click();
+  await expect(page.getByRole("textbox", { name: "Add argument" })).toHaveValue(
+    "preserved entry",
+  );
 });

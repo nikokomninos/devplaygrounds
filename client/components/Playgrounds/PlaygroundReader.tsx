@@ -63,6 +63,7 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
     return () => observer.disconnect();
   }, [playground.description]);
   const [argumentEntry, setArgumentEntry] = useState("");
+  const [argumentsOpen, setArgumentsOpen] = useState(false);
   const [argumentError, setArgumentError] = useState("");
   const [resetOpen, setResetOpen] = useState(false);
   const resetButton = useRef<HTMLButtonElement>(null);
@@ -90,6 +91,7 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
       setArgumentEntry("");
       setArgumentError("");
     } catch (error) {
+      setArgumentsOpen(true);
       setArgumentError(
         error instanceof Error ? error.message : "Invalid arguments.",
       );
@@ -300,14 +302,23 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
             accountId={userId ?? null}
             source={source}
             arguments={argumentText}
+            onArgumentsError={(message) => {
+              setArgumentError(message);
+              setArgumentsOpen(true);
+            }}
             playgroundId={playground.id}
             disabled={false}
             argumentsControl={
               <ArgumentControls
+                open={argumentsOpen}
+                onOpenChange={setArgumentsOpen}
                 values={argumentValues}
                 entry={argumentEntry}
                 bytes={new TextEncoder().encode(argumentText).length}
-                onEntryChange={setArgumentEntry}
+                onEntryChange={(value) => {
+                  setArgumentError("");
+                  setArgumentEntry(value);
+                }}
                 onAdd={addArgument}
                 onRemove={(index) => {
                   setArgs(

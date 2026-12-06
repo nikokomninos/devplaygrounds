@@ -134,6 +134,7 @@ test.describe("draft execution with the Linux worker", () => {
         await page
           .getByRole("textbox", { name: "Add argument" })
           .fill("Ada Lovelace");
+        await page.getByRole("button", { name: "Done", exact: true }).click();
         const accepted = page.waitForResponse(
           (response) =>
             response.url().endsWith("/api/executions") &&

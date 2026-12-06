@@ -75,6 +75,22 @@ function mount(initial: typeof playground | null = playground) {
   );
 }
 
+async function closeArguments() {
+  if (screen.queryByRole("dialog", { name: "Arguments" })) {
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("alertdialog", { hidden: true }),
+      ).not.toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Arguments" }),
+      ).not.toBeInTheDocument(),
+    );
+  }
+}
+
 test("the terminal can collapse without unmounting its output host", async () => {
   mount();
   const toggle = screen.getByRole("button", { name: /^Terminal$/ });
@@ -94,6 +110,7 @@ test("the terminal can collapse without unmounting its output host", async () =>
 });
 
 async function openMetadata() {
+  await closeArguments();
   if (!screen.queryByRole("dialog"))
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
 }
@@ -145,7 +162,7 @@ test("argument chips preserve literal values, order, duplicates, and pending tex
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
   await screen.findByRole("textbox", { name: "Add argument" });
-  const input = screen.getByRole("textbox", { name: "Add argument" });
+  let input = screen.getByRole("textbox", { name: "Add argument" });
 
   for (const value of ["--name", "Ada Lovelace", "--name", 'a"b\\c']) {
     fireEvent.change(input, { target: { value } });
@@ -161,11 +178,14 @@ test("argument chips preserve literal values, order, duplicates, and pending tex
     screen.getByRole("button", { name: "Remove argument 3: --name" }),
   );
   fireEvent.change(input, { target: { value: "$HOME" } });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
   expect(
     parseArguments(JSON.parse(fetch.mock.lastCall![1].body).arguments),
   ).toEqual(["--name", "Ada Lovelace", 'a"b\\c', "$HOME"]);
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  input = await screen.findByRole("textbox", { name: "Add argument" });
   expect(input).toHaveValue("");
   expect(screen.queryByText(/Separate arguments with/)).not.toBeInTheDocument();
 });
@@ -184,8 +204,11 @@ test("argument entry preserves limits and supports explicit empty arguments", as
   );
   const input = screen.getByRole("textbox", { name: "Add argument" });
   fireEvent.change(input, { target: { value: "x".repeat(4096) } });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(screen.getByText("Use at most 4,096 UTF-8 bytes.")).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByText("Use at most 4,096 UTF-8 bytes.")).toBeVisible(),
+  );
   expect(input).toHaveValue("x".repeat(4096));
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -207,11 +230,14 @@ test("argument chips reopen saved quoting and preserve entry typed during a save
   expect(
     screen.getByRole("button", { name: "Remove argument 1: Ada Lovelace" }),
   ).toBeInTheDocument();
-  const input = screen.getByRole("textbox", { name: "Add argument" });
+  let input = screen.getByRole("textbox", { name: "Add argument" });
   fireEvent.change(input, { target: { value: "submitted" } });
   fireEvent.keyDown(input, { key: "Enter" });
   expect(input).toHaveValue("");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  input = await screen.findByRole("textbox", { name: "Add argument" });
   fireEvent.change(input, { target: { value: "later" } });
   await act(async () =>
     finish(
@@ -223,6 +249,7 @@ test("argument chips reopen saved quoting and preserve entry typed during a save
     ),
   );
   expect(input).toHaveValue("later");
+  await closeArguments();
   expect(screen.getByText("Unsaved changes")).toBeVisible();
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
@@ -239,6 +266,7 @@ test("pending saves keep fields editable and preserve edits typed after submissi
   vi.stubGlobal("fetch", fetch);
   mount();
   await changeTitle("Submitted");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await openMetadata();
   expect(screen.getByLabelText("Title")).toBeEnabled();
@@ -252,6 +280,7 @@ test("pending saves keep fields editable and preserve edits typed after submissi
     screen.getByRole("heading", { name: "Submitted later" }),
   ).toBeVisible();
 
+  await closeArguments();
   expect(screen.getByText("Unsaved changes")).toBeVisible();
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
@@ -270,6 +299,7 @@ test("first save changes the URL without losing newer documentation edits", asyn
 
   mount(null);
   await cancelMetadata();
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await userEvent.type(await documentationEditor(), "Newer text");
 
@@ -293,6 +323,7 @@ test("first save changes the URL without losing newer documentation edits", asyn
   expect(window.location.pathname).toBe(`/playgrounds/${playground.id}/edit`);
   expect(await documentationEditor()).toHaveValue("Newer text");
 
+  await closeArguments();
   expect(screen.getByText("Unsaved changes")).toBeVisible();
 });
 
@@ -309,6 +340,7 @@ test("conflicts preserve edits and require confirmation before reloading", async
   vi.stubGlobal("fetch", fetch);
   mount();
   await changeTitle("Binary search local");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Changed in another tab.",
@@ -367,9 +399,11 @@ test("retry after a lost create response reuses identity before saving newer con
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await changeTitle("Original");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("connection");
   await changeTitle("Newer");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
   const first = JSON.parse(fetch.mock.calls[0][1].body);
@@ -393,6 +427,7 @@ test("recovering a draft changed in another tab never automatically overwrites i
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await changeTitle("Local work");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "changed in another tab",
@@ -421,6 +456,7 @@ test("a late create response cannot rewrite the destination URL after leaving", 
 
   const view = mount(null);
   await cancelMetadata();
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   view.unmount();
   window.history.replaceState(null, "", "/dashboard");
@@ -436,6 +472,7 @@ test("a fresh new-playground navigation starts a blank editor rather than a pres
 
   const view = mount(null);
   await changeTitle("First draft");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
     expect(window.location.pathname).toContain(playground.id),
@@ -463,6 +500,7 @@ test("failed conflict reload never unlocks saving over the recovered version", a
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await changeTitle("Local work");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await userEvent.click(
     await screen.findByRole("button", { name: "Reload saved version" }),
@@ -504,6 +542,7 @@ test("Activity hiding invalidates pending work and does not restore a stuck savi
 
   const view = render(scene("visible"));
   await changeTitle("Local draft");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   view.rerender(scene("hidden"));
   window.history.replaceState(null, "", "/dashboard");
@@ -532,6 +571,7 @@ test("expired sessions keep edits and offer sign-in in another tab", async () =>
 
   mount();
   await changeTitle("Binary search local");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(
     await screen.findByRole("link", { name: "Sign in in another tab" }),
@@ -599,6 +639,7 @@ test("UTF-8 byte limits are validated before sending a save", async () => {
     target: { value: "é".repeat(32_769) },
   });
 
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Check the fields",
@@ -635,6 +676,7 @@ test("server validation allows corrected first-save content and normalization cl
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await changeTitle("Original");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByText("Server rule.")).toBeVisible();
   await openMetadata();
@@ -801,6 +843,7 @@ test("first-save responses preserve metadata applied during the request after in
   vi.stubGlobal("fetch", fetch);
   mount(null);
   await cancelMetadata();
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   const submitted = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
   await changeTitle("Applied while saving");
@@ -816,6 +859,7 @@ test("first-save responses preserve metadata applied during the request after in
 
   expect(await documentationEditor()).toHaveValue("");
 
+  await closeArguments();
   expect(screen.getByText("Unsaved changes")).toBeVisible();
 });
 
@@ -934,20 +978,19 @@ test("pending deletion blocks saves and a hidden editor ignores its late respons
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
-test("the collapsed Arguments label waits for expanded controls to leave", async () => {
+test("arguments dialog preserves pending input and restores trigger focus", async () => {
   mount();
-  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
-  await screen.findByRole("textbox", { name: "Add argument" });
-
+  const trigger = screen.getByRole("button", { name: "Arguments" });
+  await userEvent.click(trigger);
+  const entry = await screen.findByRole("textbox", { name: "Add argument" });
+  await userEvent.type(entry, "pending");
+  await closeArguments();
+  expect(trigger).toHaveTextContent("Arguments (1)");
+  expect(trigger).toHaveFocus();
+  await userEvent.click(trigger);
   expect(
-    screen.queryByText("Arguments", { exact: true }),
-  ).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
-  await screen.findByText("Arguments", { exact: true });
-
-  expect(
-    screen.queryByRole("textbox", { name: "Add argument" }),
-  ).not.toBeInTheDocument();
+    await screen.findByRole("textbox", { name: "Add argument" }),
+  ).toHaveValue("pending");
 });
 
 async function documentationEditor() {
@@ -1026,6 +1069,7 @@ test("publishing requires saved edits and unpublishing retains local changes", a
   );
   vi.stubGlobal("fetch", fetch);
   mount();
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Publish" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Publish playground" }),
@@ -1046,6 +1090,7 @@ test("publishing requires saved edits and unpublishing retains local changes", a
   expect(screen.getByLabelText("C++ source code")).toHaveValue(
     "local experiment",
   );
+  await closeArguments();
   expect(screen.getByText("Unsaved changes")).toBeVisible();
 });
 
@@ -1135,6 +1180,7 @@ test("publication validation errors preserve saved visibility and local content"
     ),
   );
   mount();
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Publish" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Publish playground" }),
@@ -1212,8 +1258,10 @@ test("published Update confirms and Cancel or Escape preserves edits and pending
     await screen.findByRole("textbox", { name: "Add argument" }),
     { target: { value: "pending argument" } },
   );
+  await closeArguments();
   const update = screen.getByRole("button", { name: "Update" });
 
+  await closeArguments();
   await userEvent.click(update);
 
   expect(
@@ -1230,16 +1278,19 @@ test("published Update confirms and Cancel or Escape preserves edits and pending
   );
 
   expect(update).toHaveFocus();
-  expect(screen.getByRole("textbox", { name: "Add argument" })).toHaveValue(
-    "pending argument",
-  );
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  expect(
+    await screen.findByRole("textbox", { name: "Add argument" }),
+  ).toHaveValue("pending argument");
   expect(
     screen.queryByRole("button", { name: /Remove argument/ }),
   ).not.toBeInTheDocument();
+  await closeArguments();
   expect(screen.getByLabelText("C++ source code")).toHaveValue(
     "updated source",
   );
 
+  await closeArguments();
   await userEvent.click(update);
   await userEvent.keyboard("{Escape}");
   await waitFor(() =>
@@ -1247,9 +1298,10 @@ test("published Update confirms and Cancel or Escape preserves edits and pending
   );
 
   expect(fetch).not.toHaveBeenCalled();
-  expect(screen.getByRole("textbox", { name: "Add argument" })).toHaveValue(
-    "pending argument",
-  );
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  expect(
+    await screen.findByRole("textbox", { name: "Add argument" }),
+  ).toHaveValue("pending argument");
 });
 
 test("published shortcuts confirm one snapshot and preserve later edits", async () => {
@@ -1297,6 +1349,7 @@ test("published shortcuts confirm one snapshot and preserve later edits", async 
   );
 
   expect(source).toHaveValue("newer local edit");
+  await closeArguments();
   expect(screen.getByText("Unsaved changes")).toBeVisible();
   expect(window.open).not.toHaveBeenCalled();
 
@@ -1323,22 +1376,20 @@ test("published updates validate pending arguments before confirmation and consu
   vi.stubGlobal("fetch", fetch);
   mount({ ...playground, status: "PUBLISHED" });
   await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
-  const entry = await screen.findByRole("textbox", { name: "Add argument" });
+  let entry = await screen.findByRole("textbox", { name: "Add argument" });
   fireEvent.change(entry, { target: { value: "x".repeat(4097) } });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
 
+  await screen.findByRole("dialog", { name: "Arguments" });
+  entry = await screen.findByRole("textbox", { name: "Add argument" });
   expect(
-    screen.getByRole("alertdialog", { name: "Cannot update playground" }),
-  ).toHaveTextContent("Arguments (Arguments): Use at most 4,096 UTF-8 bytes.");
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await screen.findByText("Use at most 4,096 UTF-8 bytes."),
+  ).toBeInTheDocument();
   expect(entry).toHaveValue("x".repeat(4097));
   expect(fetch).not.toHaveBeenCalled();
-
-  await userEvent.click(screen.getByRole("button", { name: "Close" }));
-  await waitFor(() =>
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
-  );
   fireEvent.change(entry, { target: { value: "pending argument" } });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Update playground" }),
@@ -1350,10 +1401,18 @@ test("published updates validate pending arguments before confirmation and consu
   expect(JSON.parse(String(fetch.mock.calls[0][1].body)).arguments).toBe(
     '"pending argument"',
   );
+  expect(screen.getByText("Saved", { exact: true })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  entry = await screen.findByRole("textbox", { name: "Add argument" });
   expect(entry).toHaveValue("");
-  expect(
-    screen.getByRole("button", { name: "Remove argument 1: pending argument" }),
-  ).toBeVisible();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", {
+        name: "Remove argument 1: pending argument",
+      }),
+    ).toBeVisible(),
+  );
+  await closeArguments();
   expect(screen.getByText("Saved", { exact: true })).toBeVisible();
 });
 
@@ -1367,6 +1426,7 @@ test.each(["different-account", null])(
     fireEvent.change(screen.getByLabelText("C++ source code"), {
       target: { value: "private edit" },
     });
+    await closeArguments();
     await userEvent.click(screen.getByRole("button", { name: "Update" }));
     auth.userId = userId;
     view.rerender(
@@ -1406,6 +1466,7 @@ test("hiding the editor cancels a published update confirmation", async () => {
   fireEvent.change(screen.getByLabelText("C++ source code"), {
     target: { value: "retained edit" },
   });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
 
   await act(async () => view.rerender(scene("hidden")));
@@ -1431,6 +1492,7 @@ test("failed published updates preserve edits and require confirmation on retry"
   fireEvent.change(screen.getByLabelText("C++ source code"), {
     target: { value: "retained edit" },
   });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Update playground" }),
@@ -1441,6 +1503,7 @@ test("failed published updates preserve edits and require confirmation on retry"
 
   expect(screen.getByText("Try again later.")).toBeVisible();
   expect(screen.getByLabelText("C++ source code")).toHaveValue("retained edit");
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
 
   expect(
@@ -1460,6 +1523,7 @@ test("Publish lists all missing fields in a Close-only dialog before confirmatio
     source: " ",
   });
 
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 
   const dialog = screen.getByRole("alertdialog", {
@@ -1501,6 +1565,7 @@ test("published Update reports multiple missing fields before confirmation and p
   fireEvent.change(screen.getByLabelText("C++ source code"), {
     target: { value: " " },
   });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
 
   const dialog = screen.getByRole("alertdialog", {
@@ -1526,7 +1591,7 @@ test("published Update reports multiple missing fields before confirmation and p
 });
 
 test.each(["Publish", "Update"])(
-  "%s server validation errors use the same Close-only dialog",
+  "%s argument validation failures open Arguments and preserve other field errors",
   async (action) => {
     const fetch = vi.fn(async () =>
       Response.json(
@@ -1562,36 +1627,19 @@ test.each(["Publish", "Update"])(
     await userEvent.click(
       screen.getByRole("button", { name: `${action} playground` }),
     );
-    const dialog = await screen.findByRole("alertdialog", {
-      name:
-        action === "Publish"
-          ? "Cannot publish playground"
-          : "Cannot update playground",
-    });
-
-    expect(dialog).toHaveTextContent(
+    const dialog = await screen.findByRole("dialog", { name: "Arguments" });
+    expect(
+      within(dialog).getByText("Use at most 64 arguments."),
+    ).toBeInTheDocument();
+    await closeArguments();
+    expect(screen.getByRole("alert")).toHaveTextContent(
       "Title (Settings): Use at most 120 characters.",
     );
-    expect(dialog).toHaveTextContent(
+    expect(screen.getByRole("alert")).toHaveTextContent(
       "Tags (Settings): Use 2–30 letters, digits, underscores, or hyphens per tag.",
     );
-    expect(dialog).toHaveTextContent(
-      "Arguments (Arguments): Use at most 64 arguments.",
-    );
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(within(dialog).getAllByRole("button")).toHaveLength(1);
-
-    // Let the preceding confirmation fully leave before checking error-dialog focus.
-    await waitFor(() =>
-      expect(screen.getAllByRole("alertdialog")).toHaveLength(1),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
-    );
-
     expect(fetch).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: action })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Arguments" })).toHaveFocus();
     expect(screen.getByLabelText("C++ source code")).toHaveValue(
       action === "Update" ? "retained edits" : playground.source,
     );
@@ -1616,6 +1664,7 @@ test("server-rejected published updates preserve pending argument text outside c
   await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
   const entry = await screen.findByRole("textbox", { name: "Add argument" });
   fireEvent.change(entry, { target: { value: "keep pending" } });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Update playground" }),
@@ -1705,6 +1754,7 @@ test("an uncertain first save keeps language selection locked", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("lost response")));
   mount(null);
   await applyMetadata();
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled(),
@@ -1732,6 +1782,7 @@ test("arguments alone require confirmation and same-language Apply preserves the
   await openMetadata();
   await applyMetadata();
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
   expect(
     screen.getByRole("button", { name: "Remove argument 1: keep" }),
   ).toBeInTheDocument();

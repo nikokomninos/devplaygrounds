@@ -10,6 +10,7 @@ import "@xterm/xterm/css/xterm.css";
 
 interface ExecutionTerminalProps {
   argumentsControl: ReactNode;
+  onArgumentsError?: (message: string) => void;
   accountId: string | null;
   source: string;
   language?: string;
@@ -536,7 +537,14 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
     setError("");
 
     try {
-      parseArguments(captured.arguments);
+      try {
+        parseArguments(captured.arguments);
+      } catch (failure) {
+        props.onArgumentsError?.(
+          failure instanceof Error ? failure.message : "Invalid arguments.",
+        );
+        return;
+      }
 
       if (new TextEncoder().encode(captured.source).length > 65536)
         throw new Error("Source must use at most 65,536 UTF-8 bytes.");

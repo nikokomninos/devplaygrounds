@@ -50,6 +50,17 @@ function mount(args = "") {
   );
 }
 
+async function closeArguments() {
+  if (screen.queryByRole("dialog", { name: "Arguments" })) {
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Arguments" }),
+      ).not.toBeInTheDocument(),
+    );
+  }
+}
+
 test("Reset needs changes and explicit confirmation, then restores code and editor focus", async () => {
   mount();
   const reset = screen.getByRole("button", { name: "Reset" });
@@ -57,6 +68,7 @@ test("Reset needs changes and explicit confirmation, then restores code and edit
 
   expect(reset).toBeDisabled();
   fireEvent.change(editor, { target: { value: "// experiment" } });
+  await closeArguments();
   await userEvent.click(reset);
 
   await waitFor(() =>
@@ -73,6 +85,7 @@ test("Reset needs changes and explicit confirmation, then restores code and edit
 
   expect(editor).toHaveValue("// experiment");
   expect(reset).toHaveFocus();
+  await closeArguments();
   await userEvent.click(reset);
   await userEvent.click(
     screen.getByRole("button", { name: "Reset playground" }),
@@ -95,6 +108,7 @@ test.each(["Escape", "close icon", "outside click"])(
     await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
     const entry = await screen.findByRole("textbox", { name: "Add argument" });
     await userEvent.type(entry, "pending");
+    await closeArguments();
     const reset = screen.getByRole("button", { name: "Reset" });
     await userEvent.click(reset);
 
@@ -112,11 +126,14 @@ test.each(["Escape", "close icon", "outside click"])(
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(editor).toHaveValue("// keep me");
-    expect(entry).toHaveValue("pending");
+    expect(reset).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+    expect(
+      await screen.findByRole("textbox", { name: "Add argument" }),
+    ).toHaveValue("pending");
     expect(
       screen.getByRole("button", { name: "Remove argument 1: saved" }),
     ).toBeInTheDocument();
-    expect(reset).toHaveFocus();
   },
 );
 
@@ -124,7 +141,7 @@ test("Reset compares argument values and order, preserving duplicates and empty 
   mount("'one' one ''");
   const reset = screen.getByRole("button", { name: "Reset" });
   await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
-  const entry = await screen.findByRole("textbox", { name: "Add argument" });
+  let entry = await screen.findByRole("textbox", { name: "Add argument" });
   const add = screen.getByRole("button", { name: "Add argument" });
 
   // Removing and re-adding the empty value normalizes quoting without changing values.
@@ -143,6 +160,7 @@ test("Reset compares argument values and order, preserving duplicates and empty 
   await userEvent.click(add);
   expect(reset).toBeEnabled();
   await userEvent.type(entry, " ");
+  await closeArguments();
   await userEvent.click(reset);
   await userEvent.click(
     screen.getByRole("button", { name: "Reset playground" }),
@@ -151,6 +169,8 @@ test("Reset compares argument values and order, preserving duplicates and empty 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
 
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  entry = await screen.findByRole("textbox", { name: "Add argument" });
   expect(entry).toHaveValue("");
   expect(
     screen.getByRole("button", { name: "Remove argument 2: one" }),
@@ -169,19 +189,23 @@ test("Reset compares argument values and order, preserving duplicates and empty 
 test("cancelling keeps argument errors; confirming clears errors and pending input", async () => {
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
-  const entry = await screen.findByRole("textbox", { name: "Add argument" });
+  let entry = await screen.findByRole("textbox", { name: "Add argument" });
   fireEvent.change(entry, { target: { value: "invalid\0argument" } });
   await userEvent.click(screen.getByRole("button", { name: "Add argument" }));
   const error = screen.getByRole("alert").textContent;
 
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Reset" }));
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  entry = await screen.findByRole("textbox", { name: "Add argument" });
   expect(entry).toHaveValue("invalid\0argument");
   expect(screen.getByRole("alert")).toHaveTextContent(error!);
 
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Reset" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Reset playground" }),
@@ -189,6 +213,8 @@ test("cancelling keeps argument errors; confirming clears errors and pending inp
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  entry = await screen.findByRole("textbox", { name: "Add argument" });
   expect(entry).toHaveValue("");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
@@ -197,6 +223,7 @@ test("dismissal focuses the editor if Reset became disabled while open", async (
   mount();
   const editor = screen.getByRole("textbox", { name: "C++ source code" });
   fireEvent.change(editor, { target: { value: "// experiment" } });
+  await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Reset" }));
   fireEvent.change(editor, { target: { value: playground.source } });
   await userEvent.keyboard("{Escape}");
@@ -258,3 +285,31 @@ test.each([false, true])(
     expect(preview).toHaveFocus();
   },
 );
+
+test("Run opens argument errors and removing an argument clears the warning", async () => {
+  mount(Array.from({ length: 64 }, () => "one").join(" "));
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  fireEvent.change(
+    await screen.findByRole("textbox", { name: "Add argument" }),
+    { target: { value: "pending" } },
+  );
+  await closeArguments();
+  expect(screen.getByRole("button", { name: "Arguments" })).toHaveTextContent(
+    "Arguments (65)",
+  );
+  await userEvent.click(screen.getByRole("button", { name: /^Run$/ }));
+  await screen.findByRole("dialog", { name: "Arguments" });
+  expect(screen.getByRole("alert")).toHaveTextContent("64 arguments");
+  await closeArguments();
+  expect(screen.getByText("Check arguments")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Arguments" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Remove argument 1: one" }),
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await closeArguments();
+  expect(screen.queryByText("Check arguments")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Arguments" })).toHaveTextContent(
+    "Arguments (64)",
+  );
+});

@@ -77,6 +77,7 @@ test.describe("public playground readers", () => {
           }),
         ).toBeVisible();
         await argumentsInput.fill("pending argument");
+        await page.getByRole("button", { name: "Done", exact: true }).click();
 
         for (const dismissal of [
           "Cancel",
@@ -102,7 +103,11 @@ test.describe("public playground readers", () => {
 
           await expect(dialog).toHaveCount(0);
           await expect(reset).toBeFocused();
+          await page
+            .getByRole("button", { name: "Arguments", exact: true })
+            .click();
           await expect(argumentsInput).toHaveValue("pending argument");
+          await page.getByRole("button", { name: "Done", exact: true }).click();
           await expect(page.locator(".view-lines")).toContainText(
             "temporary reader experiment",
           );
@@ -115,7 +120,11 @@ test.describe("public playground readers", () => {
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(editor).toBeFocused();
         await expect(reset).toBeDisabled();
+        await page
+          .getByRole("button", { name: "Arguments", exact: true })
+          .click();
         await expect(argumentsInput).toHaveValue(originalArguments);
+        await page.getByRole("button", { name: "Done", exact: true }).click();
         await expect
           .poll(() => page.locator(".view-lines").innerText())
           .toBe(loaded);
@@ -512,6 +521,7 @@ test("anonymous readers run temporary code and keep output private", async ({
     .getByRole("textbox", { name: "Add argument" })
     .fill("reader argument");
   await page.getByRole("button", { name: "Add argument", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   const submission = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/executions") &&

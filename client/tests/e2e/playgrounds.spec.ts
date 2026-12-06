@@ -126,6 +126,7 @@ test.describe("authenticated private drafts", () => {
           await page.getByRole("button", { name: "Add argument" }).click();
         }
 
+        await page.getByRole("button", { name: "Done", exact: true }).click();
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page).toHaveURL(/\/playgrounds\/[^/]+\/edit$/);
         id = page.url().split("/").at(-2);
@@ -164,6 +165,7 @@ test.describe("authenticated private drafts", () => {
           page.getByRole("button", { name: "Remove argument 2: Ada Lovelace" }),
         ).toBeVisible();
 
+        await page.getByRole("button", { name: "Done", exact: true }).click();
         if (!mobile) {
           for (const theme of ["Light", "Dark"]) {
             await page.getByRole("button", { name: "Choose theme" }).click();

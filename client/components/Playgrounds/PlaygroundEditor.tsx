@@ -56,6 +56,15 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
   const [metadataDirty, setMetadataDirty] = useState(false);
   const editor = usePlaygroundEditor(initial, accountId, metadataOpen);
   const language = useLanguage(editor.values.language);
+  const [argumentsOpen, setArgumentsOpen] = useState(false);
+  const [argumentFailure, setArgumentFailure] = useState<{
+    text: string;
+    message: string;
+  } | null>(null);
+  const argumentRunError =
+    argumentFailure?.text === editor.argumentText
+      ? argumentFailure.message
+      : "";
   const [preview, setPreview] = useState(true);
   const router = useRouter();
   const reduceMotion = useReducedMotion();
@@ -65,6 +74,14 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
 
     return () => setDirty(false);
   }, [editor.dirty, metadataDirty, setDirty]);
+
+  const [argumentProblem, setArgumentProblem] = useState(editor.problem);
+
+  if (editor.problem !== argumentProblem) {
+    setArgumentProblem(editor.problem);
+
+    if (editor.problem?.errors?.arguments) setArgumentsOpen(true);
+  }
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -385,6 +402,10 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             accountId={accountId}
             source={editor.values.source}
             arguments={editor.argumentText}
+            onArgumentsError={(message) => {
+              setArgumentFailure({ text: editor.argumentText, message });
+              setArgumentsOpen(true);
+            }}
             playgroundId={editor.saved?.id}
             disabled={
               editor.accountChanged ||
@@ -393,14 +414,29 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
             }
             argumentsControl={
               <ArgumentControls
+                open={argumentsOpen}
+                onOpenChange={setArgumentsOpen}
                 values={editor.argumentValues}
                 entry={editor.argumentEntry}
                 bytes={editor.argumentBytes}
-                onEntryChange={editor.setArgumentEntry}
+                onEntryChange={(value) => {
+                  setArgumentFailure(null);
+                  editor.setArgumentEntry(value);
+                }}
                 onAdd={editor.addArgument}
                 onRemove={editor.removeArgument}
-                invalid={Boolean(editor.problem?.errors?.arguments)}
-                error={fieldMessage("arguments")}
+                invalid={Boolean(
+                  argumentRunError || editor.problem?.errors?.arguments,
+                )}
+                error={
+                  argumentRunError ? (
+                    <p role="alert" className="text-xs">
+                      {argumentRunError}
+                    </p>
+                  ) : (
+                    fieldMessage("arguments")
+                  )
+                }
               />
             }
           />

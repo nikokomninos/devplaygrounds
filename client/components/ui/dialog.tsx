@@ -58,12 +58,13 @@ function DialogContent({
   className,
   children,
   closeLabel = "Close",
+  forceMount,
   ...props
 }: DialogContentProps) {
   const reduce = useReducedMotion();
 
   return (
-    <DialogPortal>
+    <DialogPortal forceMount={forceMount}>
       <DialogOverlay />
       <Surface
         // Keep Motion on its JS path: native modal animations restart in Firefox.

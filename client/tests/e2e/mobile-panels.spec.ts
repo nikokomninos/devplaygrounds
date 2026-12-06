@@ -125,11 +125,16 @@ for (const theme of ["light", "dark"]) {
       const entry = page.getByRole("textbox", { name: "Add argument" });
       await entry.fill("reader edit");
       await expect(entry).toBeFocused();
+      await page.getByRole("button", { name: "Done", exact: true }).click();
       await page.getByRole("button", { name: "Reset", exact: true }).click();
       await page
         .getByRole("button", { name: "Reset playground", exact: true })
         .click();
+      await page
+        .getByRole("button", { name: "Arguments", exact: true })
+        .click();
       await expect(entry).toHaveValue("");
+      await page.getByRole("button", { name: "Done", exact: true }).click();
       await expect(
         page.getByRole("button", { name: "Terminal", exact: true }),
       ).toHaveAttribute("aria-expanded", "true");
@@ -275,6 +280,7 @@ for (const theme of ["light", "dark"]) {
       const entry = page.getByRole("textbox", { name: "Add argument" });
       await entry.fill("pending argument");
       await expect(entry).toBeFocused();
+      await page.getByRole("button", { name: "Done", exact: true }).click();
       await page.setViewportSize({ width: 1280, height: 900 });
       expect((await docs.boundingBox())!.height).toBe(
         (await source.boundingBox())!.height,
@@ -286,7 +292,11 @@ for (const theme of ["light", "dark"]) {
         useInnerText: true,
       });
       await page.getByRole("button", { name: "Close Editor settings" }).click();
+      await page
+        .getByRole("button", { name: "Arguments", exact: true })
+        .click();
       await expect(entry).toHaveValue("pending argument");
+      await page.getByRole("button", { name: "Done", exact: true }).click();
     });
   });
 }

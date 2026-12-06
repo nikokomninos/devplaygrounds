@@ -126,6 +126,18 @@ export function usePlaygroundEditor(
       return message ? [`${fields[field] ?? field}: ${message}`] : [];
     });
 
+    if (errors?.arguments) {
+      setProblem({
+        type: "about:blank",
+        title: "Invalid arguments",
+        status: 400,
+        code: "validation_error",
+        detail: messages.join("\n\n"),
+        errors,
+      });
+      return;
+    }
+
     setProblem(null);
 
     void confirm(
