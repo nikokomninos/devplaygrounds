@@ -97,7 +97,7 @@ export default function LandingPreview() {
           </p>
         </div>
         <div className="min-w-0">
-          <div className="p-5 sm:p-7 lg:px-9">
+          <div className="p-5 sm:p-7 lg:p-9">
             <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
               <h3>Code · C++23</h3>
               <span>main.cpp</span>
