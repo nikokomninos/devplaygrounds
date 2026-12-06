@@ -17,6 +17,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Icon } from "@iconify/react/offline";
+import brandGithubIcon from "@iconify-icons/tabler/brand-github";
 import menu2Icon from "@iconify-icons/tabler/menu-2";
 import Logo from "./Logo";
 import ThemeMenu from "./ThemeMenu";
@@ -112,6 +113,18 @@ export default function TopNavClient({
     return () => document.removeEventListener("click", closeOnLink, true);
   }, [isMobileOpen]);
 
+  const githubLink = (
+    <a
+      href="https://github.com/nikokomninos/devplaygrounds"
+      aria-label="View project on GitHub"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:size-8"
+    >
+      <Icon icon={brandGithubIcon} width={16} height={16} aria-hidden="true" />
+    </a>
+  );
+
   return (
     <MobileSearchContext.Provider
       value={{
@@ -159,6 +172,8 @@ export default function TopNavClient({
               <TopNavEntry href="/browse">Browse</TopNavEntry>
               {!landing && dashboard}
             </div>
+            <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
+            {githubLink}
             <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
             <ThemeMenu />
             {account}
@@ -298,6 +313,9 @@ export default function TopNavClient({
                     <MobileNavEntry href="/browse">Browse</MobileNavEntry>
                     {!landing && mobileDashboard}
 
+                    <div className="border-b border-border py-2">
+                      {githubLink}
+                    </div>
                     <MobileNavDropdown label="Theme">
                       {["Light", "Dark", "System"].map((label) => (
                         <button
