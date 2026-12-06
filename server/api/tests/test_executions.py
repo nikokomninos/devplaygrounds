@@ -66,6 +66,19 @@ class ExecutionTests(ExecutionAPIContext, TestCase):
         self.assertEqual(claim.json()["source"], "print('你好')\n")
         self.assertEqual(claim.json()["arguments"], ["Ada Lovelace", ""])
 
+    def test_javascript_execution_claim_preserves_language_source_and_arguments(self):
+        response = self.client.post("/api/executions", {
+            "language": "javascript", "source": "console.log('你好')\n", "arguments": '"Ada Lovelace" ""',
+        }, format="json")
+
+        self.assertEqual(response.status_code, 202, response.content)
+        claim = self.claim()
+
+        self.assertEqual(claim.status_code, 200, claim.content)
+        self.assertEqual(claim.json()["language"], "javascript")
+        self.assertEqual(claim.json()["source"], "console.log('你好')\n")
+        self.assertEqual(claim.json()["arguments"], ["Ada Lovelace", ""])
+
     def test_terminal_ticket_is_bound_to_the_requesting_editor(self):
         from django.core import signing
 

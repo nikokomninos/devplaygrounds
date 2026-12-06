@@ -1781,3 +1781,25 @@ test("saved Python retains its runtime label and source when the catalog is unav
   ).toHaveValue('print("saved")\n');
   expect(screen.getByText("main.py · Python 3.14")).toBeVisible();
 });
+
+test("saved JavaScript retains its runtime label and source when the catalog is unavailable", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  render(
+    <LanguagesProvider>
+      <NavigationGuard>
+        <PlaygroundEditor
+          initial={{
+            ...playground,
+            language: "javascript",
+            source: 'console.log("saved")\n',
+          }}
+          accountId="author"
+        />
+      </NavigationGuard>
+    </LanguagesProvider>,
+  );
+  expect(
+    screen.getByRole("textbox", { name: "JavaScript source code" }),
+  ).toHaveValue('console.log("saved")\n');
+  expect(screen.getByText("main.mjs · JavaScript (Node.js 26)")).toBeVisible();
+});

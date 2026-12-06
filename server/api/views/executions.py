@@ -205,7 +205,13 @@ class ExecutionSubmitView(ExecutionAPIView):
             if outstanding.filter(peer_ip=peer).count() >= 3 or recent.filter(peer_ip=peer).count() >= 30 or recent.filter(**requester).count() >= 10:
                 raise ExecutionLimited()
 
-            job = ExecutionJob.objects.create(toolchain="cpython-3.14.10" if language == "python" else "gcc-14.2.0-c++23", **requester, editor_session=editor, playground_id=playground_id, peer_ip=peer, created_at=now, last_seen_at=now, **values)
+            toolchain = {
+                "cpp": "gcc-14.2.0-c++23",
+                "python": "cpython-3.14.10",
+                "javascript": "node-26.14.0",
+            }[language]
+
+            job = ExecutionJob.objects.create(toolchain=toolchain, **requester, editor_session=editor, playground_id=playground_id, peer_ip=peer, created_at=now, last_seen_at=now, **values)
 
         return Response(public_job(job), status=202, headers={"Location": f"/api/executions/{job.id}"})
 

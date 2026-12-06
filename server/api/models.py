@@ -36,6 +36,7 @@ class Playground(models.Model):
     class Language(models.TextChoices):
         CPP = "cpp", "C++23"
         PYTHON = "python", "Python 3.14"
+        JAVASCRIPT = "javascript", "JavaScript (Node.js 26)"
 
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"

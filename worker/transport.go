@@ -92,7 +92,7 @@ func sessionHandler(key string) http.Handler {
 				Cols      uint16   `json:"cols"`
 			}
 
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 512*1024)).Decode(&start) != nil || (start.Language != "" && start.Language != "cpp" && start.Language != "python") || len(start.Source) > 65536 || len(start.Arguments) > 64 {
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 512*1024)).Decode(&start) != nil || (start.Language != "" && start.Language != "cpp" && start.Language != "python" && start.Language != "javascript") || len(start.Source) > 65536 || len(start.Arguments) > 64 {
 				http.Error(w, "Invalid source or arguments", http.StatusBadRequest)
 
 				return

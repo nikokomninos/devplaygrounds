@@ -11,6 +11,11 @@ LANGUAGES = {
         "editor_language": "python", "execution_available": True,
         "starter": 'print("Hello, world!")\n',
     },
+    "javascript": {
+        "key": "javascript", "name": "JavaScript", "label": "JavaScript (Node.js 26)", "filename": "main.mjs",
+        "editor_language": "javascript", "execution_available": True,
+        "starter": 'console.log("Hello, world!");\n',
+    },
 }
 
 

@@ -227,6 +227,18 @@ func runSession(work string) error {
 		if err != nil || strings.TrimSpace(string(version)) != "Python 3.14.10" {
 			return fmt.Errorf("expected CPython 3.14.10; provision the pinned runtime")
 		}
+	} else if request.Language == "javascript" {
+		filename = "main.mjs"
+		checkContext, checkCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer checkCancel()
+		versionCommand := exec.CommandContext(checkContext, "/opt/devplaygrounds/node/26.14.0/bin/node", "--version")
+		versionCommand.Env = []string{"PATH=/usr/bin:/bin", "LANG=C"}
+
+		version, err := versionCommand.Output()
+
+		if err != nil || strings.TrimSpace(string(version)) != "v26.14.0" {
+			return fmt.Errorf("expected Node.js 26.14.0; provision the pinned runtime")
+		}
 	} else if request.Language != "" && request.Language != "cpp" {
 		return fmt.Errorf("unsupported execution language")
 	}
@@ -294,7 +306,7 @@ func runSession(work string) error {
 
 	// The only shared mount is this session's size-bounded tmpfs, never the host root.
 	outcome := "SUCCESS"
-	if request.Language != "python" {
+	if request.Language == "" || request.Language == "cpp" {
 		compile := exec.Command("/usr/local/bin/nsjail", "--config", "/etc/devplaygrounds/compile.cfg", "--log", "/dev/null", "--bindmount", work+":/session", "--", "/usr/bin/g++-14", "-std=c++23", "-O0", "-fdiagnostics-color=never", "/session/main.cpp", "-o", "/session/program")
 		outcome, err = sessionPhase(ctx, compile, false, &remaining, encode, controls, nil)
 
@@ -306,13 +318,29 @@ func runSession(work string) error {
 	if outcome == "SUCCESS" {
 		unit := "playground-session-" + filepath.Base(work) + ".service"
 
-		if err := exec.Command("/usr/bin/systemctl", "set-property", "--runtime", unit, "MemoryMax=256M", "TasksMax=16").Run(); err != nil {
+		tasksMax := "TasksMax=16"
+
+		if request.Language == "javascript" {
+			tasksMax = "TasksMax=32"
+		}
+
+		if err := exec.Command("/usr/bin/systemctl", "set-property", "--runtime", unit, "MemoryMax=256M", tasksMax).Run(); err != nil {
 			return err
 		}
 
-		run := exec.Command("/usr/local/bin/nsjail", "--config", "/etc/devplaygrounds/run.cfg", "--log", "/dev/null", "--bindmount_ro", work+":/session", "--", "/usr/local/libexec/playground-terminal")
+		run := exec.Command("/usr/local/bin/nsjail", "--config", "/etc/devplaygrounds/run.cfg", "--log", "/dev/null", "--bindmount_ro", work+":/session")
+
+		if request.Language == "javascript" {
+			// V8 reserves code space beyond the separately enforced physical-memory budget.
+			run.Args = append(run.Args, "--rlimit_as", "4096")
+		}
+
+		run.Args = append(run.Args, "--", "/usr/local/libexec/playground-terminal")
+
 		if request.Language == "python" {
 			run.Args = append(run.Args, "/opt/devplaygrounds/python/3.14.10/bin/python3.14", "-I", "-S", "-B", "-u", "-X", "utf8", "/session/main.py")
+		} else if request.Language == "javascript" {
+			run.Args = append(run.Args, "/opt/devplaygrounds/node/26.14.0/bin/node", "--no-global-search-paths", "/session/main.mjs")
 		} else {
 			run.Args = append(run.Args, "/session/program")
 		}

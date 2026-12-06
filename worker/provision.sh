@@ -28,6 +28,7 @@ apt-get install -y --no-install-recommends \
   libprotobuf-dev protobuf-compiler libnl-route-3-dev flex bison golang-go
 test "$(g++-14 -dumpfullversion)" = 14.2.0
 bash ./provision-python.sh
+bash ./provision-node.sh
 build=$(mktemp -d)
 # Building nsjail needs temporary sources, not a permanent checkout in the worker.
 trap 'rm -rf -- "$build"' EXIT

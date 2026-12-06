@@ -14,6 +14,7 @@ import SourcePreview from "./SourcePreview";
 import { Icon } from "@iconify/react/offline";
 import cppIcon from "@iconify-icons/kineticons/cpp-logo-filled";
 import pythonIcon from "@iconify-icons/kineticons/python-logo-filled";
+import javascriptIcon from "@iconify-icons/kineticons/javascript-logo-filled";
 import maximizeIcon from "@iconify-icons/tabler/arrows-maximize";
 import {
   Tooltip,
@@ -47,6 +48,7 @@ import type {
 const languageIcons: Record<string, typeof cppIcon> = {
   cpp: cppIcon,
   python: pythonIcon,
+  javascript: javascriptIcon,
 };
 
 interface PlaygroundCardProps {

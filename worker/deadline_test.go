@@ -18,6 +18,10 @@ func TestPythonWallDeadline(t *testing.T) {
 	checkWallDeadline(t, "python", "import time\ntime.sleep(200)\n")
 }
 
+func TestJavaScriptWallDeadline(t *testing.T) {
+	checkWallDeadline(t, "javascript", "setInterval(()=>{},1000);\n")
+}
+
 func checkWallDeadline(t *testing.T, language, source string) {
 	t.Helper()
 

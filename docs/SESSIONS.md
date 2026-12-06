@@ -115,3 +115,22 @@ A patch update must change the exact pin in provisioning, worker version checkin
 December 5, 2026: Ubuntu 24.04.5 AMD64 passed the complete real sandbox suite in 30.894 seconds, with C++ and Python wall-deadline checks passing at 120.16 and 120.09 seconds. Public-site interactive executions passed for both languages; disposable verification records were removed. CPython 3.14.10 is installed separately from system Python and the normal production worker is active.
 
 Run privileged integration builds with `umask 022`. The sandbox UID must be able to execute the trusted terminal launcher (mode 755). An initial maintenance shell using `umask 077` produced a root-only launcher and caused both runtime paths to fail; the rollback restored prior components, and rerunning with normal permissions passed. This was a test-installation permission issue, not a sandbox-policy change.
+
+## JavaScript (Node.js) runtime
+
+JavaScript sessions execute one `main.mjs` ES module with Node.js 26.14.0, including built-in imports and top-level `await`. `worker/provision-node.sh` installs checksum-verified official Linux ARM64/x64 binaries at `/opt/devplaygrounds/node/26.14.0`, separately from system tools. Only the runtime binary and license are installed; npm and third-party packages are not supplied. The exact release and checksum manifest are published at https://nodejs.org/en/blog/release/v26.14.0/ and https://nodejs.org/dist/v26.14.0/SHASUMS256.txt.
+
+The worker validates the pinned version and launches Node directly with `--no-global-search-paths`. Provisioning and version checks ignore host `NODE_OPTIONS`/`NODE_PATH`; the sandbox already drops host environment variables. Arguments are literal entries in `process.argv.slice(2)`. Use Node built-ins such as `node:readline/promises` for interactive UTF-8 terminal input. There is no browser DOM, browser `prompt()`, transpilation, or separate syntax-check phase. Syntax errors and exceptions use terminal output and nonzero exit results.
+
+JavaScript has a separately approved 4096 MiB per-process virtual-address limit and 32 tasks for the whole session service. These accommodate V8 code reservations, libuv pools, and worker threads. Aggregate physical memory remains 256 MiB, CPU 2 seconds, wall time 120 seconds, and existing input/output/scratch budgets remain unchanged. C++ and Python retain their 1024 MiB virtual-address and 16-task runtime limits. Virtual reservation is not additional physical-memory allowance. Worker threads and subprocesses remain subject to these limits and normal sandbox isolation/cleanup.
+
+The initial ARM64 session used 15 tasks before asynchronous work. Under the original caps, async filesystem/crypto exhausted service tasks, and one worker failed to reserve V8 code space. Trusted host probes measured roughly 2 GiB virtual versus 56 MiB resident memory with one worker. The user approved the Node-specific cap changes before they were applied; all untrusted runtime execution remains governed by cgroups and nsjail.
+
+For an existing execution VM, run `sudo bash provision-node.sh` from the updated worker checkout before the worker tests. Apply migration `0010` and coordinate the catalog/application release with the updated worker and runtime mount. Stop the worker before exclusive tests, use `umask 022`, and run:
+
+```sh
+sudo env CC=gcc-14 SANDBOX_INTEGRATION=1 go test -count=1 -v -timeout 60s ./...
+sudo env CC=gcc-14 SANDBOX_WALL_TEST=1 go test -run TestJavaScriptWallDeadline -count=1 -v -timeout 135s
+```
+
+Patch updates must change the provisioning pin/checksums, worker version check/launch path, read-only runtime mount, and backend toolchain metadata together. Repeat ARM64 and AMD64 checks before enabling the updated runtime. Ticket 24 remains awaiting production AMD64 verification after the separate committed rollout.

@@ -11,7 +11,18 @@ import { useEditorPreferences } from "@/lib/use-editor-preferences";
 
 loader.config({ monaco });
 self.MonacoEnvironment = {
-  getWorker() {
+  getWorker(_workerId, label) {
+    // JavaScript language services share Monaco’s TypeScript worker.
+    if (label === "javascript" || label === "typescript") {
+      return new Worker(
+        new URL(
+          "monaco-editor/language/typescript/ts.worker.js",
+          import.meta.url,
+        ),
+        { type: "module" },
+      );
+    }
+
     return new Worker(
       new URL("monaco-editor/editor/editor.worker.js", import.meta.url),
       { type: "module" },

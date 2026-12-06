@@ -41,6 +41,16 @@ export const python: Language = {
   starter: 'print("Hello, world!")\n',
 };
 
+export const javascript: Language = {
+  key: "javascript",
+  name: "JavaScript",
+  label: "JavaScript (Node.js 26)",
+  filename: "main.mjs",
+  editor_language: "javascript",
+  execution_available: true,
+  starter: 'console.log("Hello, world!");\n',
+};
+
 interface LanguageCatalog {
   languages: Language[] | null;
   error: boolean;
@@ -48,7 +58,7 @@ interface LanguageCatalog {
 }
 
 const Catalog = createContext<LanguageCatalog>({
-  languages: [cpp, python],
+  languages: [cpp, python, javascript],
   error: false,
   retry: () => {},
 });
@@ -120,7 +130,7 @@ export function useLanguage(key: string) {
   const { languages } = useLanguages();
   return (
     languages?.find((language) => language.key === key) ??
-    [cpp, python].find((language) => language.key === key) ?? {
+    [cpp, python, javascript].find((language) => language.key === key) ?? {
       key,
       name: key,
       label: key,
