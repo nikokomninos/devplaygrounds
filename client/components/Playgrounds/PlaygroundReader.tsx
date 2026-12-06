@@ -266,7 +266,7 @@ function ReaderSession({ playground, isAuthor }: PlaygroundReaderProps) {
           <div className="flex min-h-9 items-center border-b border-border px-3 text-sm">
             Documentation
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto bg-background p-5 text-foreground">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-documentation p-5 text-documentation-foreground">
             <MarkdownPreview value={playground.markdown} />
           </div>
         </section>

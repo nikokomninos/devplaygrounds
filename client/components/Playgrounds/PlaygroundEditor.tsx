@@ -330,13 +330,13 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
                   className="flex min-h-0 flex-1 flex-col"
                 >
                   {preview ? (
-                    <div className="min-h-0 flex-1 overflow-y-auto p-5">
+                    <div className="min-h-0 flex-1 overflow-y-auto bg-documentation p-5 text-documentation-foreground">
                       <MarkdownPreview value={editor.values.markdown} />
                     </div>
                   ) : (
                     <Textarea
                       aria-label="Markdown documentation"
-                      className="min-h-0 w-full flex-1 resize-none! rounded-none! border-0 font-mono text-sm"
+                      className="min-h-0 w-full flex-1 resize-none! rounded-none! border-0 font-mono text-sm focus-visible:ring-0"
                       maxLength={50_000}
                       value={editor.values.markdown}
                       onChange={(event) =>
