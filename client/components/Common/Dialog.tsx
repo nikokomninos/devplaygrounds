@@ -10,9 +10,15 @@ interface DialogProps {
   title: string;
   children: ReactNode;
   onDismiss: () => void;
+  className?: string;
 }
 
-export default function Dialog({ title, children, onDismiss }: DialogProps) {
+export default function Dialog({
+  title,
+  children,
+  onDismiss,
+  className,
+}: DialogProps) {
   const previous = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     previous.current =
@@ -29,6 +35,7 @@ export default function Dialog({ title, children, onDismiss }: DialogProps) {
       }}
     >
       <DialogContent
+        className={className}
         closeLabel={`Close ${title}`}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {

@@ -1,7 +1,7 @@
 "use client";
 
 /** Edits literal arguments without discarding pending input when the dialog closes. */
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -33,7 +33,6 @@ export default function ArgumentControls({
   invalid,
   error,
 }: ArgumentControlsProps) {
-  const descriptionId = useId();
   const count = values.length + (entry !== "" ? 1 : 0);
 
   return (
@@ -57,22 +56,18 @@ export default function ArgumentControls({
           {open && (
             <DialogContent
               forceMount
-              aria-describedby={descriptionId}
               closeLabel="Close arguments"
               className="flex max-h-[85dvh] max-w-lg flex-col overflow-hidden"
             >
               <DialogTitle>Arguments</DialogTitle>
-              <p id={descriptionId} className="text-sm text-muted-foreground">
-                Add one argument at a time. Order and duplicates are preserved.
-              </p>
               <ol
                 aria-label="Arguments"
-                className="min-h-0 flex-1 space-y-2 overflow-y-auto"
+                className="flex min-h-0 flex-1 flex-wrap content-start items-start gap-2 overflow-y-auto"
               >
                 {values.map((value, index) => (
                   <li
                     key={index}
-                    className="flex items-start gap-3 rounded-md bg-secondary p-3 text-sm text-secondary-foreground"
+                    className="flex max-w-full items-center gap-2 rounded-full bg-secondary px-2 text-xs text-secondary-foreground"
                   >
                     <span
                       aria-hidden="true"
@@ -80,16 +75,17 @@ export default function ArgumentControls({
                     >
                       {index + 1}
                     </span>
-                    <span className="min-w-0 flex-1 font-mono [overflow-wrap:anywhere] whitespace-pre-wrap">
+                    <span className="min-w-0 font-mono [overflow-wrap:anywhere] whitespace-pre-wrap">
                       {value || "(empty)"}
                     </span>
-                    <Button
-                      variant="destructive"
+                    <button
+                      type="button"
                       aria-label={`Remove argument ${index + 1}: ${value || "(empty)"}`}
+                      className="inline-flex h-6 w-4 shrink-0 cursor-pointer items-center justify-center p-0 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-8 pointer-coarse:min-w-8"
                       onClick={() => onRemove(index)}
                     >
-                      Remove
-                    </Button>
+                      ×
+                    </button>
                   </li>
                 ))}
               </ol>
@@ -97,7 +93,6 @@ export default function ArgumentControls({
                 <div className="flex gap-2">
                   <Input
                     aria-label="Add argument"
-                    aria-describedby={descriptionId}
                     aria-invalid={invalid}
                     className="min-w-0 flex-1 font-mono"
                     value={entry}

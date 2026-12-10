@@ -44,8 +44,12 @@ export default function EditorSettings() {
       </TooltipProvider>
       <AnimatePresence>
         {open && (
-          <Dialog title="Editor settings" onDismiss={() => setOpen(false)}>
-            <div className="flex flex-col gap-4 text-xs">
+          <Dialog
+            title="Editor settings"
+            onDismiss={() => setOpen(false)}
+            className="max-w-sm gap-4 p-5 [&>h2]:mb-0"
+          >
+            <div className="flex flex-col gap-3 text-xs">
               <label className="flex items-center justify-between gap-4">
                 Theme
                 <Select
@@ -93,17 +97,17 @@ export default function EditorSettings() {
                   <label
                     key={field}
                     className={cn(
-                      "flex min-h-11 items-center gap-2",
+                      "flex min-h-6 items-center justify-between gap-4 pointer-coarse:min-h-8",
                       field === "relativeLineNumbers" && "pl-4",
                     )}
                   >
+                    {label}
                     <Switch
                       checked={preferences[field]}
                       onCheckedChange={(checked) =>
                         update({ ...preferences, [field]: checked })
                       }
                     />
-                    {label}
                   </label>
                 ),
               )}
@@ -135,17 +139,24 @@ export default function EditorSettings() {
                   ["vim", "Vim mode"],
                 ] as const
               ).map(([field, label]) => (
-                <label key={field} className="flex min-h-11 items-center gap-2">
+                <label
+                  key={field}
+                  className="flex min-h-6 items-center justify-between gap-4 pointer-coarse:min-h-8"
+                >
+                  {label}
                   <Switch
                     checked={preferences[field]}
                     onCheckedChange={(checked) =>
                       update({ ...preferences, [field]: checked })
                     }
                   />
-                  {label}
                 </label>
               ))}
-              <Button onClick={() => update(defaultPreferences)}>
+              <Button
+                variant="destructive"
+                className="mt-2 self-end"
+                onClick={() => update(defaultPreferences)}
+              >
                 Restore defaults
               </Button>
             </div>

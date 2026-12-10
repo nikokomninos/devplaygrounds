@@ -225,7 +225,8 @@ for (const hasTouch of [true, false]) {
           );
 
           for (const toggle of await page.getByRole("switch").all()) {
-            await expectHeight(toggle.locator(".."), 44);
+            await expectHeight(toggle, 16);
+            await expectHeight(toggle.locator(".."), hasTouch ? 32 : 24);
           }
 
           await page.keyboard.press("Escape");
