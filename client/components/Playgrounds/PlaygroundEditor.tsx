@@ -21,6 +21,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import ArgumentControls from "./ArgumentControls";
 import LinkButton from "@/components/Common/LinkButton";
+import Dialog from "@/components/Common/Dialog"
 import Spinner from "@/components/Common/Spinner";
 import { useNavigationGuard } from "@/components/Common/NavigationGuard";
 import { fieldError } from "@/lib/playgrounds";
@@ -75,10 +76,26 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
     return () => setDirty(false);
   }, [editor.dirty, metadataDirty, setDirty]);
 
+  const [problemOpen, setProblemOpen] = useState(editor.accountChanged)
+  const [lastAccountChanged, setLastAccountChanged] = useState(
+    editor.accountChanged,
+  )
   const [argumentProblem, setArgumentProblem] = useState(editor.problem);
+
+  if (editor.accountChanged !== lastAccountChanged) {
+    setLastAccountChanged(editor.accountChanged)
+    setProblemOpen(editor.accountChanged)
+  }
 
   if (editor.problem !== argumentProblem) {
     setArgumentProblem(editor.problem);
+    setProblemOpen(
+      Boolean(
+        !metadataOpen &&
+        editor.problem &&
+        editor.problem.code !== "validation_error",
+      ),
+    )
 
     if (editor.problem?.errors?.arguments) setArgumentsOpen(true);
   }
@@ -149,6 +166,14 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
                 ? "Unsaved changes"
                 : "Saved"}
           </span>
+          {editor.conflicted && !problemOpen && (
+            <Button
+              onClick={() => void editor.reload()}
+              disabled={editor.busy || editor.deleting}
+            >
+              Reload saved version
+            </Button>
+          )}
           <Button onClick={() => setMetadataOpen(true)}>Settings</Button>
           {editor.saved?.status === "PUBLISHED" ? (
             <>
@@ -278,39 +303,58 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
           />
         )}
       </AnimatePresence>
-      {(editor.problem || editor.accountChanged) && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-sm text-card-foreground"
-        >
-          <div>
-            <p>
-              {editor.accountChanged
-                ? "Return to the original account before saving. Your edits are still here."
-                : editor.problem?.detail}
-            </p>
-            {(["title", "description", "tags"] as const).map((field) => (
-              <div key={field}>{fieldMessage(field)}</div>
-            ))}
-          </div>
-          {signIn && (
-            <a
-              href="/sign-in"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline transition-opacity duration-150 hover:opacity-85 motion-reduce:transition-none"
+      <AnimatePresence>
+        {problemOpen &&
+          !editor.confirming &&
+          !metadataOpen &&
+          (editor.problem || editor.accountChanged) && (
+            <Dialog
+              title={
+                signIn
+                  ? "Sign-in required"
+                  : editor.problem?.code === "version_conflict"
+                    ? "Save conflict"
+                    : editor.problemTitle
+              }
+              onDismiss={() => setProblemOpen(false)}
             >
-              Sign in in another tab
-            </a>
+              <p role="alert" className="text-sm">
+                {editor.accountChanged
+                  ? "Return to the original account before saving. Your edits are still here."
+                  : editor.problem?.detail}
+              </p>
+              <div className="flex flex-wrap justify-end gap-3">
+                {signIn && (
+                  <LinkButton
+                    href="/sign-in"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Sign in in another tab
+                  </LinkButton>
+                )}
+                <Button onClick={() => setProblemOpen(false)}>Close</Button>
+                {editor.conflicted && (
+                  <Button
+                    onClick={() => {
+                      setProblemOpen(false)
+                      void editor.reload()
+                    }}
+                    disabled={editor.busy || editor.deleting}
+                  >
+                    Reload saved version
+                  </Button>
+                )}
+              </div>
+            </Dialog>
           )}
-          {editor.conflicted && (
-            <Button
-              onClick={() => void editor.reload()}
-              disabled={editor.busy || editor.deleting}
-            >
-              Reload saved version
-            </Button>
-          )}
+      </AnimatePresence>
+      {editor.problem?.code === "validation_error" && (
+        <div role="alert" className="text-sm">
+          <p>{editor.problem.detail}</p>
+          {(["title", "description", "tags"] as const).map((field) => (
+            <div key={field}>{fieldMessage(field)}</div>
+          ))}
         </div>
       )}
       <div

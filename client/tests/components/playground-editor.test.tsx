@@ -75,6 +75,19 @@ function mount(initial: typeof playground | null = playground) {
   );
 }
 
+async function closeProblem() {
+  const dialog = screen.queryByRole("dialog", {
+    name: /^(Save failed|Save conflict|Reload failed|Sign-in required)$/,
+  })
+
+  if (!dialog) return
+
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "Close" }),
+  )
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+}
+
 async function closeArguments() {
   if (screen.queryByRole("dialog", { name: "Arguments" })) {
     await waitFor(() =>
@@ -110,6 +123,7 @@ test("the terminal can collapse without unmounting its output host", async () =>
 });
 
 async function openMetadata() {
+  await closeProblem()
   await closeArguments();
   if (!screen.queryByRole("dialog"))
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
@@ -276,9 +290,7 @@ test("pending saves keep fields editable and preserve edits typed after submissi
     finish(Response.json({ ...playground, title: "Submitted", version: 2 })),
   );
 
-  expect(
-    screen.getByRole("heading", { name: "Submitted later" }),
-  ).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Submitted later" })).toBeVisible()
 
   await closeArguments();
   expect(screen.getByText("Unsaved changes")).toBeVisible();
@@ -346,6 +358,7 @@ test("conflicts preserve edits and require confirmation before reloading", async
     "Changed in another tab.",
   );
 
+  await closeProblem()
   expect(
     screen.getByRole("heading", { name: "Binary search local" }),
   ).toBeVisible();
@@ -433,6 +446,7 @@ test("recovering a draft changed in another tab never automatically overwrites i
     "changed in another tab",
   );
 
+  await closeProblem()
   expect(
     screen.getAllByRole("heading", { name: "Local work" })[0],
   ).toBeVisible();
@@ -474,9 +488,7 @@ test("a fresh new-playground navigation starts a blank editor rather than a pres
   await changeTitle("First draft");
   await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() =>
-    expect(window.location.pathname).toContain(playground.id),
-  );
+  await waitFor(() => expect(window.location.pathname).toContain(playground.id))
 
   router.bfcacheId = "second";
   window.history.replaceState(null, "", "/playgrounds/new");
@@ -511,6 +523,10 @@ test("failed conflict reload never unlocks saving over the recovered version", a
     expect(screen.getByRole("alert")).toHaveTextContent("connection"),
   );
 
+  expect(
+    screen.getByRole("dialog", { name: "Reload failed" }),
+  ).toHaveTextContent("connection")
+  await closeProblem()
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   expect(
     screen.getByRole("button", { name: "Reload saved version" }),
@@ -577,6 +593,7 @@ test("expired sessions keep edits and offer sign-in in another tab", async () =>
     await screen.findByRole("link", { name: "Sign in in another tab" }),
   ).toHaveAttribute("target", "_blank");
 
+  await closeProblem()
   expect(
     screen.getByRole("heading", { name: "Binary search local" }),
   ).toBeVisible();
@@ -587,8 +604,13 @@ test("switching accounts blocks save and preserves the original editor", async (
   vi.stubGlobal("fetch", fetch);
   auth.userId = "different-account";
   mount();
+  expect(
+    screen.getByRole("dialog", { name: "Sign-in required" }),
+  ).toHaveTextContent("original account")
   await changeTitle("Binary search local");
-  expect(screen.getByRole("alert")).toHaveTextContent("original account");
+  expect(
+    screen.queryByRole("dialog", { name: "Sign-in required" }),
+  ).not.toBeInTheDocument()
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -613,9 +635,7 @@ test("preview keeps code visible, omits images and raw HTML, and blocks unsafe l
     "noopener noreferrer",
   );
 
-  expect(
-    screen.queryByRole("link", { name: "unsafe" }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "unsafe" })).not.toBeInTheDocument()
 
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(document.querySelector("script")).toBeNull();
@@ -641,9 +661,7 @@ test("UTF-8 byte limits are validated before sending a save", async () => {
 
   await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Check the fields",
-  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("Check the fields")
 
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -682,10 +700,7 @@ test("server validation allows corrected first-save content and normalization cl
   await openMetadata();
   await userEvent.clear(screen.getByLabelText("Title"));
   await userEvent.type(screen.getByLabelText("Title"), " Fixed ");
-  await userEvent.type(
-    screen.getByLabelText("Add tag"),
-    "Binary Search{Enter}",
-  );
+  await userEvent.type(screen.getByLabelText("Add tag"), "Binary Search{Enter}")
 
   await applyMetadata();
   await userEvent.keyboard("{Control>}s{/Control}");
@@ -931,9 +946,7 @@ test("dirty work guards links outside the React navigation tree", async () => {
 
   try {
     await userEvent.click(link);
-    expect(screen.getByRole("alertdialog")).toHaveTextContent(
-      "unsaved changes",
-    );
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("unsaved changes")
   } finally {
     link.remove();
   }
@@ -1137,9 +1150,7 @@ test("republishing confirms again and duplicate clicks submit only one publicati
     ),
   );
 
-  expect(
-    await screen.findByRole("link", { name: "View Public" }),
-  ).toBeVisible();
+  expect(await screen.findByRole("link", { name: "View Public" })).toBeVisible()
   expect(replace).toHaveBeenCalledWith(`/playgrounds/${playground.id}`);
 });
 
@@ -1286,9 +1297,7 @@ test("published Update confirms and Cancel or Escape preserves edits and pending
     screen.queryByRole("button", { name: /Remove argument/ }),
   ).not.toBeInTheDocument();
   await closeArguments();
-  expect(screen.getByLabelText("C++ source code")).toHaveValue(
-    "updated source",
-  );
+  expect(screen.getByLabelText("C++ source code")).toHaveValue("updated source")
 
   await closeArguments();
   await userEvent.click(update);
@@ -1443,9 +1452,8 @@ test.each(["different-account", null])(
     );
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("C++ source code")).toHaveValue(
-      "private edit",
-    );
+    await closeProblem()
+    expect(screen.getByLabelText("C++ source code")).toHaveValue("private edit")
   },
 );
 
@@ -1501,7 +1509,10 @@ test("failed published updates preserve edits and require confirmation on retry"
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
 
-  expect(screen.getByText("Try again later.")).toBeVisible();
+  expect(screen.getByRole("dialog", { name: "Save failed" })).toHaveTextContent(
+    "Try again later.",
+  )
+  await closeProblem()
   expect(screen.getByLabelText("C++ source code")).toHaveValue("retained edit");
   await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
@@ -1756,6 +1767,8 @@ test("an uncertain first save keeps language selection locked", async () => {
   await applyMetadata();
   await closeArguments();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("dialog", { name: "Save failed" })
+  await closeProblem()
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled(),
   );
@@ -1854,3 +1867,41 @@ test("saved JavaScript retains its runtime label and source when the catalog is 
   ).toHaveValue('console.log("saved")\n');
   expect(screen.getByText("main.mjs · JavaScript (Node.js 26)")).toBeVisible();
 });
+
+test.each(["publish", "unpublish"])(
+  "%s request failures use an action dialog and preserve visibility",
+  async (action) => {
+    const fetch = vi.fn().mockRejectedValue(new Error("offline"))
+    vi.stubGlobal("fetch", fetch)
+    mount({
+      ...playground,
+      status: action === "publish" ? "DRAFT" : "PUBLISHED",
+    })
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: action === "publish" ? "Publish" : "Unpublish",
+      }),
+    )
+
+    if (action === "publish") {
+      await userEvent.click(
+        screen.getByRole("button", { name: "Publish playground" }),
+      )
+    }
+
+    const dialog = await screen.findByRole("dialog", {
+      name: action === "publish" ? "Publish failed" : "Unpublish failed",
+    })
+    expect(dialog).toHaveTextContent("Check your connection")
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Close" }),
+    )
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(
+      screen.getByRole("button", {
+        name: action === "publish" ? "Publish" : "Unpublish",
+      }),
+    ).toBeEnabled()
+    expect(fetch).toHaveBeenCalledOnce()
+  },
+)

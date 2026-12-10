@@ -432,11 +432,18 @@ export default function PlaygroundCard({
           </time>
         </p>
       )}
-      {error && (
-        <p role="alert" className="mt-3 text-sm">
-          {error}
-        </p>
-      )}
+      <AnimatePresence>
+        {error && (
+          <Dialog title="Delete failed" onDismiss={() => setError("")}>
+            <p role="alert" className="text-sm">
+              {error}
+            </p>
+            <div className="flex justify-end">
+              <Button onClick={() => setError("")}>Close</Button>
+            </div>
+          </Dialog>
+        )}
+      </AnimatePresence>
     </article>
   );
 }

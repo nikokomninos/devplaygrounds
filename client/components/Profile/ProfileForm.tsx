@@ -2,6 +2,8 @@
 
 import { useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
+import { AnimatePresence } from "motion/react"
+import Dialog from "@/components/Common/Dialog"
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/Common/Spinner";
 import { Input } from "@/components/ui/input";
@@ -117,22 +119,40 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             </p>
           )}
         </div>
-        {errors.detail && (
-          <p
-            role="alert"
-            className="rounded-md bg-destructive px-3 py-2 text-sm text-destructive-foreground"
-          >
-            {errors.detail}
-          </p>
-        )}
-        {signedOut && (
-          <Link
-            href="/sign-in?redirect_url=%2Fsettings%2Fprofile"
-            className="block text-sm underline underline-offset-4 transition-opacity duration-150 hover:opacity-85 focus-visible:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-          >
-            Sign in
-          </Link>
-        )}
+        <AnimatePresence>
+          {errors.detail && (
+            <Dialog
+              title={signedOut ? "Sign-in required" : "Unable to save profile"}
+              onDismiss={() =>
+                setErrors((previous) => ({ ...previous, detail: undefined }))
+              }
+            >
+              <p role="alert" className="text-sm">
+                {errors.detail}
+              </p>
+              {signedOut && (
+                <Link
+                  href="/sign-in?redirect_url=%2Fsettings%2Fprofile"
+                  className="block text-sm underline underline-offset-4 transition-opacity duration-150 hover:opacity-85 focus-visible:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                >
+                  Sign in
+                </Link>
+              )}
+              <div className="flex justify-end">
+                <Button
+                  onClick={() =>
+                    setErrors((previous) => ({
+                      ...previous,
+                      detail: undefined,
+                    }))
+                  }
+                >
+                  Close
+                </Button>
+              </div>
+            </Dialog>
+          )}
+        </AnimatePresence>
         <div className="flex flex-wrap items-center gap-4">
           <Button
             type="submit"

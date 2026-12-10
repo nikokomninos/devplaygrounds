@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import ProfileForm from "@/components/Profile/ProfileForm";
@@ -27,6 +27,7 @@ test("profile editing preserves input on failure, redirects on success, and allo
   await user.type(screen.getByLabelText("Bio"), "Updated bio");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Too long.");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   expect(screen.getByLabelText("Bio")).toHaveValue("Updated bio");
   expect(router.replace).not.toHaveBeenCalled();
   fetch.mockImplementation(async () => Response.json(profile));
@@ -85,12 +86,11 @@ test("onboarding retries validation failures and navigates only after claiming a
   await user.type(screen.getByLabelText("Username"), "alice");
   await user.click(screen.getByRole("button", { name: "Continue" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Unavailable.");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   expect(router.replace).not.toHaveBeenCalled();
   fetch.mockResolvedValue(Response.json(profile));
   await user.click(screen.getByRole("button", { name: "Continue" }));
-  await waitFor(() =>
-    expect(router.replace).toHaveBeenCalledWith("/dashboard"),
-  );
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"))
 
   expect(fetch).toHaveBeenLastCalledWith(
     "/api/auth/onboarding",
@@ -126,3 +126,41 @@ test("an expired onboarding session preserves Create through signing in again", 
   );
   expect(router.replace).not.toHaveBeenCalled();
 });
+
+test.each(["profile", "onboarding"])(
+  "%s save failures open a dismissible dialog and preserve input for retry",
+  async (form) => {
+    const fetch = vi.fn().mockRejectedValue(new Error("offline"))
+    vi.stubGlobal("fetch", fetch)
+    render(
+      form === "profile" ? (
+        <ProfileForm profile={profile} />
+      ) : (
+        <OnboardingForm />
+      ),
+    )
+    const input = screen.getByLabelText(form === "profile" ? "Bio" : "Username")
+    await userEvent.clear(input)
+    await userEvent.type(input, "retained")
+    const submit = screen.getByRole("button", {
+      name: form === "profile" ? "Save changes" : "Continue",
+    })
+    await userEvent.click(submit)
+    const dialog = await screen.findByRole("dialog", {
+      name:
+        form === "profile"
+          ? "Unable to save profile"
+          : "Unable to save username",
+    })
+    expect(dialog).toHaveTextContent("Check your connection")
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Close" }),
+    )
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(input).toHaveValue("retained")
+    expect(submit).toHaveFocus()
+    await userEvent.click(submit)
+    await screen.findByRole("dialog")
+    expect(fetch).toHaveBeenCalledTimes(2)
+  },
+)

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import PlaygroundCard from "@/components/Playgrounds/PlaygroundCard";
@@ -95,6 +95,16 @@ test("a stale deletion refreshes the card and requires another confirmation", as
     "confirm deletion again",
   );
 
+  const dialog = screen.getByRole("dialog", { name: "Delete failed" })
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "Close" }),
+  )
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Playground actions" }),
+  )
+  await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }))
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("Delete")
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
@@ -341,9 +351,7 @@ test.each(["DRAFT", "PUBLISHED"] as const)(
   async (status) => {
     const user = userEvent.setup();
     render(<PlaygroundCard playground={{ ...playground, status }} canManage />);
-    await user.click(
-      screen.getByRole("button", { name: "Playground actions" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Playground actions" }))
 
     if (status === "PUBLISHED") {
       expect(

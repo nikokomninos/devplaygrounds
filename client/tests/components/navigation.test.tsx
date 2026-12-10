@@ -274,3 +274,21 @@ test("navigation resets unsubmitted search to the new URL", async () => {
     screen.getByRole("combobox", { name: "Search scope" }),
   ).toHaveTextContent("Tags");
 });
+
+test.each([true, false])(
+  "landing navigation shows Dashboard only when signed in (%s)",
+  async (signedIn) => {
+    route.pathname = "/"
+    render(navigation(signedIn))
+    expect(
+      Boolean(screen.queryByRole("link", { name: "Dashboard" })),
+    ).toBe(signedIn)
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open navigation" }),
+    )
+    expect(
+      Boolean(screen.queryByRole("link", { name: "Dashboard" })),
+    ).toBe(signedIn)
+  },
+)

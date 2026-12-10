@@ -170,7 +170,7 @@ export default function TopNavClient({
           >
             <div className="flex items-center gap-1">
               <TopNavEntry href="/browse">Browse</TopNavEntry>
-              {!landing && dashboard}
+              {dashboard}
             </div>
             <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
             {githubLink}
@@ -311,7 +311,7 @@ export default function TopNavClient({
                 >
                   <div className="mx-auto max-w-sm">
                     <MobileNavEntry href="/browse">Browse</MobileNavEntry>
-                    {!landing && mobileDashboard}
+                    {mobileDashboard}
 
                     <div className="border-b border-border py-2">
                       {githubLink}

@@ -59,7 +59,7 @@ export function usePlaygroundEditor(
   accountId: string,
   saveBlocked = false,
 ) {
-  const { confirm, confirmation } = useConfirmation();
+  const { confirm, confirmation, confirming } = useConfirmation()
   const publicationFocus = useRef<HTMLElement | null>(null);
   const { isLoaded, userId } = useAuth();
   const [values, setValues] = useState(() =>
@@ -92,6 +92,7 @@ export function usePlaygroundEditor(
   }, []);
 
   const [problem, setProblem] = useState<ApiProblem | null>(null);
+  const [problemTitle, setProblemTitle] = useState("Save failed")
   const [conflicted, setConflicted] = useState(false);
 
   const saveAuthorized =
@@ -374,6 +375,8 @@ export function usePlaygroundEditor(
     )
       return;
 
+    setProblemTitle("Save failed")
+
     if (userId !== accountId) {
       setProblem({
         type: "about:blank",
@@ -574,6 +577,7 @@ export function usePlaygroundEditor(
     let opened = false;
     pending.current = true;
     setActivity("saving");
+    setProblemTitle(publish ? "Publish failed" : "Unpublish failed")
     setProblem(null);
     const run = ++operation.current;
 
@@ -622,6 +626,8 @@ export function usePlaygroundEditor(
     pending.current = true;
     setActivity("saving");
     const run = ++operation.current;
+    setProblemTitle("Reload failed")
+
     const result = await getPlayground(saved.id);
 
     if (!active.current || run !== operation.current) return;
@@ -694,6 +700,7 @@ export function usePlaygroundEditor(
 
   return {
     confirmation,
+    confirming,
     initialized,
     languageChangeBlocked: busy || deleting || conflicted || creationPending,
     values,
@@ -710,6 +717,7 @@ export function usePlaygroundEditor(
     dirty,
     busy,
     problem,
+    problemTitle,
     conflicted,
     save,
     reload,
