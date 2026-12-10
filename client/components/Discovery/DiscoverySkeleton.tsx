@@ -127,16 +127,13 @@ export function DiscoveryPageSkeleton({
       <div
         className={`grid gap-x-8 ${usersOnly ? "" : "md:grid-cols-[12rem_minmax(0,1fr)] md:grid-rows-[min-content_1fr]"}`}
       >
-        <header className="mb-8 min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            {query ? "Search" : "Browse"}
-          </h1>
-          {query && (
-            <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">
+        {query && (
+          <header className="mb-8 min-w-0">
+            <p className="text-sm wrap-anywhere text-muted-foreground">
               Results for “{query}”
             </p>
-          )}
-        </header>
+          </header>
+        )}
         {!usersOnly && (
           <div className="hidden space-y-6 md:block">
             <div>

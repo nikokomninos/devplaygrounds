@@ -40,10 +40,10 @@ test.each([
     render(<DiscoveryPageSkeleton query={query} scope={scope} />);
 
     expect(
-      screen.getByRole("heading", {
+      screen.queryByRole("heading", {
         name: query ? "Search" : "Browse",
       }),
-    ).toBeVisible();
+    ).not.toBeInTheDocument();
     const status = screen.getByRole("status", {
       name: "Loading discovery results",
     });

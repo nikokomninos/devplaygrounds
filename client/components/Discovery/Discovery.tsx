@@ -364,16 +364,13 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
       <div
         className={`grid gap-x-8 ${usersOnly ? "" : "md:grid-cols-[12rem_minmax(0,1fr)] md:grid-rows-[min-content_1fr]"}`}
       >
-        <header className="mb-8 min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            {query ? "Search" : "Browse"}
-          </h1>
-          {query && (
-            <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">
+        {query && (
+          <header className="mb-8 min-w-0">
+            <p className="text-sm wrap-anywhere text-muted-foreground">
               Results for “{query}”
             </p>
-          )}
-        </header>
+          </header>
+        )}
         {!usersOnly && (
           <aside aria-label="Discovery filters" className="hidden md:block">
             <Filters language={language} tags={tags} onApply={applyFilters} />
@@ -398,14 +395,6 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
               >
                 Filters{filterCount ? ` (${filterCount})` : ""}
               </Button>
-              {hasUsers && Boolean(data?.users.totalElements) && (
-                <Button
-                  className="hidden md:inline-flex"
-                  onClick={() => navigate({ scope: "users" })}
-                >
-                  View all users
-                </Button>
-              )}
               <div className="ml-auto">
                 <SortControls
                   sort={sort}
@@ -501,11 +490,6 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
                       className={`mb-4 flex items-center justify-between gap-3 ${usersOnly ? "" : "md:hidden"}`}
                     >
                       <h2 className="text-xl font-semibold">Users</h2>
-                      {!usersOnly && data.users.totalElements > 0 && (
-                        <Button onClick={() => navigate({ scope: "users" })}>
-                          View all users
-                        </Button>
-                      )}
                     </div>
                     {data.users.items.length ? (
                       <div className="grid gap-4 lg:grid-cols-2">
@@ -567,6 +551,14 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
                           </LinkButton>
                         )}
                       </div>
+                    )}
+                    {!usersOnly && data.users.totalElements > 0 && (
+                      <Button
+                        className="mt-4"
+                        onClick={() => navigate({ scope: "users" })}
+                      >
+                        View all users
+                      </Button>
                     )}
                     {usersOnly && (
                       <Pagination
