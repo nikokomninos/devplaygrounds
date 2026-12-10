@@ -22,6 +22,20 @@ class DiscoveryTests(TestCase):
 
         return saved
 
+    def test_sort_directions_include_relevance_and_dates(self):
+        exact = self.create(title="sorting")
+        other = self.create(title="Other", source="sorting")
+
+        for field in ("relevance", "published", "updated"):
+            ascending = self.public.get(f"/api/discovery?q=sorting&sort={field}&order=asc").json()["playgrounds"]
+            descending = self.public.get(f"/api/discovery?q=sorting&sort={field}&order=desc").json()["playgrounds"]
+
+            self.assertEqual(descending["items"][0]["id"], exact["id"] if field == "relevance" else other["id"])
+            self.assertEqual(ascending["totalElements"], 2)
+            self.assertEqual([item["id"] for item in ascending["items"]], [item["id"] for item in descending["items"]] if field == "relevance" else list(reversed([item["id"] for item in descending["items"]])))
+
+        self.assertEqual(self.public.get("/api/discovery?order=invalid").status_code, 400)
+
     def test_browse_only_lists_published_with_author_and_counts(self):
         published = self.create(title="Public example")
         self.create(title="Secret draft", publish=False)

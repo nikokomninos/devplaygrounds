@@ -1,7 +1,8 @@
 "use client";
 
+import SortControls from "@/components/Common/SortControls";
+
 import { Input } from "@/components/ui/input";
-import { Select, SelectItem } from "@/components/ui/select";
 
 /** Matches public result cards while page or results requests are pending. */
 interface DiscoverySkeletonProps {
@@ -109,11 +110,13 @@ interface DiscoveryPageSkeletonProps {
   query?: string;
   scope?: string;
   sort?: string;
+  order?: string;
 }
 
 export function DiscoveryPageSkeleton({
   query = "",
   scope = "all",
+  order = "desc",
   sort = query ? "relevance" : "published",
 }: DiscoveryPageSkeletonProps) {
   const usersOnly = Boolean(query) && scope === "users";
@@ -126,7 +129,7 @@ export function DiscoveryPageSkeleton({
       >
         <header className="mb-8 min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            {query ? "Search Results" : "Browse"}
+            {query ? "Search" : "Browse"}
           </h1>
           {query && (
             <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">
@@ -169,21 +172,14 @@ export function DiscoveryPageSkeleton({
               <div className="flex min-h-6 items-center rounded-md border border-input px-2 text-xs md:hidden">
                 Filters
               </div>
-              <div className="ml-auto flex items-center gap-2 text-sm">
-                Sort
-                <Select
-                  aria-label="Sort playgrounds"
-                  value={sort}
+              <div className="ml-auto">
+                <SortControls
+                  sort={sort}
+                  order={order}
+                  relevance={Boolean(query)}
                   disabled
-                  onValueChange={() => {}}
-                  className="disabled:opacity-100"
-                >
-                  {query && (
-                    <SelectItem value="relevance">Relevance</SelectItem>
-                  )}
-                  <SelectItem value="published">Recently Published</SelectItem>
-                  <SelectItem value="updated">Recently Updated</SelectItem>
-                </Select>
+                  onChange={() => {}}
+                />
               </div>
             </div>
           )}

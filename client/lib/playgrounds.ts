@@ -113,6 +113,8 @@ export interface PlaygroundQuery {
   size?: 10 | 25 | 50;
   status?: Playground["status"];
   language?: string;
+  sort?: string;
+  order?: string;
 }
 
 export interface PlaygroundPage {
@@ -144,6 +146,10 @@ export function playgroundQuery(query: PlaygroundQuery = {}) {
   if (query.status) params.set("status", query.status);
 
   if (query.language) params.set("language", query.language);
+
+  if (query.sort) params.set("sort", query.sort);
+
+  if (query.order) params.set("order", query.order);
 
   if (query.page !== undefined) params.set("page", String(query.page));
 

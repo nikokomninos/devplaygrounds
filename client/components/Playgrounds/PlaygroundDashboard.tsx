@@ -1,5 +1,8 @@
 "use client";
 
+import pageSizeIcon from "@iconify-icons/tabler/layout-list";
+
+import SortControls from "@/components/Common/SortControls";
 import { motion, useReducedMotion } from "motion/react";
 import { Icon } from "@iconify/react/offline";
 import globeIcon from "@iconify-icons/tabler/world";
@@ -17,6 +20,8 @@ interface PlaygroundDashboardProps {
   data: PlaygroundPage;
   status?: "DRAFT" | "PUBLISHED";
   language?: string;
+  sort?: string;
+  order?: string;
   loading?: boolean;
   error?: string;
 }
@@ -25,6 +30,8 @@ export default function PlaygroundDashboard({
   data,
   status,
   language,
+  sort,
+  order,
   loading = false,
   error,
 }: PlaygroundDashboardProps) {
@@ -33,7 +40,7 @@ export default function PlaygroundDashboard({
   const { languages, error: languageError, retry } = useLanguages();
   const pages = Math.max(1, Math.ceil(data.totalElements / data.size));
   const href = (page = 0, size = data.size) =>
-    `/dashboard?${playgroundQuery({ page, size, status, language })}`;
+    `/dashboard?${playgroundQuery({ page, size, status, language, sort, order })}`;
 
   return (
     <>
@@ -45,7 +52,7 @@ export default function PlaygroundDashboard({
           {([undefined, "DRAFT", "PUBLISHED"] as const).map((filter, index) => (
             <LinkButton
               key={filter ?? "all"}
-              href={`/dashboard?${playgroundQuery({ page: 0, size: data.size, status: filter, language })}`}
+              href={`/dashboard?${playgroundQuery({ page: 0, size: data.size, status: filter, language, sort, order })}`}
               aria-current={status === filter ? "page" : undefined}
               className={
                 status === filter ? "bg-accent text-accent-foreground" : ""
@@ -56,6 +63,16 @@ export default function PlaygroundDashboard({
           ))}
         </nav>
         <div className="flex flex-wrap items-center gap-4">
+          <SortControls
+            dashboard
+            sort={sort ?? "updated"}
+            order={order ?? "desc"}
+            onChange={(updates) =>
+              router.push(
+                `/dashboard?${playgroundQuery({ page: 0, size: data.size, status, language, sort, order, ...updates })}`,
+              )
+            }
+          />
           <label className="flex items-center gap-2" title="Filter by language">
             <Icon icon={globeIcon} width={16} height={16} aria-hidden="true" />
             <Select
@@ -63,7 +80,7 @@ export default function PlaygroundDashboard({
               value={language ?? "all"}
               onValueChange={(value) =>
                 router.push(
-                  `/dashboard?${playgroundQuery({ page: 0, size: data.size, status, language: value === "all" ? undefined : value })}`,
+                  `/dashboard?${playgroundQuery({ page: 0, size: data.size, status, language: value === "all" ? undefined : value, sort, order })}`,
                 )
               }
             >
@@ -84,8 +101,13 @@ export default function PlaygroundDashboard({
               Retry languages
             </Button>
           )}
-          <label className="flex items-center gap-2 text-sm">
-            Per Page
+          <label className="flex items-center gap-2" title="Results per page">
+            <Icon
+              icon={pageSizeIcon}
+              width={16}
+              height={16}
+              aria-hidden="true"
+            />
             <Select
               aria-label="Playgrounds per page"
               value={data.size}
@@ -142,7 +164,7 @@ export default function PlaygroundDashboard({
         </div>
       ) : (
         <motion.div
-          key={`${status ?? "all"}:${language ?? "all"}`}
+          key={`${status ?? "all"}:${language ?? "all"}:${sort ?? "updated"}:${order ?? "desc"}`}
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: reduceMotion ? 0 : 0.15 }}

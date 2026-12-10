@@ -31,6 +31,8 @@ async function Dashboard({ searchParams }: DashboardPageProps) {
         ? Number(params.page)
         : 0,
     size: params.size === "25" ? 25 : params.size === "50" ? 50 : 10,
+    sort: typeof params.sort === "string" ? params.sort : undefined,
+    order: typeof params.order === "string" ? params.order : undefined,
     language: typeof params.language === "string" ? params.language : undefined,
     status:
       params.status === "DRAFT" || params.status === "PUBLISHED"
@@ -52,6 +54,8 @@ async function Dashboard({ searchParams }: DashboardPageProps) {
           data={empty}
           status={query.status}
           language={query.language}
+          sort={query.sort}
+          order={query.order}
           loading
         />
       }
@@ -75,6 +79,8 @@ async function DashboardResults({ query }: { query: PlaygroundQuery }) {
         }}
         status={query.status}
         language={query.language}
+        sort={query.sort}
+        order={query.order}
         error={result.problem.detail}
       />
     );
@@ -92,6 +98,8 @@ async function DashboardResults({ query }: { query: PlaygroundQuery }) {
       data={result.data}
       status={query.status}
       language={query.language}
+      sort={query.sort}
+      order={query.order}
     />
   );
 }

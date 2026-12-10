@@ -29,6 +29,7 @@ async function BrowseWithQuery({ searchParams }: BrowsePageProps) {
     <Suspense
       fallback={
         <DiscoveryPageSkeleton
+          order={typeof params.order === "string" ? params.order : undefined}
           sort={typeof params.sort === "string" ? params.sort : undefined}
         />
       }

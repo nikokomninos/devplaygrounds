@@ -162,6 +162,10 @@ class PlaygroundListView(PlaygroundAPIView):
         if "language" in params:
             queryset = queryset.filter(language=params["language"])
 
+        field = {"updated": "updated_at", "created": "created_at", "published": "published_at", "title": "title"}[params["sort"]]
+        prefix = "-" if params["order"] == "desc" else ""
+        queryset = queryset.order_by(f"{prefix}{field}", f"{prefix}id")
+
         start = params["page"] * params["size"]
 
         return Response({

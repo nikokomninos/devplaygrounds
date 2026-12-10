@@ -268,7 +268,7 @@ test("desktop filters combine tags and survive Users scope and reload", async ({
   ).toBeVisible();
   await page.getByRole("combobox", { name: "Sort playgrounds" }).click();
   await page
-    .getByRole("option", { name: "Recently Updated", exact: true })
+    .getByRole("option", { name: "Updated date", exact: true })
     .click();
   await expect(
     page

@@ -41,7 +41,7 @@ test.each([
 
     expect(
       screen.getByRole("heading", {
-        name: query ? "Search Results" : "Browse",
+        name: query ? "Search" : "Browse",
       }),
     ).toBeVisible();
     const status = screen.getByRole("status", {
@@ -181,13 +181,13 @@ test("initial sort and tag-search controls show their known values immediately",
     screen
       .getByRole("combobox", { name: "Sort playgrounds" })
       .querySelector("[data-slot=select-value]"),
-  ).toHaveTextContent("Recently Published");
+  ).toHaveTextContent("Publish date");
   expect(screen.getByPlaceholderText("Search tags")).toBeDisabled();
 });
 
 test.each([
   { query: "binary", sort: "relevance", label: "Relevance" },
-  { query: "", sort: "updated", label: "Recently Updated" },
+  { query: "", sort: "updated", label: "Updated date" },
 ])("initial sort preserves $sort from the URL", ({ query, sort, label }) => {
   render(<DiscoveryPageSkeleton query={query} sort={sort} />);
 

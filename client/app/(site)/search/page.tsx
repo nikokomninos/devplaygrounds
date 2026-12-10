@@ -28,6 +28,7 @@ async function Search({ searchParams }: SearchPageProps) {
         <DiscoveryPageSkeleton
           query={query.q.trim()}
           scope={typeof query.scope === "string" ? query.scope : "all"}
+          order={typeof query.order === "string" ? query.order : undefined}
           sort={typeof query.sort === "string" ? query.sort : undefined}
         />
       }

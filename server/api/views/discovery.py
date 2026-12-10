@@ -23,6 +23,7 @@ class DiscoveryQuerySerializer(PlaygroundListQuerySerializer):
 
     q = serializers.CharField(max_length=500, allow_blank=True, default="")
     scope = serializers.ChoiceField(choices=["all", "title", "tags", "users"], default="all")
+    order = serializers.ChoiceField(choices=["asc", "desc"], default="desc")
     sort = serializers.ChoiceField(choices=["relevance", "published", "updated"], required=False)
     language = serializers.ListField(child=serializers.ChoiceField(choices=Playground.Language.values), max_length=50, required=False)
     tags = serializers.ListField(child=serializers.RegexField(r"^[a-z0-9_-]{2,30}$"), max_length=50, required=False)
@@ -132,6 +133,7 @@ class DiscoveryView(ProblemAPIView):
             playgrounds = playgrounds.filter(Exists(Tag.objects.filter(playgrounds=OuterRef("pk"), name=tag)))
 
         sort = params.get("sort", "relevance" if words else "published")
+        prefix = "-" if sort == "relevance" or params["order"] == "desc" else ""
 
         if sort == "relevance" and words:
             exact_query_tag = Exists(Tag.objects.filter(playgrounds=OuterRef("pk"), name__iexact=params["q"]))
@@ -143,9 +145,9 @@ class DiscoveryView(ProblemAPIView):
                 exact_query = Q(title__iexact=params["q"]) | Q(exact_query_tag)
 
             rank = Case(When(exact_query, then=Value(1_000_000_000)), default=Value(0), output_field=IntegerField()) + rank
-            playgrounds = playgrounds.annotate(search_rank=rank).order_by("-search_rank", "-published_at", "-id")
+            playgrounds = playgrounds.annotate(search_rank=rank).order_by(f"{prefix}search_rank", f"{prefix}published_at", f"{prefix}id")
         else:
-            playgrounds = playgrounds.order_by("-updated_at" if sort == "updated" else "-published_at", "-id")
+            playgrounds = playgrounds.order_by(f"{prefix}updated_at" if sort == "updated" else f"{prefix}published_at", f"{prefix}id")
 
         users = users.annotate(search_rank=Case(
             When(username__iexact=params["q"], then=Value(0)),

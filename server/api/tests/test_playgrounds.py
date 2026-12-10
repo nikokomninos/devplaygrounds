@@ -360,6 +360,30 @@ class PlaygroundTests(TestCase):
         self.assertEqual(empty["items"], [])
         self.assertEqual(self.client.get("/api/me/playgrounds?language=invalid").status_code, 400)
 
+    def test_dashboard_sort_direction_ties_and_filters(self):
+        from datetime import timedelta
+
+        now = timezone.now()
+
+        for i in range(12):
+            item = Playground.objects.create(id=UUID(int=i + 1), author=self.user, title="Same", language="python")
+            Playground.objects.filter(pk=item.pk).update(updated_at=now + timedelta(seconds=i))
+
+        for field in ("updated", "created", "published", "title"):
+            ascending = self.client.get(f"/api/me/playgrounds?sort={field}&order=asc&language=python&status=DRAFT&size=25").json()
+            descending = self.client.get(f"/api/me/playgrounds?sort={field}&order=desc&language=python&status=DRAFT&size=25").json()
+
+            self.assertEqual(ascending["items"][0]["id"], str(UUID(int=1)))
+            self.assertEqual(descending["items"][0]["id"], str(UUID(int=12)))
+            self.assertEqual(ascending["totalElements"], 12)
+            self.assertEqual([item["id"] for item in ascending["items"]], list(reversed([item["id"] for item in descending["items"]])))
+
+        page = self.client.get("/api/me/playgrounds?sort=updated&order=asc&page=1").json()
+
+        self.assertEqual([item["id"] for item in page["items"]], [str(UUID(int=11)), str(UUID(int=12))])
+        self.assertEqual(self.client.get("/api/me/playgrounds?order=invalid").status_code, 400)
+        self.assertEqual(self.client.get("/api/me/playgrounds?sort=invalid").status_code, 400)
+
     def test_summary_excerpts_are_bounded_current_and_owner_only(self):
         for source, expected in (
             ("", ""),

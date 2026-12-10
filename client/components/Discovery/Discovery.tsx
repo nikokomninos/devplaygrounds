@@ -1,5 +1,10 @@
 "use client";
 
+import pageSizeIcon from "@iconify-icons/tabler/layout-list";
+
+import { Icon } from "@iconify/react/offline";
+import SortControls from "@/components/Common/SortControls";
+
 import { useLanguages } from "@/lib/languages";
 
 /** Shares URL-driven public results and filters between Browse and search. */
@@ -237,8 +242,8 @@ function Pagination({ data, label, onPage, onSize }: PaginationProps) {
           Next
         </Button>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        Per Page
+      <label className="flex items-center gap-2" title="Results per page">
+        <Icon icon={pageSizeIcon} width={16} height={16} aria-hidden="true" />
         <Select
           aria-label="Results per page"
           value={data.size}
@@ -273,6 +278,7 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
   const query = pathname === "/search" ? (params.get("q") ?? "").trim() : "";
   const usersOnly = query !== "" && params.get("scope") === "users";
   const scope = query ? (params.get("scope") ?? "all") : "all";
+  const order = params.get("order") ?? "desc";
   const sort = params.get("sort") ?? (query ? "relevance" : "published");
   const language = [...new Set(params.getAll("language"))];
   const {
@@ -360,7 +366,7 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
       >
         <header className="mb-8 min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            {query ? "Search Results" : "Browse"}
+            {query ? "Search" : "Browse"}
           </h1>
           {query && (
             <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">
@@ -400,20 +406,14 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
                   View all users
                 </Button>
               )}
-              <label className="ml-auto flex items-center gap-2 text-sm">
-                Sort
-                <Select
-                  aria-label="Sort playgrounds"
-                  value={sort}
-                  onValueChange={(value) => navigate({ sort: value })}
-                >
-                  {query && (
-                    <SelectItem value="relevance">Relevance</SelectItem>
-                  )}
-                  <SelectItem value="published">Recently Published</SelectItem>
-                  <SelectItem value="updated">Recently Updated</SelectItem>
-                </Select>
-              </label>
+              <div className="ml-auto">
+                <SortControls
+                  sort={sort}
+                  order={order}
+                  relevance={Boolean(query)}
+                  onChange={navigate}
+                />
+              </div>
             </div>
           )}
           {!usersOnly && filterCount > 0 && (

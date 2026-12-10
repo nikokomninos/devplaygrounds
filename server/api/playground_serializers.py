@@ -144,6 +144,8 @@ class PlaygroundListQuerySerializer(serializers.Serializer):
 
 
 class DashboardListQuerySerializer(PlaygroundListQuerySerializer):
+    sort = serializers.ChoiceField(choices=["updated", "created", "published", "title"], default="updated")
+    order = serializers.ChoiceField(choices=["asc", "desc"], default="desc")
     language = serializers.ChoiceField(choices=LANGUAGES, required=False)
 
 

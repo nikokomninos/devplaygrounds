@@ -42,7 +42,7 @@ test("discovery selects retain immediate sorting and numeric pagination", async 
   await page.goto("/browse");
   await page.getByRole("combobox", { name: "Sort playgrounds" }).click();
   await page
-    .getByRole("option", { name: "Recently Updated", exact: true })
+    .getByRole("option", { name: "Updated date", exact: true })
     .click();
   await expect(page).toHaveURL(/sort=updated/);
   await page.getByRole("combobox", { name: "Results per page" }).click();
