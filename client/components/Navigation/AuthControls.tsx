@@ -49,7 +49,7 @@ export default function AuthControls({
     <span
       role="status"
       aria-label="Loading account"
-      className={`inline-block animate-pulse rounded-md bg-muted motion-reduce:animate-none ${mobile ? "size-10" : "size-7"}`}
+      className={`inline-block animate-pulse rounded-md bg-muted motion-reduce:animate-none ${mobile ? "size-10" : "size-6"}`}
     />
   );
 
@@ -102,7 +102,7 @@ export default function AuthControls({
                 elements: {
                   userButtonAvatarBox: mobile
                     ? "size-10! rounded-md!"
-                    : "size-7! rounded-md!",
+                    : "size-6! rounded-md!",
                   userButtonAvatarImage: "rounded-md!",
                   userButtonTrigger:
                     "cursor-pointer! min-h-7! min-w-7! rounded-md! bg-transparent! p-0! pointer-coarse:min-h-11! pointer-coarse:min-w-11! text-foreground! shadow-none! transition-opacity! duration-75! hover:bg-transparent! hover:opacity-85! focus-visible:opacity-85! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-ring! aria-expanded:bg-transparent! aria-expanded:opacity-85! aria-expanded:hover:bg-transparent! aria-expanded:hover:opacity-85! motion-reduce:transition-none!",
