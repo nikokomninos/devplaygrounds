@@ -209,7 +209,7 @@ export default function PlaygroundCard({
         </span>
         <div className="relative z-20 flex items-center gap-2">
           {!publicView && (
-            <span className="rounded-sm border border-border px-2 py-1 text-xs">
+            <span className="inline-flex h-6 items-center rounded-sm border border-border px-2 text-xs">
               {playground.status === "DRAFT" ? "Draft" : "Published"}
             </span>
           )}

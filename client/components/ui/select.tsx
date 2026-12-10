@@ -75,7 +75,7 @@ export function Select({
       <SelectPrimitive.Trigger
         {...props}
         className={cn(
-          "relative flex h-8 w-fit min-w-0 cursor-pointer items-center rounded-md border border-input bg-background py-1 pr-7 pl-2 text-left text-xs text-foreground transition-shadow duration-150 outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative flex h-6 w-fit min-w-0 cursor-pointer items-center rounded-md border border-input bg-background py-0.5 pr-7 pl-2 text-left text-xs text-foreground transition-shadow duration-150 outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none pointer-coarse:h-8",
           className,
         )}
       >
