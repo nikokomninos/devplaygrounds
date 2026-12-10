@@ -336,6 +336,30 @@ class PlaygroundTests(TestCase):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get("/api/me/playgrounds?" + query).status_code, 400)
 
+    def test_dashboard_combines_language_and_status_before_pagination(self):
+        Playground.objects.bulk_create([
+            Playground(author=self.user, language="python", title=f"Python {i}")
+            for i in range(12)
+        ] + [
+            Playground(author=self.user, language="python", status="PUBLISHED"),
+            Playground(author=self.user, language="cpp"),
+            Playground(author=self.other, language="python"),
+        ])
+
+        response = self.client.get("/api/me/playgrounds?language=python&status=DRAFT&page=1&size=10")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["totalElements"], 12)
+        self.assertEqual(len(data["items"]), 2)
+        self.assertTrue(all(item["language"] == "python" and item["status"] == "DRAFT" for item in data["items"]))
+
+        empty = self.client.get("/api/me/playgrounds?language=javascript").json()
+
+        self.assertEqual(empty["totalElements"], 0)
+        self.assertEqual(empty["items"], [])
+        self.assertEqual(self.client.get("/api/me/playgrounds?language=invalid").status_code, 400)
+
     def test_summary_excerpts_are_bounded_current_and_owner_only(self):
         for source, expected in (
             ("", ""),

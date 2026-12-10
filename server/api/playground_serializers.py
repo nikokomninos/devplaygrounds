@@ -143,6 +143,10 @@ class PlaygroundListQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=Playground.Status.choices, required=False)
 
 
+class DashboardListQuerySerializer(PlaygroundListQuerySerializer):
+    language = serializers.ChoiceField(choices=LANGUAGES, required=False)
+
+
 class PlaygroundSummarySerializer(PlaygroundSerializer):
     source_preview = serializers.SerializerMethodField()
 

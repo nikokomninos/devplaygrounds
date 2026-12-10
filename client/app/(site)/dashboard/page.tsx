@@ -31,6 +31,7 @@ async function Dashboard({ searchParams }: DashboardPageProps) {
         ? Number(params.page)
         : 0,
     size: params.size === "25" ? 25 : params.size === "50" ? 50 : 10,
+    language: typeof params.language === "string" ? params.language : undefined,
     status:
       params.status === "DRAFT" || params.status === "PUBLISHED"
         ? params.status
@@ -47,7 +48,12 @@ async function Dashboard({ searchParams }: DashboardPageProps) {
   return (
     <Suspense
       fallback={
-        <PlaygroundDashboard data={empty} status={query.status} loading />
+        <PlaygroundDashboard
+          data={empty}
+          status={query.status}
+          language={query.language}
+          loading
+        />
       }
     >
       <DashboardResults query={query} />
@@ -68,6 +74,7 @@ async function DashboardResults({ query }: { query: PlaygroundQuery }) {
           totalElements: 0,
         }}
         status={query.status}
+        language={query.language}
         error={result.problem.detail}
       />
     );
@@ -80,7 +87,13 @@ async function DashboardResults({ query }: { query: PlaygroundQuery }) {
   if (result.data.page > lastPage)
     redirect(`/dashboard?${playgroundQuery({ ...query, page: lastPage })}`);
 
-  return <PlaygroundDashboard data={result.data} status={query.status} />;
+  return (
+    <PlaygroundDashboard
+      data={result.data}
+      status={query.status}
+      language={query.language}
+    />
+  );
 }
 
 export default function DashboardPage(props: DashboardPageProps) {

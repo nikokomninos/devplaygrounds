@@ -51,11 +51,16 @@ test("server reads go directly to Django with the current token and preserve pri
 
   vi.stubGlobal("fetch", fetch);
   expect(
-    await listPlaygrounds({ page: 1, size: 25, status: "DRAFT" }),
+    await listPlaygrounds({
+      page: 1,
+      size: 25,
+      status: "DRAFT",
+      language: "python",
+    }),
   ).toMatchObject({ ok: true });
 
   expect(fetch.mock.calls[0][0]).toBe(
-    "http://backend/api/me/playgrounds?status=DRAFT&page=1&size=25",
+    "http://backend/api/me/playgrounds?status=DRAFT&language=python&page=1&size=25",
   );
 
   expect(fetch.mock.calls[0][1]).toMatchObject({

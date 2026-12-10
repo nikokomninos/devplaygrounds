@@ -19,6 +19,7 @@ from api.playground_serializers import (
     PlaygroundCreateSerializer,
     PlaygroundDeleteSerializer,
     PlaygroundListQuerySerializer,
+    DashboardListQuerySerializer,
     PlaygroundSerializer,
     PlaygroundSummarySerializer,
     PlaygroundUpdateSerializer,
@@ -150,13 +151,16 @@ class PlaygroundCreateView(PlaygroundAPIView):
 
 class PlaygroundListView(PlaygroundAPIView):
     def get(self, request):
-        serializer = PlaygroundListQuerySerializer(data=request.query_params)
+        serializer = DashboardListQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         params = serializer.validated_data
         queryset = Playground.objects.filter(author=request.user).prefetch_related("tags")
 
         if "status" in params:
             queryset = queryset.filter(status=params["status"])
+
+        if "language" in params:
+            queryset = queryset.filter(language=params["language"])
 
         start = params["page"] * params["size"]
 

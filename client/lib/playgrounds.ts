@@ -112,6 +112,7 @@ export interface PlaygroundQuery {
   page?: number;
   size?: 10 | 25 | 50;
   status?: Playground["status"];
+  language?: string;
 }
 
 export interface PlaygroundPage {
@@ -141,6 +142,8 @@ export function playgroundQuery(query: PlaygroundQuery = {}) {
   const params = new URLSearchParams();
 
   if (query.status) params.set("status", query.status);
+
+  if (query.language) params.set("language", query.language);
 
   if (query.page !== undefined) params.set("page", String(query.page));
 

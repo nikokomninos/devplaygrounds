@@ -1,9 +1,13 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
+import { Icon } from "@iconify/react/offline";
+import globeIcon from "@iconify-icons/tabler/world";
+import { useLanguages } from "@/lib/languages";
 import { Select, SelectItem } from "@/components/ui/select";
 
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import LinkButton from "@/components/Common/LinkButton";
 import type { PlaygroundPage } from "@/lib/playgrounds";
 import { playgroundQuery } from "@/lib/playgrounds";
@@ -12,6 +16,7 @@ import PlaygroundCard from "./PlaygroundCard";
 interface PlaygroundDashboardProps {
   data: PlaygroundPage;
   status?: "DRAFT" | "PUBLISHED";
+  language?: string;
   loading?: boolean;
   error?: string;
 }
@@ -19,23 +24,28 @@ interface PlaygroundDashboardProps {
 export default function PlaygroundDashboard({
   data,
   status,
+  language,
   loading = false,
   error,
 }: PlaygroundDashboardProps) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
+  const { languages, error: languageError, retry } = useLanguages();
   const pages = Math.max(1, Math.ceil(data.totalElements / data.size));
   const href = (page = 0, size = data.size) =>
-    `/dashboard?${playgroundQuery({ page, size, status })}`;
+    `/dashboard?${playgroundQuery({ page, size, status, language })}`;
 
   return (
     <>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <nav aria-label="Playground filters" className="flex gap-2">
+        <nav
+          aria-label="Playground filters"
+          className="flex flex-wrap items-center gap-2"
+        >
           {([undefined, "DRAFT", "PUBLISHED"] as const).map((filter, index) => (
             <LinkButton
               key={filter ?? "all"}
-              href={`/dashboard?${playgroundQuery({ page: 0, size: data.size, status: filter })}`}
+              href={`/dashboard?${playgroundQuery({ page: 0, size: data.size, status: filter, language })}`}
               aria-current={status === filter ? "page" : undefined}
               className={
                 status === filter ? "bg-accent text-accent-foreground" : ""
@@ -45,22 +55,52 @@ export default function PlaygroundDashboard({
             </LinkButton>
           ))}
         </nav>
-        <label className="flex items-center gap-2 text-sm">
-          Per Page
-          <Select
-            aria-label="Playgrounds per page"
-            value={data.size}
-            onValueChange={(value) =>
-              router.push(href(0, Number(value) as PlaygroundPage["size"]))
-            }
-          >
-            {[10, 25, 50].map((size) => (
-              <SelectItem key={size} value={String(size)}>
-                {size}
-              </SelectItem>
-            ))}
-          </Select>
-        </label>
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2" title="Filter by language">
+            <Icon icon={globeIcon} width={16} height={16} aria-hidden="true" />
+            <Select
+              aria-label="Filter by language"
+              value={language ?? "all"}
+              onValueChange={(value) =>
+                router.push(
+                  `/dashboard?${playgroundQuery({ page: 0, size: data.size, status, language: value === "all" ? undefined : value })}`,
+                )
+              }
+            >
+              <SelectItem value="all">All</SelectItem>
+              {language &&
+                !languages?.some((item) => item.key === language) && (
+                  <SelectItem value={language}>{language}</SelectItem>
+                )}
+              {languages?.map((item) => (
+                <SelectItem key={item.key} value={item.key}>
+                  {item.name}
+                </SelectItem>
+              ))}
+            </Select>
+          </label>
+          {languageError && (
+            <Button variant="ghost" onClick={retry}>
+              Retry languages
+            </Button>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            Per Page
+            <Select
+              aria-label="Playgrounds per page"
+              value={data.size}
+              onValueChange={(value) =>
+                router.push(href(0, Number(value) as PlaygroundPage["size"]))
+              }
+            >
+              {[10, 25, 50].map((size) => (
+                <SelectItem key={size} value={String(size)}>
+                  {size}
+                </SelectItem>
+              ))}
+            </Select>
+          </label>
+        </div>
       </div>
       {/* Loading completion should not replay a page transition. */}
       {loading ? (
@@ -102,7 +142,7 @@ export default function PlaygroundDashboard({
         </div>
       ) : (
         <motion.div
-          key={status ?? "all"}
+          key={`${status ?? "all"}:${language ?? "all"}`}
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: reduceMotion ? 0 : 0.15 }}
@@ -125,9 +165,11 @@ export default function PlaygroundDashboard({
           ) : (
             <div>
               <p className="mb-4">
-                {status === "PUBLISHED"
-                  ? "No published playgrounds yet."
-                  : "No playgrounds here yet. Create one to get started."}
+                {language
+                  ? "No playgrounds match this language filter."
+                  : status === "PUBLISHED"
+                    ? "No published playgrounds yet."
+                    : "No playgrounds here yet. Create one to get started."}
               </p>
               <LinkButton href="/playgrounds/new" variant="constructive">
                 New Playground

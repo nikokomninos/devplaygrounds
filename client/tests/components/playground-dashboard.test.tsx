@@ -38,7 +38,7 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
     ).toBeVisible(),
   );
 
-  expect(screen.getByText("C++")).toBeVisible();
+  expect(within(screen.getByRole("article")).getByText("C++")).toBeVisible();
   expect(screen.getByText("Find an item in a sorted list.")).toBeVisible();
   expect(screen.getByRole("link", { name: "Drafts" })).toHaveAttribute(
     "href",
@@ -292,7 +292,7 @@ test("public profile cards link the entire surface and only expose author contro
       canManage={false}
     />,
   );
-  expect(screen.getByText("C++")).toBeVisible();
+  expect(within(screen.getByRole("article")).getByText("C++")).toBeVisible();
   expect(screen.getByRole("link", { name: "Binary search" })).toHaveAttribute(
     "href",
     `/playgrounds/${playground.id}`,
@@ -494,4 +494,45 @@ test("reopening saved source ignores the previous pending request", async () => 
     "newest source",
   );
   expect(screen.queryByText("stale source")).not.toBeInTheDocument();
+});
+
+test("language filters reset the page and retain status and page size", async () => {
+  const user = userEvent.setup();
+  render(
+    <PlaygroundDashboard
+      data={{ items: [], page: 1, size: 25, totalElements: 30 }}
+      status="DRAFT"
+      language="python"
+    />,
+  );
+
+  expect(screen.getByRole("link", { name: "Published" })).toHaveAttribute(
+    "href",
+    "/dashboard?status=PUBLISHED&language=python&page=0&size=25",
+  );
+  expect(screen.getByRole("link", { name: "Previous" })).toHaveAttribute(
+    "href",
+    "/dashboard?status=DRAFT&language=python&page=0&size=25",
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByText("No playgrounds match this language filter."),
+    ).toBeVisible(),
+  );
+  await user.click(
+    await screen.findByRole("combobox", { name: "Filter by language" }),
+  );
+  await user.click(screen.getByRole("option", { name: "JavaScript" }));
+
+  expect(router.push).toHaveBeenLastCalledWith(
+    "/dashboard?status=DRAFT&language=javascript&page=0&size=25",
+  );
+  await user.click(
+    await screen.findByRole("combobox", { name: "Filter by language" }),
+  );
+  await user.click(screen.getByRole("option", { name: "All" }));
+
+  expect(router.push).toHaveBeenLastCalledWith(
+    "/dashboard?status=DRAFT&page=0&size=25",
+  );
 });
