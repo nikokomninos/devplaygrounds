@@ -286,7 +286,7 @@ export default function PlaygroundCard({
       <div className="mt-2">
         <p
           ref={description}
-          className={`pointer-events-none line-clamp-2 min-h-10 text-sm leading-5 ${playground.description.trim() ? "" : "text-muted-foreground"}`}
+          className={`pointer-events-none line-clamp-2 min-h-10 text-sm leading-5 [overflow-wrap:anywhere] ${playground.description.trim() ? "" : "text-muted-foreground"}`}
         >
           <span className="pointer-events-auto relative z-20 cursor-text select-text">
             {playground.description.trim() ? (
