@@ -406,7 +406,7 @@ test("mobile search stays pinned, retains input, and hands off to desktop", asyn
   await input.fill("concept");
   await page.getByRole("combobox", { name: "Search scope" }).click();
   await page.getByRole("option", { name: "Title", exact: true }).click();
-  const queryBox = await input.boundingBox();
+  const queryBox = await input.locator("..").boundingBox();
   const scopeBox = await page
     .getByRole("combobox", { name: "Search scope" })
     .boundingBox();
@@ -416,7 +416,7 @@ test("mobile search stays pinned, retains input, and hands off to desktop", asyn
   );
   expect(
     await input.evaluate((element) => getComputedStyle(element).fontSize),
-  ).toBe("14px");
+  ).toBe("12px");
   expect(
     await page
       .locator("header")

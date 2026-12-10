@@ -198,7 +198,7 @@ export default function NavigationSearch() {
         className={
           open
             ? "flex w-full min-w-0 items-center gap-2"
-            : "mx-auto hidden w-full max-w-md min-w-0 items-center rounded-full border border-input bg-background px-3 text-foreground transition-shadow duration-150 focus-within:ring-2 focus-within:ring-ring motion-reduce:transition-none md:flex"
+            : "mx-auto hidden w-full max-w-md min-w-0 items-center gap-2 md:flex"
         }
       >
         {open && (
@@ -216,7 +216,7 @@ export default function NavigationSearch() {
           className={
             open
               ? "flex min-w-0 flex-1 items-center rounded-full border border-input bg-background px-2 text-foreground transition-shadow duration-150 focus-within:ring-1 focus-within:ring-ring motion-reduce:transition-none"
-              : "contents"
+              : "flex min-w-0 flex-1 items-center rounded-full border border-input bg-background px-3 text-foreground transition-shadow duration-150 focus-within:ring-2 focus-within:ring-ring motion-reduce:transition-none"
           }
         >
           <input
@@ -231,32 +231,11 @@ export default function NavigationSearch() {
             }
             className={
               open
-                ? "h-11 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none"
-                : "h-8 min-w-0 flex-1 bg-transparent text-sm outline-none"
+                ? "h-11 min-w-0 flex-1 bg-transparent px-1 text-xs outline-none"
+                : "h-8 min-w-0 flex-1 bg-transparent text-xs outline-none"
             }
           />
-          <label className="contents">
-            <span className="sr-only">Scope</span>
-            <Select
-              name="scope"
-              aria-label="Search scope"
-              value={draft.scope}
-              onOpenChange={(next) => {
-                scopeExpanded.current = next;
-              }}
-              onValueChange={(value) => setDraft({ ...draft, scope: value })}
-              className={
-                open
-                  ? "h-8 max-w-20 pointer-coarse:h-8"
-                  : "h-6 max-w-20 pointer-coarse:h-8"
-              }
-            >
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="title">Title</SelectItem>
-              <SelectItem value="tags">Tags</SelectItem>
-              <SelectItem value="users">Users</SelectItem>
-            </Select>
-          </label>
+
           <Button
             type="submit"
             variant="ghost"
@@ -271,6 +250,28 @@ export default function NavigationSearch() {
             <Icon icon={searchIcon} width={open ? 20 : 14} aria-hidden="true" />
           </Button>
         </div>
+        <label className="contents">
+          <span className="sr-only">Scope</span>
+          <Select
+            name="scope"
+            aria-label="Search scope"
+            value={draft.scope}
+            onOpenChange={(next) => {
+              scopeExpanded.current = next;
+            }}
+            onValueChange={(value) => setDraft({ ...draft, scope: value })}
+            className={
+              open
+                ? "h-[46px] max-w-20 rounded-full pr-8 pl-3 pointer-coarse:h-[46px]"
+                : "h-[34px] max-w-20 rounded-full pr-8 pl-3 pointer-coarse:h-[34px]"
+            }
+          >
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="title">Title</SelectItem>
+            <SelectItem value="tags">Tags</SelectItem>
+            <SelectItem value="users">Users</SelectItem>
+          </Select>
+        </label>
       </motion.form>
       {!open && (
         <Button
