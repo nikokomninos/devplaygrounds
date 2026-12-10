@@ -9,7 +9,7 @@ export const metadata = shareMetadata(
 
 import { Suspense } from "react";
 import Discovery from "@/components/Discovery/Discovery";
-import Spinner from "@/components/Common/Spinner";
+import { DiscoveryPageSkeleton } from "@/components/Discovery/DiscoverySkeleton";
 import { getCurrentProfile } from "@/lib/server/profiles";
 
 async function Browse() {
@@ -18,10 +18,30 @@ async function Browse() {
   return <Discovery currentUsername={profile?.username ?? null} />;
 }
 
-export default function BrowsePage() {
+interface BrowsePageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+async function BrowseWithQuery({ searchParams }: BrowsePageProps) {
+  const params = await searchParams;
+
   return (
-    <Suspense fallback={<Spinner page />}>
+    <Suspense
+      fallback={
+        <DiscoveryPageSkeleton
+          sort={typeof params.sort === "string" ? params.sort : undefined}
+        />
+      }
+    >
       <Browse />
+    </Suspense>
+  );
+}
+
+export default function BrowsePage(props: BrowsePageProps) {
+  return (
+    <Suspense fallback={null}>
+      <BrowseWithQuery {...props} />
     </Suspense>
   );
 }

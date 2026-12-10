@@ -12,11 +12,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import dynamic from "next/dynamic";
+import CodeEditorSkeleton from "./CodeEditorSkeleton";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import LinkButton from "@/components/Common/LinkButton";
-import Spinner from "@/components/Common/Spinner";
 import { Button } from "@/components/ui/button";
 import ArgumentControls from "./ArgumentControls";
 import { formatArguments, parseArguments } from "@/lib/arguments";
@@ -28,7 +28,7 @@ import ExecutionTerminal from "./ExecutionTerminal";
 
 const CodeEditor = dynamic(() => import("./CodeEditor"), {
   ssr: false,
-  loading: () => <Spinner label="Loading code editor" />,
+  loading: () => <CodeEditorSkeleton />,
 });
 
 interface PlaygroundReaderProps {

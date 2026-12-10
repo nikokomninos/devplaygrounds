@@ -23,7 +23,7 @@ import {
   TooltipContent,
 } from "@/components/ui/tooltip";
 import dotsIcon from "@iconify-icons/tabler/dots";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -96,6 +96,7 @@ export default function PlaygroundCard({
   onTagClick,
 }: PlaygroundCardProps) {
   const language = useLanguage(playground.language);
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const refresh = onChange ?? router.refresh;
   const Title = publicView ? "h3" : "h2";
@@ -387,7 +388,12 @@ export default function PlaygroundCard({
         {viewerOpen && (
           <Dialog title="Saved source" onDismiss={closeViewer}>
             {source ? (
-              <>
+              <motion.div
+                className="grid gap-4"
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: reduceMotion ? 0 : 0.15 }}
+              >
                 <p className="mb-3 text-sm">
                   <span>{language.label} · </span>Updated{" "}
                   <time dateTime={source.updated_at}>
@@ -400,14 +406,14 @@ export default function PlaygroundCard({
                 <pre
                   aria-label="Full source code"
                   tabIndex={0}
-                  className="max-h-[60dvh] overflow-auto rounded-sm border border-border bg-card p-4 font-mono text-sm text-card-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  className="max-h-[60dvh] min-h-[min(16rem,60dvh)] overflow-auto rounded-sm border border-border bg-card p-4 font-mono text-sm text-card-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <SourcePreview
                     language={language.editor_language}
                     source={source.source || "// Empty source"}
                   />
                 </pre>
-              </>
+              </motion.div>
             ) : sourceProblem ? (
               <div>
                 <p role="alert">{sourceProblem.detail}</p>
@@ -416,7 +422,36 @@ export default function PlaygroundCard({
                 </Button>
               </div>
             ) : (
-              <Spinner label="Loading saved source" />
+              <div role="status" aria-label="Loading saved source">
+                <span className="sr-only">Loading saved source</span>
+                <div aria-hidden="true" className="grid gap-4">
+                  <p className="mb-3 text-sm">
+                    {language.label} · Updated{" "}
+                    <span className="inline-block h-4 w-40 max-w-full animate-pulse rounded-sm bg-muted align-middle motion-reduce:animate-none" />
+                  </p>
+                  <div className="h-[min(16rem,60dvh)] overflow-hidden rounded-sm border border-border bg-card p-4">
+                    <div className="animate-pulse space-y-2 motion-reduce:animate-none">
+                      {[
+                        "w-2/3",
+                        "w-1/2",
+                        "w-3/4",
+                        "ml-4 w-1/2",
+                        "ml-4 w-2/3",
+                        "ml-8 w-1/3",
+                        "ml-4 w-1/2",
+                        "w-1/4",
+                        "w-3/4",
+                        "w-1/3",
+                      ].map((width, index) => (
+                        <div
+                          key={index}
+                          className={`h-3 rounded-sm bg-muted ${width}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
           </Dialog>
         )}

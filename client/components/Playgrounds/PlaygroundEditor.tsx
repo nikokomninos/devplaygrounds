@@ -5,6 +5,7 @@ import { useLanguage } from "@/lib/languages";
 /** Presents the authoring workspace; mutation safety belongs to the editor hook. */
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import CodeEditorSkeleton from "./CodeEditorSkeleton";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 const CodeEditor = dynamic(() => import("./CodeEditor"), {
   ssr: false,
-  loading: () => <Spinner label="Loading code editor" />,
+  loading: () => <CodeEditorSkeleton />,
 });
 
 interface PlaygroundEditorProps {

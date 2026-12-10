@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import PlaygroundCard from "@/components/Playgrounds/PlaygroundCard";
@@ -32,7 +32,11 @@ test("cards expose metadata, filters, page sizes, and confirmed version-checked 
   expect(
     screen.queryByRole("link", { name: "Binary search" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Binary search" })).toBeVisible();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("heading", { name: "Binary search" }),
+    ).toBeVisible(),
+  );
 
   expect(screen.getByText("C++")).toBeVisible();
   expect(screen.getByText("Find an item in a sorted list.")).toBeVisible();
@@ -205,7 +209,7 @@ test("card action menus close when navigation hides the dashboard", async () => 
   ).toHaveAttribute("aria-expanded", "false");
 });
 
-test("loading and error results retain dashboard controls", () => {
+test("loading, completion, and error results retain dashboard controls", async () => {
   const view = render(
     <PlaygroundDashboard
       data={{ items: [], page: 0, size: 10, totalElements: 0 }}
@@ -215,6 +219,44 @@ test("loading and error results retain dashboard controls", () => {
 
   expect(screen.getByLabelText("Playgrounds per page")).toBeVisible();
   expect(screen.getByRole("navigation", { name: "Pagination" })).toBeVisible();
+  expect(
+    screen.getByRole("status", { name: "Loading playgrounds" }),
+  ).toHaveTextContent("Loading playgrounds");
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  expect(screen.queryByText(/No playgrounds here/)).not.toBeInTheDocument();
+
+  view.rerender(
+    <PlaygroundDashboard
+      data={{ items: [playground], page: 0, size: 10, totalElements: 1 }}
+    />,
+  );
+
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("heading", { name: "Binary search" }),
+    ).toBeVisible(),
+  );
+
+  view.rerender(
+    <PlaygroundDashboard
+      data={{ items: [playground], page: 1, size: 10, totalElements: 21 }}
+      loading
+    />,
+  );
+
+  expect(
+    screen.getByRole("status", { name: "Loading playgrounds" }),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Previous" })).toHaveAttribute(
+    "href",
+    "/dashboard?page=0&size=10",
+  );
+  expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute(
+    "href",
+    "/dashboard?page=2&size=10",
+  );
+
   view.rerender(
     <PlaygroundDashboard
       data={{ items: [], page: 0, size: 10, totalElements: 0 }}
@@ -222,8 +264,24 @@ test("loading and error results retain dashboard controls", () => {
     />,
   );
 
+  await waitFor(() => expect(screen.getByRole("alert")).toBeVisible());
   expect(screen.getByRole("alert")).toHaveTextContent("Offline");
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Try again" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Drafts" })).toBeVisible();
+
+  view.rerender(
+    <PlaygroundDashboard
+      data={{ items: [], page: 0, size: 10, totalElements: 0 }}
+      status="PUBLISHED"
+    />,
+  );
+
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByText("No published playgrounds yet.")).toBeVisible(),
+  );
+  expect(screen.getByRole("link", { name: "New Playground" })).toBeVisible();
 });
 
 test("public profile cards link the entire surface and only expose author controls to owners", async () => {
@@ -364,3 +422,76 @@ test.each(["DRAFT", "PUBLISHED"] as const)(
     }
   },
 );
+
+test("saved source shows decorative metadata and code placeholders, then the empty-source fallback", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    ),
+  );
+  render(<PlaygroundCard playground={playground} />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Expand code" }));
+  const dialog = screen.getByRole("dialog", { name: "Saved source" });
+  const status = within(dialog).getByRole("status", {
+    name: "Loading saved source",
+  });
+  expect(status.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
+  expect(
+    within(dialog).queryByLabelText("Full source code"),
+  ).not.toBeInTheDocument();
+
+  await act(async () => finish(Response.json({ ...playground, source: "" })));
+
+  expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(within(dialog).getByLabelText("Full source code")).toBeVisible(),
+  );
+  expect(within(dialog).getByLabelText("Full source code")).toHaveTextContent(
+    "// Empty source",
+  );
+  expect(within(dialog).getByText(/C\+\+23/)).toBeVisible();
+});
+
+test("reopening saved source ignores the previous pending request", async () => {
+  const requests: Array<(response: Response) => void> = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          requests.push(resolve);
+        }),
+    ),
+  );
+  render(<PlaygroundCard playground={playground} />);
+
+  const trigger = screen.getByRole("button", { name: "Expand code" });
+  await userEvent.click(trigger);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Close Saved source" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  await userEvent.click(trigger);
+  await act(async () =>
+    requests[1](Response.json({ ...playground, source: "newest source" })),
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText("Full source code")).toBeVisible(),
+  );
+  await act(async () =>
+    requests[0](Response.json({ ...playground, source: "stale source" })),
+  );
+
+  expect(screen.getByLabelText("Full source code")).toHaveTextContent(
+    "newest source",
+  );
+  expect(screen.queryByText("stale source")).not.toBeInTheDocument();
+});

@@ -2,7 +2,7 @@
 
 import { useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Dialog from "@/components/Common/Dialog";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/Common/Spinner";
@@ -18,6 +18,7 @@ interface ProfileFormProps {
 
 export default function ProfileForm({ profile }: ProfileFormProps) {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<ProfileFormErrors>({});
@@ -51,7 +52,13 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} aria-busy={pending}>
+    <motion.form
+      onSubmit={handleSubmit}
+      aria-busy={pending}
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reduceMotion ? 0 : 0.15 }}
+    >
       <fieldset disabled={pending} className="space-y-4">
         <div className="space-y-2">
           <label
@@ -168,6 +175,6 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
           </Button>
         </div>
       </fieldset>
-    </form>
+    </motion.form>
   );
 }

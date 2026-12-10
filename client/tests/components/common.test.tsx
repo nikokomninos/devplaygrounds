@@ -120,3 +120,118 @@ test("React 19 ref props reach native controls and slotted buttons", () => {
   input.current?.focus();
   expect(input.current).toHaveFocus();
 });
+
+test.each(["compact", "small", "default"] as const)(
+  "%s avatar loading keeps its identity and finishes the pulse on load or failure",
+  async (size) => {
+    const view = render(
+      <ProfileAvatar
+        username="alice"
+        isOwner={false}
+        imageUrl="https://img.clerk.com/first"
+        size={size}
+      />,
+    );
+    const avatar = screen.getByRole("img", { name: "alice's avatar" });
+    expect(avatar).toHaveAttribute("aria-busy", "true");
+    expect(avatar).toHaveClass("animate-pulse", "motion-reduce:animate-none");
+    expect(
+      screen.getByRole("status", { name: "Loading avatar" }),
+    ).toHaveTextContent("Loading alice's avatar");
+
+    fireEvent.load(view.container.querySelector("img")!);
+
+    await waitFor(() => expect(avatar).toHaveAttribute("aria-busy", "false"));
+    expect(avatar).not.toHaveClass("animate-pulse");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(view.container.querySelector("img")).toHaveClass(
+      "opacity-100",
+      "duration-150",
+    );
+
+    view.rerender(
+      <ProfileAvatar
+        username="alice"
+        isOwner={false}
+        imageUrl="https://img.clerk.com/second"
+        size={size}
+      />,
+    );
+    expect(avatar).toHaveAttribute("aria-busy", "true");
+    expect(
+      screen.getByRole("status", { name: "Loading avatar" }),
+    ).toBeInTheDocument();
+    fireEvent.error(view.container.querySelector("img")!);
+
+    expect(view.container.querySelector("img")).toBeNull();
+    await waitFor(() => expect(avatar).toHaveAttribute("aria-busy", "false"));
+    expect(avatar).not.toHaveClass("animate-pulse");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(avatar.querySelector("svg")).toBeInTheDocument();
+
+    view.rerender(
+      <ProfileAvatar
+        username="alice"
+        isOwner={false}
+        imageUrl={null}
+        size={size}
+      />,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(avatar.querySelector("svg")).toBeInTheDocument();
+  },
+);
+
+test("owner photo changes restart loading and removing the live photo keeps the icon", async () => {
+  const original = clerk.user;
+
+  try {
+    const view = render(
+      <ProfileAvatar
+        username="alice"
+        isOwner
+        imageUrl="https://img.clerk.com/public"
+      />,
+    );
+    fireEvent.load(view.container.querySelector("img")!);
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
+    clerk.user = { hasImage: true, imageUrl: "https://img.clerk.com/updated" };
+    view.rerender(
+      <ProfileAvatar
+        username="alice"
+        isOwner
+        imageUrl="https://img.clerk.com/public"
+      />,
+    );
+
+    expect(view.container.querySelector("img")).toHaveAttribute(
+      "src",
+      clerk.user.imageUrl,
+    );
+    expect(
+      screen.getByRole("status", { name: "Loading avatar" }),
+    ).toBeInTheDocument();
+    fireEvent.load(view.container.querySelector("img")!);
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
+
+    clerk.user = { hasImage: false, imageUrl: "" };
+    view.rerender(
+      <ProfileAvatar
+        username="alice"
+        isOwner
+        imageUrl="https://img.clerk.com/public"
+      />,
+    );
+    expect(view.container.querySelector("img")).toBeNull();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "alice's avatar" }).querySelector("svg"),
+    ).toBeInTheDocument();
+  } finally {
+    clerk.user = original;
+  }
+});

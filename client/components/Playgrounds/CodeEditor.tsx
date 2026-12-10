@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import Editor, { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
-import Spinner from "@/components/Common/Spinner";
+import { motion, useReducedMotion } from "motion/react";
+import CodeEditorSkeleton from "./CodeEditorSkeleton";
 import { useEditorPreferences } from "@/lib/use-editor-preferences";
 
 loader.config({ monaco });
@@ -75,6 +76,7 @@ export default function CodeEditor({
   onSave,
 }: CodeEditorProps) {
   const { resolvedTheme } = useTheme();
+  const reduceMotion = useReducedMotion();
   const [instance, setInstance] =
     useState<monaco.editor.IStandaloneCodeEditor | null>(null);
 
@@ -215,48 +217,57 @@ export default function CodeEditor({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1">
-        <Editor
-          value={value}
-          onChange={(next) => onChange(next ?? "")}
-          language={language}
-          height="100%"
-          theme={activeTheme}
-          beforeMount={() => {
-            // Monaco creates the editor before applying its theme prop.
-            applyAppTheme(resolvedTheme);
-            monaco.editor.setTheme(activeTheme);
-          }}
-          onMount={(editor) => {
-            editor.addAction({
-              id: "playground.save",
-              label: "Save playground",
-              keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
-              run: () => save.current(),
-            });
+      <div className="relative min-h-0 flex-1">
+        {!instance && <CodeEditorSkeleton />}
+        <motion.div
+          aria-hidden={!instance}
+          className="absolute inset-0"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: instance ? 1 : 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.15 }}
+        >
+          <Editor
+            value={value}
+            onChange={(next) => onChange(next ?? "")}
+            language={language}
+            height="100%"
+            theme={activeTheme}
+            beforeMount={() => {
+              // Monaco creates the editor before applying its theme prop.
+              applyAppTheme(resolvedTheme);
+              monaco.editor.setTheme(activeTheme);
+            }}
+            onMount={(editor) => {
+              editor.addAction({
+                id: "playground.save",
+                label: "Save playground",
+                keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+                run: () => save.current(),
+              });
 
-            setInstance(editor);
-          }}
-          loading={<Spinner label="Loading code editor" />}
-          options={{
-            ariaLabel:
-              ariaLabel ??
-              `${language === "cpp" ? "C++" : language} source code`,
-            editContext: false,
-            automaticLayout: true,
-            minimap: { enabled: preferences.minimap },
-            scrollBeyondLastLine: false,
-            fontSize: preferences.fontSize,
-            wordWrap: preferences.wordWrap ? "on" : "off",
-            tabSize: preferences.tabSize,
-            detectIndentation: false,
-            lineNumbers: preferences.lineNumbers
-              ? preferences.relativeLineNumbers
-                ? "relative"
-                : "on"
-              : "off",
-          }}
-        />
+              setInstance(editor);
+            }}
+            loading={null}
+            options={{
+              ariaLabel:
+                ariaLabel ??
+                `${language === "cpp" ? "C++" : language} source code`,
+              editContext: false,
+              automaticLayout: true,
+              minimap: { enabled: preferences.minimap },
+              scrollBeyondLastLine: false,
+              fontSize: preferences.fontSize,
+              wordWrap: preferences.wordWrap ? "on" : "off",
+              tabSize: preferences.tabSize,
+              detectIndentation: false,
+              lineNumbers: preferences.lineNumbers
+                ? preferences.relativeLineNumbers
+                  ? "relative"
+                  : "on"
+                : "off",
+            }}
+          />
+        </motion.div>
       </div>
       <div
         ref={status}

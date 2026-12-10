@@ -8,7 +8,9 @@ export async function generateMetadata({
 
 import PlaygroundCard from "@/components/Playgrounds/PlaygroundCard";
 import { listPublicPlaygrounds } from "@/lib/server/playgrounds";
-import Spinner from "@/components/Common/Spinner";
+import PublicProfileSkeleton, {
+  PublicProfileContent,
+} from "@/components/Profile/PublicProfileSkeleton";
 import { Suspense } from "react";
 import LinkButton from "@/components/Common/LinkButton";
 import ProfileAvatar from "@/components/Profile/ProfileAvatar";
@@ -34,7 +36,7 @@ async function Profile({ params, searchParams }: PublicProfilePageProps) {
   const playgrounds = result.data;
 
   return (
-    <>
+    <PublicProfileContent>
       <header className="flex flex-col items-start gap-4 md:flex-row md:flex-wrap md:items-end">
         <ProfileAvatar
           username={profile.username}
@@ -106,14 +108,14 @@ async function Profile({ params, searchParams }: PublicProfilePageProps) {
           </nav>
         )}
       </section>
-    </>
+    </PublicProfileContent>
   );
 }
 
 export default function PublicProfilePage(props: PublicProfilePageProps) {
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-12 md:px-12 md:py-16">
-      <Suspense fallback={<Spinner page />}>
+      <Suspense fallback={<PublicProfileSkeleton />}>
         <Profile {...props} />
       </Suspense>
     </div>

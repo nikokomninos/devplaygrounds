@@ -6,12 +6,12 @@ import { useLanguages } from "@/lib/languages";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import DiscoverySkeleton, { FilterOptionsSkeleton } from "./DiscoverySkeleton";
 import PlaygroundCard from "@/components/Playgrounds/PlaygroundCard";
 import ProfileAvatar from "@/components/Profile/ProfileAvatar";
 import Dialog from "@/components/Common/Dialog";
 import LinkButton from "@/components/Common/LinkButton";
-import Spinner from "@/components/Common/Spinner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,7 @@ function Filters({ language, tags, mobile = false, onApply }: FiltersProps) {
     error: languageError,
     retry: retryLanguages,
   } = useLanguages();
+  const reduceMotion = useReducedMotion();
   const [draftLanguage, setDraftLanguage] = useState(language);
   const [draftTags, setDraftTags] = useState(tags);
   const [query, setQuery] = useState("");
@@ -78,27 +79,35 @@ function Filters({ language, tags, mobile = false, onApply }: FiltersProps) {
             <Button onClick={retryLanguages}>Retry languages</Button>
           </div>
         ) : !languages ? (
-          <p role="status">Loading languages…</p>
+          <FilterOptionsSkeleton kind="languages" />
         ) : (
-          languages.map((item) => (
-            <label
-              key={item.key}
-              className="mb-2 flex items-center gap-2 text-xs"
-            >
-              <Checkbox
-                checked={selectedLanguage.includes(item.key)}
-                onCheckedChange={(checked) => {
-                  const next =
-                    checked === true
-                      ? [...selectedLanguage, item.key]
-                      : selectedLanguage.filter((value) => value !== item.key);
-                  if (mobile) setDraftLanguage(next);
-                  else onApply(next, selectedTags);
-                }}
-              />
-              {item.name}
-            </label>
-          ))
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: reduceMotion ? 0 : 0.15 }}
+          >
+            {languages.map((item) => (
+              <label
+                key={item.key}
+                className="mb-2 flex items-center gap-2 text-xs"
+              >
+                <Checkbox
+                  checked={selectedLanguage.includes(item.key)}
+                  onCheckedChange={(checked) => {
+                    const next =
+                      checked === true
+                        ? [...selectedLanguage, item.key]
+                        : selectedLanguage.filter(
+                            (value) => value !== item.key,
+                          );
+                    if (mobile) setDraftLanguage(next);
+                    else onApply(next, selectedTags);
+                  }}
+                />
+                {item.name}
+              </label>
+            ))}
+          </motion.div>
         )}
       </fieldset>
       <fieldset>
@@ -122,28 +131,35 @@ function Filters({ language, tags, mobile = false, onApply }: FiltersProps) {
               </Button>
             </div>
           ) : available === null ? (
-            <Spinner label="Loading tags" size={4} />
+            <FilterOptionsSkeleton kind="tags" />
           ) : choices.length ? (
-            choices.map((tag) => (
-              <label
-                key={tag}
-                className="flex items-center gap-2 text-xs break-all"
-              >
-                <Checkbox
-                  checked={selectedTags.includes(tag)}
-                  onCheckedChange={(checked) => {
-                    const next =
-                      checked === true
-                        ? [...selectedTags, tag]
-                        : selectedTags.filter((value) => value !== tag);
+            <motion.div
+              className="space-y-3"
+              initial={reduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: reduceMotion ? 0 : 0.15 }}
+            >
+              {choices.map((tag) => (
+                <label
+                  key={tag}
+                  className="flex items-center gap-2 text-xs break-all"
+                >
+                  <Checkbox
+                    checked={selectedTags.includes(tag)}
+                    onCheckedChange={(checked) => {
+                      const next =
+                        checked === true
+                          ? [...selectedTags, tag]
+                          : selectedTags.filter((value) => value !== tag);
 
-                    if (mobile) setDraftTags(next);
-                    else onApply(selectedLanguage, next);
-                  }}
-                />
-                {tag}
-              </label>
-            ))
+                      if (mobile) setDraftTags(next);
+                      else onApply(selectedLanguage, next);
+                    }}
+                  />
+                  {tag}
+                </label>
+              ))}
+            </motion.div>
           ) : (
             <p className="text-sm text-muted-foreground">No tags found.</p>
           )}
@@ -251,6 +267,7 @@ interface ResultState {
 
 export default function Discovery({ currentUsername }: DiscoveryProps) {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const pathname = usePathname();
   const params = useSearchParams();
   const query = pathname === "/search" ? (params.get("q") ?? "").trim() : "";
@@ -459,7 +476,7 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
               <Button onClick={retryLanguages}>Retry languages</Button>
             </div>
           ) : !languages || !current ? (
-            <Spinner label="Loading discovery results" />
+            <DiscoverySkeleton hasUsers={hasUsers} usersOnly={usersOnly} />
           ) : current.error ? (
             <div role="alert" className="rounded-md border border-border p-6">
               <p>{current.error}</p>
@@ -472,7 +489,12 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
             </div>
           ) : (
             data && (
-              <>
+              <motion.div
+                key={resultKey}
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: reduceMotion ? 0 : 0.15 }}
+              >
                 {hasUsers && (
                   <section aria-label="Users" className="mb-10">
                     <div
@@ -637,7 +659,7 @@ export default function Discovery({ currentUsername }: DiscoveryProps) {
                     />
                   </section>
                 )}
-              </>
+              </motion.div>
             )
           )}
         </div>

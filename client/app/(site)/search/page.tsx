@@ -10,7 +10,7 @@ export const metadata = shareMetadata(
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Discovery from "@/components/Discovery/Discovery";
-import Spinner from "@/components/Common/Spinner";
+import { DiscoveryPageSkeleton } from "@/components/Discovery/DiscoverySkeleton";
 import { getCurrentProfile } from "@/lib/server/profiles";
 
 interface SearchPageProps {
@@ -22,6 +22,22 @@ async function Search({ searchParams }: SearchPageProps) {
 
   if (typeof query.q !== "string" || !query.q.trim()) redirect("/browse");
 
+  return (
+    <Suspense
+      fallback={
+        <DiscoveryPageSkeleton
+          query={query.q.trim()}
+          scope={typeof query.scope === "string" ? query.scope : "all"}
+          sort={typeof query.sort === "string" ? query.sort : undefined}
+        />
+      }
+    >
+      <SearchResults />
+    </Suspense>
+  );
+}
+
+async function SearchResults() {
   const profile = await getCurrentProfile();
 
   return <Discovery currentUsername={profile?.username ?? null} />;
@@ -29,7 +45,7 @@ async function Search({ searchParams }: SearchPageProps) {
 
 export default function SearchPage(props: SearchPageProps) {
   return (
-    <Suspense fallback={<Spinner page />}>
+    <Suspense fallback={null}>
       <Search {...props} />
     </Suspense>
   );
