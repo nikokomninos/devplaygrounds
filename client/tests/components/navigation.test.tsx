@@ -278,17 +278,17 @@ test("navigation resets unsubmitted search to the new URL", async () => {
 test.each([true, false])(
   "landing navigation shows Dashboard only when signed in (%s)",
   async (signedIn) => {
-    route.pathname = "/"
-    render(navigation(signedIn))
-    expect(
-      Boolean(screen.queryByRole("link", { name: "Dashboard" })),
-    ).toBe(signedIn)
+    route.pathname = "/";
+    render(navigation(signedIn));
+    expect(Boolean(screen.queryByRole("link", { name: "Dashboard" }))).toBe(
+      signedIn,
+    );
 
     await userEvent.click(
       screen.getByRole("button", { name: "Open navigation" }),
-    )
-    expect(
-      Boolean(screen.queryByRole("link", { name: "Dashboard" })),
-    ).toBe(signedIn)
+    );
+    expect(Boolean(screen.queryByRole("link", { name: "Dashboard" }))).toBe(
+      signedIn,
+    );
   },
-)
+);

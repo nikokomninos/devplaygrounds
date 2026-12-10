@@ -59,7 +59,7 @@ export function usePlaygroundEditor(
   accountId: string,
   saveBlocked = false,
 ) {
-  const { confirm, confirmation, confirming } = useConfirmation()
+  const { confirm, confirmation, confirming } = useConfirmation();
   const publicationFocus = useRef<HTMLElement | null>(null);
   const { isLoaded, userId } = useAuth();
   const [values, setValues] = useState(() =>
@@ -92,7 +92,7 @@ export function usePlaygroundEditor(
   }, []);
 
   const [problem, setProblem] = useState<ApiProblem | null>(null);
-  const [problemTitle, setProblemTitle] = useState("Save failed")
+  const [problemTitle, setProblemTitle] = useState("Save failed");
   const [conflicted, setConflicted] = useState(false);
 
   const saveAuthorized =
@@ -375,7 +375,7 @@ export function usePlaygroundEditor(
     )
       return;
 
-    setProblemTitle("Save failed")
+    setProblemTitle("Save failed");
 
     if (userId !== accountId) {
       setProblem({
@@ -577,7 +577,7 @@ export function usePlaygroundEditor(
     let opened = false;
     pending.current = true;
     setActivity("saving");
-    setProblemTitle(publish ? "Publish failed" : "Unpublish failed")
+    setProblemTitle(publish ? "Publish failed" : "Unpublish failed");
     setProblem(null);
     const run = ++operation.current;
 
@@ -626,7 +626,7 @@ export function usePlaygroundEditor(
     pending.current = true;
     setActivity("saving");
     const run = ++operation.current;
-    setProblemTitle("Reload failed")
+    setProblemTitle("Reload failed");
 
     const result = await getPlayground(saved.id);
 

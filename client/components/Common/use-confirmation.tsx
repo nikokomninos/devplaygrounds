@@ -122,5 +122,5 @@ export function useConfirmation() {
     </AlertDialog>
   );
 
-  return { confirm, confirmation, confirming: dialog !== null }
+  return { confirm, confirmation, confirming: dialog !== null };
 }

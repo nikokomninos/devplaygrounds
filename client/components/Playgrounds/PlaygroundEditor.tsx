@@ -21,7 +21,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import ArgumentControls from "./ArgumentControls";
 import LinkButton from "@/components/Common/LinkButton";
-import Dialog from "@/components/Common/Dialog"
+import Dialog from "@/components/Common/Dialog";
 import Spinner from "@/components/Common/Spinner";
 import { useNavigationGuard } from "@/components/Common/NavigationGuard";
 import { fieldError } from "@/lib/playgrounds";
@@ -76,15 +76,15 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
     return () => setDirty(false);
   }, [editor.dirty, metadataDirty, setDirty]);
 
-  const [problemOpen, setProblemOpen] = useState(editor.accountChanged)
+  const [problemOpen, setProblemOpen] = useState(editor.accountChanged);
   const [lastAccountChanged, setLastAccountChanged] = useState(
     editor.accountChanged,
-  )
+  );
   const [argumentProblem, setArgumentProblem] = useState(editor.problem);
 
   if (editor.accountChanged !== lastAccountChanged) {
-    setLastAccountChanged(editor.accountChanged)
-    setProblemOpen(editor.accountChanged)
+    setLastAccountChanged(editor.accountChanged);
+    setProblemOpen(editor.accountChanged);
   }
 
   if (editor.problem !== argumentProblem) {
@@ -95,7 +95,7 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
         editor.problem &&
         editor.problem.code !== "validation_error",
       ),
-    )
+    );
 
     if (editor.problem?.errors?.arguments) setArgumentsOpen(true);
   }
@@ -337,8 +337,8 @@ function EditorSession({ initial, accountId }: PlaygroundEditorProps) {
                 {editor.conflicted && (
                   <Button
                     onClick={() => {
-                      setProblemOpen(false)
-                      void editor.reload()
+                      setProblemOpen(false);
+                      void editor.reload();
                     }}
                     disabled={editor.busy || editor.deleting}
                   >

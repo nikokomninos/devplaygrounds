@@ -2,8 +2,8 @@
 
 import { useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
-import { AnimatePresence } from "motion/react"
-import Dialog from "@/components/Common/Dialog"
+import { AnimatePresence } from "motion/react";
+import Dialog from "@/components/Common/Dialog";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/Common/Spinner";
 import { Input } from "@/components/ui/input";
