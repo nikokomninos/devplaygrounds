@@ -313,9 +313,16 @@ export default function TopNavClient({
                     <MobileNavEntry href="/browse">Browse</MobileNavEntry>
                     {mobileDashboard}
 
-                    <div className="border-b border-border py-2">
-                      {githubLink}
-                    </div>
+                    <MobileNavDropdown label="Links">
+                      <a
+                        href="https://github.com/nikokomninos/devplaygrounds"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-h-11 w-full items-center text-sm transition-opacity duration-75 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                      >
+                        GitHub
+                      </a>
+                    </MobileNavDropdown>
                     <MobileNavDropdown label="Theme">
                       {["Light", "Dark", "System"].map((label) => (
                         <button
