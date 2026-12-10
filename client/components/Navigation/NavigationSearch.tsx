@@ -206,7 +206,7 @@ export default function NavigationSearch() {
             variant="ghost"
             size="icon"
             aria-label="Back from search"
-            className="size-11 pointer-coarse:size-11 [&_svg]:size-5"
+            className="size-10 shrink-0 pointer-coarse:size-10 [&_svg]:size-5"
             onClick={() => void dismiss()}
           >
             <Icon icon={arrowLeftIcon} width={20} aria-hidden="true" />
@@ -231,7 +231,7 @@ export default function NavigationSearch() {
             }
             className={
               open
-                ? "h-11 min-w-0 flex-1 bg-transparent px-1 text-xs outline-none"
+                ? "h-8 min-w-0 flex-1 bg-transparent px-1 text-xs outline-none"
                 : "h-8 min-w-0 flex-1 bg-transparent text-xs outline-none"
             }
           />
@@ -243,7 +243,7 @@ export default function NavigationSearch() {
             aria-label="Submit search"
             className={
               open
-                ? "size-11 rounded-full pointer-coarse:size-11 [&_svg]:size-5"
+                ? "size-8 rounded-full pointer-coarse:size-8 [&_svg]:size-5"
                 : "ml-2 h-7 w-7 rounded-full [&_svg]:size-3.5"
             }
           >
@@ -260,11 +260,7 @@ export default function NavigationSearch() {
               scopeExpanded.current = next;
             }}
             onValueChange={(value) => setDraft({ ...draft, scope: value })}
-            className={
-              open
-                ? "h-[46px] max-w-20 rounded-full pr-8 pl-3 pointer-coarse:h-[46px]"
-                : "h-[34px] max-w-20 rounded-full pr-8 pl-3 pointer-coarse:h-[34px]"
-            }
+            className="h-[34px] max-w-20 rounded-full pr-8 pl-3 pointer-coarse:h-[34px]"
           >
             <SelectItem value="all">All</SelectItem>
             <SelectItem value="title">Title</SelectItem>

@@ -147,7 +147,7 @@ export default function TopNavClient({
           data-mobile-search-open={searchOpen ? "" : undefined}
           className={
             searchOpen
-              ? "relative z-50 w-full border-b border-border bg-card px-2 py-2 text-card-foreground"
+              ? "relative z-50 flex h-10.5 w-full items-center border-b border-border bg-card px-2 text-card-foreground"
               : landing
                 ? "relative z-50 mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 text-foreground sm:px-8 md:h-16"
                 : "relative z-50 flex h-10.5 w-full items-center justify-between border-b border-border bg-card px-4 text-card-foreground md:h-12 md:px-8"
