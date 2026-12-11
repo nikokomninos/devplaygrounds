@@ -16,7 +16,12 @@ export default function SignInPage() {
     <Suspense fallback={<Spinner page />}>
       <SignIn
         fallback={<Spinner page />}
-        appearance={{ elements: { headerSubtitle: "hidden" } }}
+        appearance={{
+          elements: {
+            headerSubtitle: "hidden",
+            formFieldInput__identifier: "focus:shadow-[0_0_0_1px_var(--ring)]!",
+          },
+        }}
       />
     </Suspense>
   );

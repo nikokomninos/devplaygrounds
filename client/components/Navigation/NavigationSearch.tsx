@@ -216,7 +216,7 @@ export default function NavigationSearch() {
           className={
             open
               ? "flex min-w-0 flex-1 items-center rounded-full border border-input bg-background px-2 text-foreground transition-shadow duration-150 focus-within:ring-1 focus-within:ring-ring motion-reduce:transition-none"
-              : "flex min-w-0 flex-1 items-center rounded-full border border-input bg-background px-3 text-foreground transition-shadow duration-150 focus-within:ring-2 focus-within:ring-ring motion-reduce:transition-none"
+              : "flex min-w-0 flex-1 items-center rounded-full border border-input bg-background px-3 text-foreground transition-shadow duration-150 focus-within:ring-1 focus-within:ring-ring motion-reduce:transition-none"
           }
         >
           <input
