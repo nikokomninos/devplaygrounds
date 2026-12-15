@@ -12,13 +12,16 @@ if [[ -x "$limactl" ]]; then
   vm_status=$("$limactl" list devplaygrounds-execution --format '{{.Status}}') || status=1
 
   if [[ -n "$vm_status" && "$vm_status" != Stopped ]]; then
+    echo '[dev] Stopping execution VM...'
     "$limactl" stop devplaygrounds-execution || status=1
   fi
 else
-  echo 'Lima was not found; the execution VM could not be stopped.' >&2
+  echo '[dev] Error: Lima was not found. The execution VM could not be stopped.' >&2
+
   status=1
 fi
 
+echo '[dev] Stopping development containers...'
 docker compose -f docker-compose.dev.yml down || status=1
 
 exit "$status"
