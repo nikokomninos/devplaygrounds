@@ -10,6 +10,12 @@
 down into sub-steps and providing code snippets.
 - Always use the ponytail skill when writing code
 - Consult the docs/ directory for general repository information
+- General skills are installed personally or provided by plugins.
+- Keep project-specific instructions in this file.
+- For local tasks, read `localdocs/TODO.md` and tickets in `localdocs/planning/`.
+  Completed tickets are in `localdocs/history/completed-tickets/`.
+  These paths belong to a separate local repository and may be absent from a
+  fresh checkout. Do not recreate `.scratch/` for project tickets.
 - Never use em dashes or semicolons in plain English prose. In code, follow the repository's language conventions and formatter, including semicolons.
 
 ## Simplicity

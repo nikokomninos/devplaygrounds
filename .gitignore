@@ -16,3 +16,7 @@ Thumbs.db
 *~
 
 *.log
+
+# Python bytecode
+__pycache__/
+*.py[cod]
