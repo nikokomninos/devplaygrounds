@@ -80,9 +80,7 @@ test.each([409, 503])(
         argumentsControl={null}
       />,
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Run" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await waitFor(() =>
       expect(screen.getByText("Finished successfully.")).toBeVisible(),
     );
