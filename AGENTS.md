@@ -8,7 +8,7 @@
 - Every time major changes are made, summarize the changes you made including the files you did them in
 - When a user asks for implementation steps, expand on each step as much as possible, breaking each step
 down into sub-steps and providing code snippets.
-- Always use the ponytail skill when writing code
+- Always use the ponytail skill when writing code if available
 - Consult the docs/ directory for general repository information
 - General skills are installed personally or provided by plugins.
 - Keep project-specific instructions in this file.
