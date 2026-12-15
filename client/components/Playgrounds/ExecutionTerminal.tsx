@@ -117,6 +117,7 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
           ? "Sign in to the original account in another tab. Your edits are still here."
           : (problem?.detail ??
               "Execution unavailable. Your edits are still here."),
+        { cause: response.status },
       );
     }
 
@@ -309,12 +310,30 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
     });
   }
 
-  async function show(next: ExecutionJob) {
+  async function show(next: ExecutionJob): Promise<boolean> {
     if (!active.current || next.id !== session.current || !terminal.current)
-      return;
+      return true;
 
-    if (next.phase === "RUNNING" && !next.done && !connectionStarted.current)
-      await connectTerminal(next.id);
+    if (
+      next.phase === "RUNNING" &&
+      !next.done &&
+      !next.cancel_requested &&
+      !connectionStarted.current
+    ) {
+      try {
+        await connectTerminal(next.id);
+      } catch (failure) {
+        if (!(failure instanceof Error) || failure.cause !== 409) throw failure;
+
+        // A short run can finish after the running update but before attachment.
+        const response = await request(`/${next.id}`);
+        const current: ExecutionJob = await response.json();
+
+        if (!current.done && !current.cancel_requested) throw failure;
+
+        return show(current);
+      }
+    }
 
     if (!liveStarted.current) {
       await writeEvents(next.events.slice(seen.current), next.id);
@@ -345,6 +364,8 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
       setBusy(false);
       setStopping(false);
     }
+
+    return next.done;
   }
 
   // Status streams reauthenticate regularly; live bytes bypass database polling.
@@ -372,14 +393,13 @@ export default function ExecutionTerminal(props: ExecutionTerminalProps) {
 
           let end: number;
 
-          while ((end = buffer.indexOf("\n\n")) >= 0) {
+          while (!done && (end = buffer.indexOf("\n\n")) >= 0) {
             const line = buffer.slice(0, end);
             buffer = buffer.slice(end + 2);
 
             if (line.startsWith("data: ")) {
               const next: ExecutionJob = JSON.parse(line.slice(6));
-              await show(next);
-              done = next.done;
+              done = await show(next);
             }
           }
         }
